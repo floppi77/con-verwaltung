@@ -195,3 +195,21 @@ test('Statistiken: Knopf auf Englisch im 12-Stunden-Format', async ({ open }) =>
   await route(p); await p.goto(HOME); const b = p.locator('#st-new');
   await expect(b).toHaveText(/^As of 2:30\sPM$/); await expect(b).toHaveAccessibleName(/^Refresh, as of 2:30\sPM$/); await b.click(); await expect(p.locator('.st-pick [role=status]')).toHaveText('No new values since the last refresh.'); await clean(p);
 });
+
+test('Statistiken: Felder füllen jede Zeile bis zum Rand, egal wie viele es sind', async ({ open }) => {
+  const { p } = await open_(open); await p.locator('.st-tiles').first().waitFor();
+  const rest = await p.locator('.st-tiles').first().evaluate(u => { const max = u.children.length, bad = [];
+    for (let n = max; n > 0; n--) { while (u.children.length > n) u.lastElementChild.remove(); u.style.setProperty('--c', ({ 1: 1, 2: 2, 3: 3, 5: 3, 6: 3 })[n] || 4);
+      const r = u.getBoundingClientRect().right, rows = {}; for (const x of u.children) { const b = x.getBoundingClientRect(); rows[Math.round(b.top)] = Math.max(rows[Math.round(b.top)] || 0, b.right); }
+      if (Object.values(rows).some(x => Math.abs(x - r) > 1.5)) bad.push(n); }
+    return { max, bad }; });
+  expect(rest.max).toBeGreaterThanOrEqual(4); expect(rest.bad).toEqual([]);
+});
+
+test('Überblick einer Con: Zahlenfelder füllen jede Zeile bis zum Rand', async ({ open }) => {
+  const p = await open('admin', '/c/demo/verwaltung#ueberblick'); await p.locator('.nums .num').first().waitFor();
+  expect(await p.locator('.nums').evaluate(u => { const r = u.getBoundingClientRect().right, rows = {}; for (const x of u.children) { const b = x.getBoundingClientRect(); rows[Math.round(b.top)] = Math.max(rows[Math.round(b.top)] || 0, b.right); } return Object.values(rows).filter(x => Math.abs(x - r) > 1.5).length; })).toBe(0);
+  if (p.viewportSize().width < 700) await p.setViewportSize({ width: 320, height: 700 });
+  expect(await p.locator('.nums .num').evaluateAll(l => l.filter(x => [...x.children].some(y => y.scrollWidth > y.clientWidth + 1 && getComputedStyle(y).display !== 'inline')).map(x => x.textContent))).toEqual([]);
+  await clean(p);
+});

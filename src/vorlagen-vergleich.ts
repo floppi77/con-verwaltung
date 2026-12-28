@@ -25,8 +25,9 @@ import { REISE_FRAGEN } from '../public/laender.js';
  * Verglichen wird, was beim Anlegen übernommen wird; fehlende Werte gelten wie die Vorgabe.
  */
 type Row = Record<string, any>;
-export interface CompareRow { what: string; a: string; b: string; long?: boolean }
-export interface CompareGroup { title: string; rows: CompareRow[] }
+/** only: gibt es nur auf einer Seite (side); switch: Schalter, nur auf einer Seite an (side) */
+export interface CompareRow { what: string; a: string; b: string; long?: boolean; kind?: 'only' | 'switch'; side?: 'a' | 'b' }
+export interface CompareGroup { /** deutscher Titel als feste Kennung, unabhängig von der Sprache */ key: string; title: string; rows: CompareRow[] }
 
 const TITLES = ['Allgemeines', 'Module', 'Anmeldung', 'Preise & Zahlung', 'Übernachtung & Zimmer', 'Essen', 'Räume & Tische', 'Programm', 'Texte'] as const;
 type Title = typeof TITLES[number];
@@ -56,7 +57,8 @@ export function compareSnapshots(a: Snapshot, b: Snapshot, L: Lang, clock12 = fa
   const cmp = (g: Title, what: string, ka: unknown, kb: unknown, ta: string, tb: string, long = false) => {
     const x = stable(ka ?? ''), y = stable(kb ?? '');
     if (x === y) { if (x !== '""') same++; return; }
-    groups.get(g)!.push({ what, a: ta, b: tb, ...(long ? { long: true } : {}) });
+    const on = T('an'), off = T('aus'), sw = (ta === on && tb === off) || (ta === off && tb === on);
+    groups.get(g)!.push({ what, a: ta, b: tb, ...(long ? { long: true } : {}), ...(sw && !long ? { kind: 'switch' as const, side: ta === on ? 'a' as const : 'b' as const } : {}) });
   };
   /** Angabe, bei der die Anzeige selbst der Vergleichswert ist. */
   const txt = (g: Title, what: string, ta: string, tb: string) => cmp(g, what, ta, tb, ta, tb);
@@ -66,7 +68,7 @@ export function compareSnapshots(a: Snapshot, b: Snapshot, L: Lang, clock12 = fa
     cmp(g, what, s(x), s(y), s(x) || leer(), s(y) || leer(), long);
   };
   /** Nur auf einer Seite vorhanden. */
-  const only = (g: Title, what: string, inA: boolean) => groups.get(g)!.push({ what, a: T(inA ? 'dabei' : 'nicht dabei'), b: T(inA ? 'nicht dabei' : 'dabei') });
+  const only = (g: Title, what: string, inA: boolean) => groups.get(g)!.push({ what, a: T(inA ? 'dabei' : 'nicht dabei'), b: T(inA ? 'nicht dabei' : 'dabei'), kind: 'only', side: inA ? 'a' : 'b' });
   /** Listen über den Namen zuordnen; gleiche Namen mehrfach: der Reihe nach. */
   const byName = <X>(g: Title, x: X[], y: X[], key: (i: X) => string, label: (i: X) => string, fields: (p: X, q: X, what: (f: string) => string) => void) => {
     const index = (l: X[]) => { const n = new Map<string, number>(); return new Map(l.map(i => { const k = key(i), c = n.get(k) || 0; n.set(k, c + 1); return [k + '\u0000' + c, i]; })); };
@@ -296,5 +298,5 @@ export function compareSnapshots(a: Snapshot, b: Snapshot, L: Lang, clock12 = fa
   cmp(X, regLabel('cancelNote'), ra.cancelNote, rb.cancelNote, note(ra.cancelNote), note(rb.cancelNote), true);
   free(X, regLabel('withdrawText'), ra.withdrawText, rb.withdrawText, true);
 
-  return { groups: TITLES.filter(t => groups.get(t)!.length).map(t => ({ title: T(t), rows: groups.get(t)! })), same };
+  return { groups: TITLES.filter(t => groups.get(t)!.length).map(t => ({ key: t, title: T(t), rows: groups.get(t)! })), same };
 }

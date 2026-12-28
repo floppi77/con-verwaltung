@@ -218,7 +218,7 @@ export function statistikSection(k) {
   }
 
   /* ---------- Karten zeichnen ---------- */
-  const tileView = b => el('ul', { class: 'st-tiles' + ([5, 6].includes(b.items.length) ? ' three' : '') }, b.items.map(x => el('li', null,
+  const tileView = b => el('ul', { class: 'st-tiles', style: '--c:' + ({ 1: 1, 2: 2, 3: 3, 5: 3, 6: 3, 9: 3 }[b.items.length] || 4) }, b.items.map(x => el('li', null,
     el('span', { class: 'st-num' }, el('b', { class: 'st-big' + (String(x.show).length > 15 ? ' long huge' : String(x.show).length > 6 ? ' long' : ''), text: x.show }), x.unit ? el('span', { class: 'st-unit', text: x.unit }) : null),
     el('span', { text: x.label }), x.sub ? el('small', { text: x.sub }) : null)));
   function barView(b) {

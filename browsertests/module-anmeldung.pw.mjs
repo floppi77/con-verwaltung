@@ -17,6 +17,17 @@ test('Module: Kacheln, „Mehr“ schaltet nichts um, Spalten je nach Breite', a
   await expect.poll(async () => (await api('c/' + slug + '/orga/module', undefined, admin())).active.chat).toBe(false);
 });
 
+test('Module: Kernmodul gekennzeichnet, Ausschalten nennt die Folgen, Einschalten holt nur das eine zurück', async ({ open }) => {
+  const slug = await neu(), p = await open('admin', '/c/' + slug + '/verwaltung#module'), core = p.locator('.mod-core'), state = async () => (await api('c/' + slug + '/orga/module', undefined, admin())).active;
+  await core.first().waitFor({ state: 'attached' }); await expect(core).toHaveCount(3); // Pinnwand, Anmeldung, Essen
+  await p.locator('details.fold').evaluateAll(l => l.forEach(d => { d.open = true; }));
+  const board = core.first(); await expect(board).toContainText('Kernmodul'); await expect(board).toContainText('Alle anderen Module unter „Pinnwand“ brauchen dieses.'); await clean(p);
+  const asked = []; p.on('dialog', d => { asked.push(d.message()); d.accept(); });
+  await board.getByRole('switch').click(); await expect.poll(async () => (await state()).pinnwand).toBe(false);
+  expect(asked[0]).toContain('bis du sie einzeln wieder einschaltest'); expect(asked[0]).not.toContain('alles wieder da');
+  await expect(board.getByRole('switch')).toBeEnabled(); await board.getByRole('switch').click(); await expect.poll(async () => (await state()).pinnwand).toBe(true); expect((await state()).chat).toBe(false);
+});
+
 test('Anmeldung: vier Karten, Fristen zusammen, Stornofrist mit Zusatzfeld', async ({ open }) => {
   const slug = await neu(), p = await open('admin', '/c/' + slug + '/verwaltung#anmeldung'), main = p.locator('main'); await main.getByRole('heading', { name: 'Fristen' }).waitFor();
   const card = p.locator('.card', { has: p.getByRole('heading', { name: 'Fristen' }) }).last();
@@ -34,4 +45,12 @@ test('Hinweise: Der Weg im Text ist ein Link, beim Datenschutz bis zum Feld', as
     await note.click(); await expect(p).toHaveURL(/#texte$/); await expect(p.locator('#feld-datenschutz')).toBeFocused(); await expect(p.locator('#feld-datenschutz')).toBeInViewport();
     await p.locator('.warn li a[href="#texte"]').click(); await expect(p.locator('#feld-datenschutz')).toBeFocused(); await clean(p); // schon auf der Seite
   }
+});
+
+test('Tippen gleich nach dem Öffnen: Kommen Zusatzdaten an, bleiben Feld, Schreibmarke und Eingabe', async ({ open }) => {
+  const slug = await neu(); let los; const halt = new Promise(r => { los = r; });
+  const p = await open('admin', '/c/' + slug + '/verwaltung#zahlung', { vor: q => q.route('**/orga/textbausteine*', async r => { await halt; return r.continue(); }) });
+  const f = p.locator('[data-rule=refPrefix]'); await f.fill(''); await f.focus(); await p.keyboard.type('SPE'); await p.keyboard.press('ArrowLeft');
+  await expect(p.getByText('Lädt Platzhalter')).toHaveCount(1); los(); await expect(p.getByText('Lädt Platzhalter')).toHaveCount(0);
+  await expect(f).toBeFocused(); await p.keyboard.type('IEL'); await expect(f).toHaveValue('SPIELE'); await expect(p.locator('.pay-ref .ref-ex')).toContainText('SPIELE-0042');
 });

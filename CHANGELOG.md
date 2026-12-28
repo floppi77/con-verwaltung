@@ -2,6 +2,21 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.97.2 – 28. Dezember 2026
+
+### Neu
+
+- Module: „Kernmodul“ kennzeichnet, was alle anderen Module eines Bereichs brauchen, zum Beispiel „Pinnwand“.
+- Vorlagen: Der Vergleich ist neu gestaltet. Was es nur auf einer Seite gibt, steht gesammelt da, und die Auswahl lässt sich tauschen.
+
+### Behoben
+
+- Module: Der Hinweis beim Ausschalten sagt jetzt, dass mit ausgeschaltete Module einzeln wieder eingeschaltet werden müssen.
+- Verwaltung: Wer gleich nach dem Öffnen einer Seite tippt, verliert das Feld nicht mehr, wenn weitere Daten ankommen.
+- Statistiken und Überblick: Die Zahlenfelder füllen die ganze Breite.
+
+<br>
+
 ## 0.97.1 – 28. Dezember 2026
 
 ### Behoben

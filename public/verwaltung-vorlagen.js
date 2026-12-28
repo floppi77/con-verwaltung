@@ -2,6 +2,9 @@
 // ansehen und löschen, zwei Cons oder Vorlagen vergleichen. Server: src/vorlagen.ts und src/vorlagen-vergleich.ts.
 import { T, tf, pluralT } from './verwaltung-i18n.js';
 import { saveAsTemplate } from './vorlagen-sichern.js';
+import { ico } from './symbole.js';
+
+const ICON = { 'Allgemeines': 'kalender', 'Module': 'baustein', 'Anmeldung': 'formular', 'Preise & Zahlung': 'geld', 'Übernachtung & Zimmer': 'bett', 'Essen': 'essen', 'Räume & Tische': 'tuer', 'Programm': 'megafon', 'Texte': 'text' }; // i18n-ok: Kennungen vom Server
 
 export function vorlagenSection(k) {
   const { el, api, rootApi, toast, help, SLUG, conName } = k;
@@ -48,47 +51,58 @@ export function vorlagenSection(k) {
       el('button', { class: 'btn btn-ghost btn-sm danger-link', type: 'button', 'aria-label': tf('Vorlage „{*}“ löschen', t.name), onclick: () => remove(t) }, T('Löschen')));
   }
 
-  function value(v, long, source) {
-    const body = long && (v.length > 60 || v.includes('\n'))
-      ? el('details', { class: 'mini' }, el('summary', { text: T('Text ansehen') }), el('div', { class: 'vg-text', text: v }))
-      : el('span', { text: v });
-    return el('td', null, el('span', { class: 'vg-src', text: source }), body);
+  const letter = side => el('span', { class: 'vg-ab vg-' + side, 'aria-hidden': 'true', text: side.toUpperCase() });
+  function value(v, long, side, source) {
+    const cut = long && (v.length > 110 || v.includes('\n')), empty = v === T('leer');
+    return el('td', { class: 'vg-v vg-' + side + (empty ? ' vg-empty' : '') }, el('span', { class: 'sr-only', text: source + ': ' }), letter(side),
+      cut ? el('span', null, v.replace(/\s+/g, ' ').slice(0, 100).replace(/\s+\S*$/, '') + ' …', el('details', { class: 'mini' }, el('summary', { text: T('Ganzen Text ansehen') }), el('div', { class: 'vg-text', text: v })))
+        : el('span', { text: v }));
+  }
+  /** „Nur hier“: Räume, Tarife, Schalter, die es bloß auf einer Seite gibt, als Stichworte statt als lange Liste „dabei / nicht dabei“. */
+  function onlyHere(g, r) {
+    return ['a', 'b'].flatMap(side => [['only', T('Nur in „{*}“')], ['switch', T('Nur in „{*}“ eingeschaltet')]].map(([kind, text]) => {
+      const rows = g.rows.filter(x => x.kind === kind && x.side === side); if (!rows.length) return null;
+      return el('div', { class: 'vg-only vg-' + side }, el('p', null, letter(side), el('b', { text: text.replace('{*}', r[side].name) })), el('ul', null, rows.map(x => el('li', { text: x.what }))));
+    })).filter(Boolean);
   }
   function compareView(r) {
-    const name = x => x.name + ' (' + range(x) + ')';
     if (!r.groups.length) return el('p', { class: 'banner-ok', text: tf('Keine Unterschiede zwischen „{*}“ und „{*}“.', r.a.name, r.b.name) });
-    const total = r.groups.reduce((n, g) => n + g.rows.length, 0); // viele Unterschiede: Gruppen zugeklappt mit Anzahl, sonst wird die Liste am Handy endlos
-    return el('div', { class: 'vw-sec' },
-      el('p', { class: 'help', text: tf('{*}, {*}. Termine zählen ab dem ersten Tag der Con.', pluralT(total, 'Unterschied', 'Unterschiede'), pluralT(r.same, 'gleiche Angabe', 'gleiche Angaben')) }),
-      r.groups.map(g => el('details', { class: 'vg-group more', open: total <= 12 || null }, el('summary', { translate: 'no' }, g.title + ' (' + g.rows.length + ')'),
-        el('table', { class: 'vg-tbl', translate: 'no' }, // der Server liefert schon übersetzt; Namen und eigene Texte bleiben, wie sie sind
-          el('thead', null, el('tr', null, el('th', { text: T('Einstellung') }), el('th', { text: name(r.a) }), el('th', { text: name(r.b) }))),
-          el('tbody', null, g.rows.map(x => el('tr', null, el('th', { scope: 'row', text: x.what }), value(x.a, x.long, r.a.name), value(x.b, x.long, r.b.name))))))));
+    const total = r.groups.reduce((n, g) => n + g.rows.length, 0), open = total <= 12 || innerWidth > 800; // am Handy sonst endlos
+    return el('div', { class: 'vg-res' },
+      el('div', { class: 'vg-sum' }, el('b', { text: pluralT(total, 'Unterschied', 'Unterschiede') }), el('span', { text: pluralT(r.same, 'gleiche Angabe', 'gleiche Angaben') }),
+        el('span', { class: 'vg-bar', 'aria-hidden': 'true', style: `--p:${(100 * total / (total + r.same)).toFixed(1)}%` })),
+      help(T('Termine zählen ab dem ersten Tag der Con.')),
+      r.groups.map(g => { const values = g.rows.filter(x => !x.kind);
+        return el('details', { class: 'vg-group', open: open || null }, el('summary', { translate: 'no' }, el('span', { class: 'vg-ic' }, ico(ICON[g.key] || 'liste')), el('b', { text: g.title }), el('span', { class: 'vg-n', text: String(g.rows.length) })),
+          el('div', { class: 'vg-body', translate: 'no' }, // der Server liefert schon übersetzt; Namen und eigene Texte bleiben, wie sie sind
+            values.length ? el('table', { class: 'vg-tbl' }, el('thead', null, el('tr', null, el('th', null, el('span', { class: 'sr-only', text: T('Einstellung') })), ['a', 'b'].map(s => el('th', { class: 'vg-' + s }, letter(s), ' ', r[s].name)))),
+              el('tbody', null, values.map(x => el('tr', null, el('th', { scope: 'row', text: x.what }), value(x.a, x.long, 'a', r.a.name), value(x.b, x.long, 'b', r.b.name))))) : null,
+            onlyHere(g, r))); }));
   }
 
+  let paint = () => {};
+  async function compare() {
+    const n = ++run; busy = true; failed = ''; result = null; paint();
+    try { const r = await rootApi('/api/admin/vorlagen/vergleich', { a, b }); if (n !== run) return; result = r; }
+    catch (e) { if (n !== run) return; failed = e.message; }
+    busy = false; paint();
+  }
   function compareCard() {
     if (sources().length < 2) return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Unterschiede ansehen') }),
       help(T('Zum Vergleichen brauchst du eine zweite Con oder eine gesicherte Vorlage.')));
     choose();
-    const out = el('div', { class: 'vw-sec', 'aria-live': 'polite' });
-    const paint = () => { out.replaceChildren(...[busy ? el('p', { class: 'help', role: 'status', text: T('Vergleicht …') }) : failed ? el('p', { class: 'err', text: failed }) : result ? compareView(result) : null].filter(Boolean)); };
-    const select = (label, current, set) => {
+    const out = el('div', { class: 'vg-out', 'aria-live': 'polite' });
+    paint = () => { out.replaceChildren(...[busy ? el('p', { class: 'help', role: 'status', text: T('Vergleicht …') }) : failed ? el('p', { class: 'err', text: failed }) : result ? compareView(result) : null].filter(Boolean)); };
+    const pick = (side, label, current, set) => {
       const option = (v, text) => { const o = el('option', { value: v, text }); o.selected = v === current; return o; };
-      const s = el('select', { 'aria-label': label, onchange: e => { set(e.target.value); result = null; failed = ''; busy = false; run++; go.disabled = false; paint(); } },
+      return el('label', { class: 'vg-pick vg-' + side }, el('span', null, letter(side), T(label)), el('select', { 'aria-label': T(label), onchange: e => { set(e.target.value); compare(); } },
         st.cons.length ? el('optgroup', { label: T('Cons') }, st.cons.map(c => option(c.slug, c.name + ' (' + range(c) + ')'))) : null,
-        st.templates.length ? el('optgroup', { label: T('Gesicherte Vorlagen') }, st.templates.map(t => option('tpl:' + t.id, t.name + ' (' + range(t) + ')'))) : null);
-      return el('label', { class: 'vg-pick' }, el('span', { text: label }), s);
+        st.templates.length ? el('optgroup', { label: T('Gesicherte Vorlagen') }, st.templates.map(t => option('tpl:' + t.id, t.name + ' (' + range(t) + ')'))) : null));
     };
-    const go = el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: busy, onclick: async () => {
-      const n = ++run; busy = true; failed = ''; result = null; go.disabled = true; paint();
-      try { const r = await rootApi('/api/admin/vorlagen/vergleich', { a, b }); if (n !== run) return; result = r; }
-      catch (e) { if (n !== run) return; failed = e.message; }
-      busy = false; k.render();
-    } }, T('Unterschiede ansehen'));
-    paint();
+    const swap = el('button', { class: 'btn btn-ghost vg-swap', type: 'button', 'aria-label': T('Auswahl tauschen'), title: T('Auswahl tauschen'), onclick: () => { [a, b] = [b, a]; result = null; k.render(); } }, el('span', { 'aria-hidden': 'true', text: '⇄' }));
+    if (!result && !busy && !failed) compare(); else paint();
     return el('div', { class: 'card vw-sec' }, el('h3', { text: T('Unterschiede ansehen') }),
-      el('div', { class: 'vg-picks' }, select(T('Erste Auswahl'), a, v => { a = v; }), select(T('Zweite Auswahl'), b, v => { b = v; })),
-      el('div', { class: 'actions' }, go), out);
+      el('div', { class: 'vg-picks' }, pick('a', 'Erste Auswahl', a, v => { a = v; }), swap, pick('b', 'Zweite Auswahl', b, v => { b = v; })), out);
   }
 
   function render() {

@@ -36,12 +36,16 @@ test('Vorlagen: sichern, vergleichen, löschen', async ({ open }) => {
   expect(asked.join('|')).toContain('gibt es schon');
 
   // ohne Unterschied: Vorlage gegen dieselbe Con; mit Unterschied: gegen die kurze Con
-  const left = p.getByLabel('Erste Auswahl'), right = p.getByLabel('Zweite Auswahl'), go = p.getByRole('button', { name: 'Unterschiede ansehen' });
+  const left = p.getByLabel('Erste Auswahl'), right = p.getByLabel('Zweite Auswahl');
   await left.selectOption({ label: await left.locator('option', { hasText: name }).textContent() });
-  await right.selectOption(a); await go.click();
+  await right.selectOption(a);
   await expect(p.getByText('Keine Unterschiede zwischen')).toBeVisible(); await clean(p);
-  await right.selectOption(b); await expect(p.getByText('Keine Unterschiede zwischen')).toHaveCount(0); await go.click();
-  await expect(p.locator('.vg-tbl').first()).toBeVisible();
+  await right.selectOption(b); await expect(p.getByText('Keine Unterschiede zwischen')).toHaveCount(0);
+  await expect(p.locator('.vg-group').first()).toBeVisible();
+  await p.locator('.vg-group').evaluateAll(l => l.forEach(d => { d.open = true; }));
+  // Auswahl tauschen: Seiten wechseln, der Vergleich läuft neu
+  const was = await left.inputValue(); await p.getByRole('button', { name: 'Auswahl tauschen' }).click(); await expect(right).toHaveValue(was); await expect(left).toHaveValue(b);
+  await expect(p.locator('.vg-group').first()).toBeVisible(); await p.locator('.vg-group').evaluateAll(l => l.forEach(d => { d.open = true; }));
   await expect(p.locator('.vg-group', { hasText: 'Allgemeines' })).toContainText('3 Tage');
   await expect(p.locator('.vg-group', { hasText: 'Preise & Zahlung' })).toContainText('35,00');
   await p.locator('.vg-tbl summary').first().click(); await expect(p.locator('.vg-text').first()).toContainText('Ein langer Infotext.');
@@ -62,7 +66,7 @@ test('Vorlagen: Bilder', async ({ open }) => {
   for (const [n, o] of shots) {
     const p = await open('admin', '/c/' + a + '/verwaltung#vorlagen', o);
     await p.locator('.vg-picks select').nth(1).selectOption(b);
-    await p.locator('.vg-picks ~ .actions button').click(); await p.locator('.vg-group').first().waitFor(); for (const g of (await p.locator('.vg-group:not([open]) > summary').all()).slice(0, 1)) await g.click(); await expect(p.locator('.vg-tbl').first()).toBeVisible(); await clean(p);
+    await p.locator('.vg-group').first().waitFor(); for (const g of (await p.locator('.vg-group:not([open]) > summary').all()).slice(0, 1)) await g.click(); await expect(p.locator('.vg-tbl').first()).toBeVisible(); await clean(p);
     await p.screenshot({ path: process.env.BILD + '-' + n + '.png', fullPage: true });
   }
 });

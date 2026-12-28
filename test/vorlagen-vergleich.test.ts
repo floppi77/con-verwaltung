@@ -47,7 +47,7 @@ describe('Vergleich als reine Funktion', () => {
     expect(rows(run(s => { s.lastDay = '2026-03-21'; }), 'Allgemeines')).toContainEqual({ what: 'Dauer', a: '3 Tage', b: '2 Tage' });
   });
   it('Module', () => {
-    expect(only(s => { s.settings.modules = { chat: false }; }, 'Module')).toEqual([{ what: 'Tisch-Chat', a: 'an', b: 'aus' }]);
+    expect(only(s => { s.settings.modules = { chat: false }; }, 'Module')).toEqual([{ what: 'Tisch-Chat', a: 'an', b: 'aus', kind: 'switch', side: 'a' }]);
   });
   it('Anmeldung: Termine relativ zum ersten Tag', () => {
     expect(only(s => { s.reg!.closesAt = '2026-03-10 23:59'; s.reg!.editUntil = '2026-03-21 12:00'; }, 'Anmeldung')).toEqual([
@@ -58,7 +58,7 @@ describe('Vergleich als reine Funktion', () => {
     expect(only(s => { s.reg!.prices.night = 123456; (s.reg!.tariffs as any[])[0].amount = 25; (s.reg!.tariffs as any[]).push({ id: 'y', label: 'Child', kind: 'fixed', amount: 505, per: 'once', hint: '' }); }, 'Preise & Zahlung')).toEqual([
       { what: 'Preis pro Nacht', a: '35,00\u00a0€', b: '1.234,56\u00a0€' },
       { what: 'Tarif „Student“: Ermäßigung', a: '−50 %', b: '−25 %' },
-      { what: 'Tarif „Child“', a: 'nicht dabei', b: 'dabei' }]);
+      { what: 'Tarif „Child“', a: 'nicht dabei', b: 'dabei', kind: 'only', side: 'b' }]);
   });
   it('Zimmer: Preise, Betten, Zimmerliste', () => {
     expect(only(s => { s.types[0].price_night = 3250; s.types[0].rooms.push({ label: 'TW 2', label_key: 'tw 2', sort: 1, beds: 1 }); }, 'Übernachtung & Zimmer')).toEqual([
@@ -72,7 +72,7 @@ describe('Vergleich als reine Funktion', () => {
   });
   it('Räume & Tische: nur in A, nur in B, Hinweis; Reihenfolge zählt nicht', () => {
     expect(only(s => { s.rooms = [{ name: 'Attic', hint: '', sort: 0 }, { name: 'Hall', hint: 'quiet', sort: 1 }]; }, 'Räume & Tische')).toEqual([
-      { what: 'Raum „Hall“: Hinweis', a: 'leer', b: 'quiet' }, { what: 'Raum „Cellar“', a: 'dabei', b: 'nicht dabei' }, { what: 'Raum „Attic“', a: 'nicht dabei', b: 'dabei' }]);
+      { what: 'Raum „Hall“: Hinweis', a: 'leer', b: 'quiet' }, { what: 'Raum „Cellar“', a: 'dabei', b: 'nicht dabei', kind: 'only', side: 'a' }, { what: 'Raum „Attic“', a: 'nicht dabei', b: 'dabei', kind: 'only', side: 'b' }]);
     expect(run(s => { s.rooms.reverse(); }).groups).toEqual([]);
   });
   it('Programm: Zeit und Raum', () => {
@@ -135,9 +135,9 @@ describe('Route POST admin/vorlagen/vergleich', () => {
     expect(res.status).toBe(200);
     expect(res.data.a).toEqual({ name: 'Stand März', firstDay: '2027-03-19', lastDay: '2027-03-21' });
     expect(res.data.b.name).toBe('Zwei');
-    expect(res.data.groups[0]).toEqual({ title: 'Allgemeines', rows: [{ what: 'Dauer', a: '3 Tage', b: '2 Tage' }] });
+    expect(res.data.groups[0]).toEqual({ key: 'Allgemeines', title: 'Allgemeines', rows: [{ what: 'Dauer', a: '3 Tage', b: '2 Tage' }] });
     for (const bad of ['Gerda', 'Geheim', 'geheim@example.org']) expect(JSON.stringify(res.data)).not.toContain(bad);
     expect((await call(path, { a: 'eins', b: 'tpl:' + tpl }, admin)).data.groups).toEqual([]);
-    expect((await call(path, { a: 'eins', b: 'zwei' }, admin, 'en')).data.groups[0]).toEqual({ title: 'General', rows: [{ what: 'Duration', a: '3 days', b: '2 days' }] });
+    expect((await call(path, { a: 'eins', b: 'zwei' }, admin, 'en')).data.groups[0]).toEqual({ key: 'Allgemeines', title: 'General', rows: [{ what: 'Duration', a: '3 days', b: '2 days' }] });
   });
 });

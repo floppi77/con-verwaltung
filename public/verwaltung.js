@@ -448,7 +448,7 @@ function secOverview() {
       !todo.length && !jobs.length ? el('p', { class: 'help', text: T('Nichts offen.') }) : null,
       crit.length || jobs.length ? el('ul', { class: 'todos' }, crit.map(check), jobs.map(([i, t, fn]) => row(i, t, null, { onclick: fn }))) : null,
       rest.length ? [el('h4', { class: 'sub-h', text: T('Empfehlungen') }), el('ul', { class: 'todos' }, rest.map(check))] : null),
-    nums.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: o.during ? T('Während der Con') : o.over ? T('Nach der Con') : T('Stand jetzt') }), el('div', { class: 'nums' }, nums)) : null,
+    nums.length ? el('div', { class: 'card vw-sec' }, el('h3', { text: o.during ? T('Während der Con') : o.over ? T('Nach der Con') : T('Stand jetzt') }), el('div', { class: 'nums', style: '--c:' + ({ 1: 1, 2: 2, 3: 3, 5: 3, 6: 3 }[nums.length] || 4) }, nums)) : null,
     isAdmin ? el('div', { class: 'actions' }, el('a', { class: 'btn btn-ghost btn-sm', id: 'ovw-stats', href: '/#/einstellungen/statistik/' + SLUG }, ico('diagramm'), ' ', T('Statistiken dieser Con'))) : null);
 }
 
@@ -684,19 +684,24 @@ function renderQuiet(always) {
   const cur = current();
   if (cur && cur.id === shownId && (always || typed)) renderFrame(cur); else render();
 }
-/** Fokus in #main übersteht das Neuzeichnen: über die id, bei Knöpfen und Links ohne id über Art und Beschriftung (nur wenn eindeutig). */
+/** Fokus in #main übersteht das Neuzeichnen: über die id, bei Knöpfen und Links ohne id über Art und Beschriftung (nur wenn eindeutig),
+ *  bei Feldern ohne feste id (field() vergibt laufende) über ihre Stelle im Formular. Die Schreibmarke bleibt, wo sie war: Wer schon tippt, wenn Zusatzdaten ankommen, tippt weiter. */
 function keepFocus(main) {
   const a = document.activeElement;
   if (!a || !main.contains(a)) return () => {};
   const name = e => (e.getAttribute('aria-label') || e.textContent).trim();
   const r = a.getBoundingClientRect(), seen = r.bottom > 0 && r.top < innerHeight, { id, tagName } = a, text = name(a);
+  const isField = /^(INPUT|TEXTAREA|SELECT)$/.test(tagName), alike = () => [...main.getElementsByTagName(tagName)].filter(e => e.type === a.type && (e.dataset.rule || '') === (a.dataset.rule || '')), nth = isField ? alike().indexOf(a) : -1, count = isField ? alike().length : 0;
+  let mark = null; try { if (isField && a.selectionStart != null) mark = [a.selectionStart, a.selectionEnd, a.selectionDirection || 'none']; } catch { /* Felder ohne Schreibmarke */ }
   return () => {
     let to = id ? $(id) : null;
     if (!id && text && (tagName === 'BUTTON' || tagName === 'A')) {
       const same = [...main.getElementsByTagName(tagName)].filter(e => name(e) === text);
       if (same.length === 1) to = same[0];
     }
+    if (!to && isField) { const now = alike(); if (now.length === count) to = now[nth]; }
     to?.focus({ preventScroll: seen });
+    if (to && mark) try { to.setSelectionRange(...mark); } catch { /* Felder ohne Schreibmarke */ }
   };
 }
 function render() {

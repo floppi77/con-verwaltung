@@ -5,7 +5,7 @@ import type { ConRow } from './con';
  * was ausgeschaltet ist ({ flohmarkt: false }); fehlt ein Eintrag, ist das Modul an (Standard: alles an).
  * Wirksam ist ein Modul nur, wenn auch alles an ist, was es braucht – „Anmeldung aus“ schaltet so z. B.
  * Zimmer, Konten, Einladungen und Rundmail mit aus, ohne deren eigene Einstellung zu ändern.
- * Daten bleiben beim Ausschalten erhalten; nach dem Wiedereinschalten ist alles wieder da.
+ * Daten bleiben beim Ausschalten erhalten. Module, die davon abhängen, gehen mit aus und müssen einzeln wieder eingeschaltet werden.
  * Ausnahme DEFAULT_OFF: Diese Module sind erst an, wenn jemand sie einschaltet (gespeichert wird dann { rechnung: true }) –
  * so bleibt eine neue Funktion nach „Update holen“ bei bestehenden Cons aus.
  */

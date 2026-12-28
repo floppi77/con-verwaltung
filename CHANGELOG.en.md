@@ -2,6 +2,21 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.97.2 – 28 December 2026
+
+### New
+
+- Modules: “Core module” marks what all other modules in a section need, for example “Board”.
+- Templates: the comparison has a new design. Items that exist on one side only are listed together, and you can swap the selection.
+
+### Fixed
+
+- Modules: the message shown when switching off now says that modules switched off along with it must be switched on again one by one.
+- Management: if you type right after opening a page, the field no longer loses focus when more data arrives.
+- Statistics and overview: the number tiles fill the full width.
+
+<br>
+
 ## 0.97.1 – 28 December 2026
 
 ### Fixed
