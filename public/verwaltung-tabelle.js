@@ -7,7 +7,7 @@ import { T } from './verwaltung-i18n.js';
 export async function readTable(file) {
   const name = (file.name || '').toLowerCase(), buf = new Uint8Array(await file.arrayBuffer());
   if (buf[0] === 0x50 && buf[1] === 0x4b) return readXlsx(buf); // „PK“ = ZIP = .xlsx
-  if (name.endsWith('.xls') || (buf[0] === 0xd0 && buf[1] === 0xcf)) throw new Error(T('Alte Excel-Dateien (.xls) kann die Seite nicht lesen – bitte in Excel als .xlsx oder CSV speichern.'));
+  if (name.endsWith('.xls') || (buf[0] === 0xd0 && buf[1] === 0xcf)) throw new Error(T('Die Seite kann alte Excel-Dateien (.xls) nicht lesen. Bitte in Excel als .xlsx oder CSV speichern.'));
   let text = new TextDecoder('utf-8').decode(buf);
   if (text.includes('�')) text = new TextDecoder('windows-1252').decode(buf); // CSV aus deutschem Excel
   return parseCsv(text.replace(/^﻿/, ''));
@@ -53,7 +53,7 @@ async function unzip(buf) {
     if (!f) return null;
     const start = f.off + 30 + dv.getUint16(f.off + 26, true) + dv.getUint16(f.off + 28, true), raw = buf.subarray(start, start + f.size);
     if (f.method === 0) return dec.decode(raw);
-    if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error(T('Diese Excel-Datei kann der Browser nicht entpacken – bitte als CSV speichern.'));
+    if (f.method !== 8 || typeof DecompressionStream === 'undefined') throw new Error(T('Der Browser kann diese Excel-Datei nicht entpacken. Bitte als CSV speichern.'));
     return new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
   };
 }

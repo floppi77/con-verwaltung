@@ -25,7 +25,7 @@ export function printRecovery(code, instance) {
     '.noprint{margin:0 0 16px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' + printBar() +
     '<h1>' + esc(T('Wiederherstellungscode')) + '</h1>' + tH('<p class="small">{*} · Admin-Zugang · erstellt am {*}</p>', instance || T('Con-Verwaltung'), when) +
     '<div class="code">' + esc(code) + '</div>' +
-    tH('<p><b>Wofür?</b> Wenn dein Handy mit der Authenticator-App verloren geht: Bei der Admin-Anmeldung nach dem Passwort statt des 6-stelligen Codes diesen Code eingeben. Er gilt <b>einmal</b> – danach ist die Zwei-Faktor-Anmeldung ausgeschaltet und du richtest sie neu ein (mit neuem Code).</p>') +
+    tH('<p><b>Wofür?</b> Wenn dein Handy mit der Authenticator-App verloren geht: Gib bei der Admin-Anmeldung nach dem Passwort statt des 6-stelligen Codes diesen Code ein. Er gilt <b>einmal</b>. Danach ist die Zwei-Faktor-Anmeldung ausgeschaltet und du richtest sie neu ein (mit neuem Code).</p>') +
     tH('<p><b>Sicher aufbewahren:</b> zusammen mit wichtigen Unterlagen, nicht beim Handy. Wer diesen Code und dein Passwort kennt, kommt in die Verwaltung.</p>') +
     tH('<p class="small">Weiterer Notfall-Weg: „Passwort vergessen?“ mit dem Einrichtungscode aus deinem Cloudflare-Konto.</p>') + '</body></html>');
   w.document.close(); w.focus();
@@ -75,12 +75,12 @@ export function tfaSetup(o) {
     ok.addEventListener('change', () => { done.disabled = !ok.checked; });
     box.replaceChildren(
       el('div', { class: 'banner-ok', style: 'background:var(--brand-soft);color:var(--brand-ink);border-radius:12px;padding:10px 14px;font-weight:600', text: T('✓ Die Zwei-Faktor-Anmeldung ist eingeschaltet.') }),
-      el('h3', { style: 'margin:0', text: T('Wiederherstellungscode – jetzt sichern') }),
+      el('h3', { style: 'margin:0', text: T('Wiederherstellungscode: jetzt sichern') }),
       el('p', { class: 'help', style: 'margin:0', text: T('Falls dein Handy verloren geht: Mit diesem Code kommst du einmal ohne App hinein (danach Zwei-Faktor neu einrichten). Er wird nur jetzt angezeigt.') }),
       el('div', { text: rc, style: 'font:700 22px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid var(--border-strong);border-radius:12px;padding:12px 16px;text-align:center;user-select:all;word-break:break-all' }),
       el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' },
-        btn(T('Drucken'), 'btn-primary', () => { if (!printRecovery(rc, o.instance)) o.toast && o.toast(T('Bitte Pop-ups erlauben – oder den Code abschreiben.')); }),
-        btn(T('Kopieren'), 'btn-soft', async () => { if (await window.CV.copy(rc)) { o.toast && o.toast(T('Kopiert – an einem sicheren Ort ablegen.')); } else { o.toast && o.toast(T('Kopieren ging nicht – bitte von Hand markieren.')); } })),
+        btn(T('Drucken'), 'btn-primary', () => { if (!printRecovery(rc, o.instance)) o.toast && o.toast(T('Bitte Pop-ups erlauben oder den Code abschreiben.')); }),
+        btn(T('Kopieren'), 'btn-soft', async () => { if (await window.CV.copy(rc)) { o.toast && o.toast(T('Kopiert. Leg ihn an einem sicheren Ort ab.')); } else { o.toast && o.toast(T('Kopieren ging nicht. Bitte markiere es von Hand.')); } })),
       el('label', { style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, ok, T('Ich habe den Code ausgedruckt oder sicher gespeichert.')),
       el('div', null, done));
   }

@@ -23,7 +23,7 @@ export function instanceSections(k) {
     acctsReq = rootApi('/api/admin/konten').then(r => { accts = r; }).catch(e => { acctsErr = e.message; }).finally(() => { acctsReq = null; rerender(); });
   }
   /** Was die beiden Knöpfe wirklich tun (steht so auch in der Rückfrage). */
-  const RESET_TXT = T('Zugang zurücksetzen: Passwort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Benutzername, Konto, Anmeldungen und Pinnwand-Einträge bleiben. Die Person bekommt einen neuen Anmelde-Link (14 Tage gültig) – per Mail, wenn der Versand eingerichtet ist, sonst steht er hier zum Weitergeben. Gedacht für: Passwort vergessen, Handy mit Zwei-Faktor verloren.');
+  const RESET_TXT = T('Zugang zurücksetzen: Passwort und Zwei-Faktor werden gelöscht, alle Geräte abgemeldet. Benutzername, Konto, Anmeldungen und Pinnwand-Einträge bleiben. Die Person bekommt einen neuen Anmelde-Link (14 Tage gültig). Er kommt per Mail, wenn der Versand eingerichtet ist, sonst steht er hier zum Weitergeben. Gedacht für: Passwort vergessen, Handy mit Zwei-Faktor verloren.');
   const DELETE_TXT = T('Löschen: Das Konto (Benutzername, Passwort, Zwei-Faktor) ist weg, alle Geräte sind abgemeldet. Anmeldungen und Zahlungen bleiben unverändert. Auf den Pinnwänden bleiben Name und Einträge stehen, nur anmelden kann sich darüber niemand mehr. Schickt die Orga später wieder einen Pinnwand-Zugang (oder die Person zahlt eine neue Anmeldung), entsteht ein neues Konto und übernimmt den Namen wieder. Nicht rückgängig zu machen.');
   let acctSel = new Set(), acctLinks = [];
   async function acctRun(list, kind, b) {
@@ -46,11 +46,11 @@ export function instanceSections(k) {
   }
   function secAccounts() {
     if (!accts) { if (acctsErr) return failed(acctsErr, loadAccts); loadAccts(); return el('p', { class: 'help', text: T('Lädt …') }); }
-    const MODES = [['off', T('Aus – Link aus der Mail oder Passwort genügt')], ['optional', T('Freiwillig – jede Person kann sie einschalten')], ['required', T('Pflicht – beim ersten Anmelden einrichten')]];
+    const MODES = [['off', T('Aus: Link aus der Mail oder Passwort genügt')], ['optional', T('Freiwillig: jede Person kann sie einschalten')], ['required', T('Pflicht: beim ersten Anmelden einrichten')]];
     const mode = el('select', { 'aria-label': T('Zwei-Faktor für Teilnehmende'), onchange: async e => {
       try { await rootApi('/api/admin/konten/modus', { mode: e.target.value }); accts.mode = e.target.value; toast(T('Gespeichert.')); } catch (err) { toast(err.message, 6000); e.target.value = accts.mode; }
     } }, MODES.map(([k, t]) => el('option', { value: k, selected: k === accts.mode ? true : null, text: t })));
-    const YEARS = [[0, T('Aus – Konten bleiben, bis die Person oder du sie löschst')], [1, T('Nach 1 Jahr ohne Nutzung')], [2, T('Nach 2 Jahren ohne Nutzung')], [3, T('Nach 3 Jahren ohne Nutzung')], [5, T('Nach 5 Jahren ohne Nutzung')]];
+    const YEARS = [[0, T('Aus: Konten bleiben, bis die Person oder du sie löschst')], [1, T('Nach 1 Jahr ohne Nutzung')], [2, T('Nach 2 Jahren ohne Nutzung')], [3, T('Nach 3 Jahren ohne Nutzung')], [5, T('Nach 5 Jahren ohne Nutzung')]];
     const purge = el('select', { 'aria-label': T('Konten ohne Nutzung automatisch löschen'), onchange: async e => {
       const n = Number(e.target.value);
       try { await rootApi('/api/admin/konten/loeschfrist', { years: n }); accts.purgeYears = n; toast(T('Gespeichert. Der Datenschutztext nennt die Frist über den Platzhalter {Löschung Konten}.'), 7000); rerender(); }
@@ -86,9 +86,9 @@ export function instanceSections(k) {
         btn(tf('Zugang zurücksetzen ({*})', picked.length), 'btn-soft btn-sm', e => acctRun(picked, 'reset', e.currentTarget)),
         btn(tf('Löschen ({*})', picked.length), 'btn-ghost btn-sm danger-link', e => acctRun(picked, 'delete', e.currentTarget)),
         btn(T('Auswahl aufheben'), 'btn-ghost btn-sm', () => { acctSel.clear(); rerender(); })) : help(T('Zum Bearbeiten mehrerer Konten links anhaken.')));
-    const copy = async v => { if (await window.CV.copy(v)) { toast(T('Kopiert.')); } else { toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } };
+    const copy = async v => { if (await window.CV.copy(v)) { toast(T('Kopiert.')); } else { toast(T('Kopieren ging nicht. Bitte markiere es von Hand.'), 5000); } };
     const linkBox = acctLinks.length ? el('div', { class: 'banner-ok vw-sec' },
-      el('span', { text: acctLinks.length === 1 ? T('Neuer Anmelde-Link – nur jetzt sichtbar, bitte nur an diese Person weitergeben:') : T('Neue Anmelde-Links – nur jetzt sichtbar, bitte nur an die jeweilige Person weitergeben:') }),
+      el('span', { text: acctLinks.length === 1 ? T('Neuer Anmelde-Link, nur jetzt sichtbar. Bitte nur an diese Person weitergeben:') : T('Neue Anmelde-Links, nur jetzt sichtbar. Bitte nur an die jeweilige Person weitergeben:') }),
       acctLinks.map(l => el('div', { class: 'f' }, el('span', { class: 'lbl', text: tf('{*} (Benutzername {*})', l.name, l.username) }),
         el('div', { class: 'linkrow' }, el('input', { type: 'text', readonly: true, value: l.link, 'aria-label': tf('Link für {*}', l.name) }), btn(T('Kopieren'), 'btn-soft btn-sm', () => copy(l.link))))),
       acctLinks.length > 1 ? el('div', null, btn(T('Alle kopieren'), 'btn-ghost btn-sm', () => copy(acctLinks.map(l => l.name + ' (' + l.username + '): ' + l.link).join('\n')))) : null) : null;
@@ -97,17 +97,17 @@ export function instanceSections(k) {
       linkBox,
       el('div', { class: 'card vw-sec' }, el('h3', { text: tf('Konten ({*})', accts.accounts.length) }), accts.accounts.length ? q : null,
         accts.accounts.length ? bar : null,
-        shown.length ? el('div', { class: 'types' }, shown.map(row)) : help(accts.accounts.length ? T('Nichts gefunden.') : T('Noch keine Konten – sie entstehen, sobald Anmeldungen bezahlt sind.')),
-        shown.length >= 200 ? help(T('Es werden die ersten 200 gezeigt – bitte die Suche nutzen.')) : null,
+        shown.length ? el('div', { class: 'types' }, shown.map(row)) : help(accts.accounts.length ? T('Nichts gefunden.') : T('Noch keine Konten. Sie entstehen, sobald Anmeldungen bezahlt sind.')),
+        shown.length >= 200 ? help(T('Es werden die ersten 200 gezeigt. Bitte die Suche nutzen.')) : null,
         accts.accounts.length ? el('details', { class: 'mini' }, el('summary', { text: T('Was tun „Zugang zurücksetzen“ und „Löschen“?') }), help(RESET_TXT), help(DELETE_TXT)) : null),
       el('div', { class: 'card vw-sec' }, el('h3', { text: T('Frischer Link vor der Con') }),
         el('label', { class: 'checks' }, fresh, T('Eine Woche vor der Con einen neuen Anmelde-Link schicken')),
         help(T('An alle, die seit einer Woche nicht auf der Pinnwand waren, je Person einmal. Anmelde-Links gelten nur 14 Tage, die Zugangs-Mail kommt oft Monate vorher. Wer ein Passwort hat, bekommt stattdessen eine kurze Erinnerung.'))),
-      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Zwei-Faktor für Teilnehmende') }), field(T('Zwei-Faktor-Anmeldung'), mode, T('Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht den Einstieg für viele schwerer – meist reicht „Freiwillig“.'))),
+      el('div', { class: 'card vw-sec' }, el('h3', { text: T('Zwei-Faktor für Teilnehmende') }), field(T('Zwei-Faktor-Anmeldung'), mode, T('Mit einer Authenticator-App auf dem Handy. „Pflicht“ macht vielen den Einstieg schwerer. Meist reicht „Freiwillig“.'))),
       el('div', { class: 'card vw-sec' }, el('h3', { text: T('Ungenutzte Konten löschen') }),
         field(T('Konten ohne Nutzung automatisch löschen'), purge, T('Mit eingerichtetem Mailversand kommt einen Monat vorher eine E-Mail. Wer zu einer kommenden oder laufenden Con angemeldet ist, behält das Konto immer.')),
-        accts.purgeYears ? help(stale === 1 ? T('Ein Konto liegt schon über der Frist – es bekommt beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.') : stale ? tf('{*} Konten liegen schon über der Frist – sie bekommen beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.', stale) : T('Zurzeit liegt kein Konto über der Frist.')) : null,
-        el('details', { class: 'mini' }, el('summary', { text: T('Was zählt als Nutzung?') }), help(T('Als Nutzung zählt jede Anmeldung, jeder Tag mit geöffneter Pinnwand (auch wenn das Gerät angemeldet bleibt) und jede neue Anmeldung zu einer Con. Ist der Mailversand eingerichtet, bekommt die Person einen Monat vorher eine E-Mail – meldet sie sich bis dahin, bleibt das Konto. Ohne Mailversand wird ohne Vorwarnung gelöscht. Konten mit einer Anmeldung zu einer kommenden oder laufenden Con werden nie gelöscht. Gelöscht wird nur das Konto; Anmeldungen und Pinnwand-Einträge der Cons bleiben.')), help(T('Im Datenschutztext steht dazu der Platzhalter {Löschung Konten} (in der Datenschutz-Vorlage schon drin): Er wird zu „bleibt für künftige Cons bestehen, bis du es löschst …“ und nennt die Frist, sobald sie eingestellt ist.')))));
+        accts.purgeYears ? help(stale === 1 ? T('Ein Konto liegt schon über der Frist. Es bekommt beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.') : stale ? tf('{*} Konten liegen schon über der Frist. Sie bekommen beim nächsten Durchlauf (alle 20 Minuten) die Vorwarnung.', stale) : T('Zurzeit liegt kein Konto über der Frist.')) : null,
+        el('details', { class: 'mini' }, el('summary', { text: T('Was zählt als Nutzung?') }), help(T('Als Nutzung zählt jede Anmeldung, jeder Tag mit geöffneter Pinnwand (auch wenn das Gerät angemeldet bleibt) und jede neue Anmeldung zu einer Con. Ist der Mailversand eingerichtet, bekommt die Person einen Monat vorher eine E-Mail. Meldet sie sich bis dahin, bleibt das Konto. Ohne Mailversand löscht die App ohne Vorwarnung. Konten mit einer Anmeldung zu einer kommenden oder laufenden Con löscht sie nie. Gelöscht wird nur das Konto; Anmeldungen und Pinnwand-Einträge der Cons bleiben.')), help(T('Im Datenschutztext steht dazu der Platzhalter {Löschung Konten} (in der Datenschutz-Vorlage schon drin): Er wird zu „bleibt für künftige Cons bestehen, bis du es löschst …“ und nennt die Frist, sobald sie eingestellt ist.')))));
   }
 
   /* ---------- Admin: weitere Admins (verwaltet der Haupt-Admin) ---------- */
@@ -122,8 +122,8 @@ export function instanceSections(k) {
     const url = location.origin + '/#/admin-einladung/' + l.token;
     const f = el('input', { type: 'text', readonly: true, value: url, 'aria-label': tf('Einladungslink für {*}', l.username) });
     return el('div', { class: 'banner-ok vw-sec' },
-      el('span', { text: tf('Einladungslink für „{*}“ – nur jetzt sichtbar. Gilt einmal, bis {*} Uhr. Nur an diese Person geben (z. B. per Messenger).', l.username, when(l.expiresMs)) }),
-      el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { if (await window.CV.copy(url)) { toast(T('Kopiert.')); } else { f.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), 5000); } })));
+      el('span', { text: tf('Einladungslink für „{*}“, nur jetzt sichtbar. Gilt einmal, bis {*} Uhr. Nur an diese Person geben (z. B. per Messenger).', l.username, when(l.expiresMs)) }),
+      el('div', { class: 'linkrow' }, f, btn(T('Kopieren'), 'btn-soft btn-sm', async () => { if (await window.CV.copy(url)) { toast(T('Kopiert.')); } else { f.select(); toast(T('Kopieren ging nicht. Bitte markiere es von Hand.'), 5000); } })));
   }
   function secAdmins() {
     if (!admins) { if (adminsErr) return failed(adminsErr, loadAdmins); loadAdmins(); return el('p', { class: 'help', text: T('Lädt …') }); }
@@ -154,7 +154,7 @@ export function instanceSections(k) {
       help(T('Admins verwalten alle Cons und alle Einstellungen. Für Helfer einer einzelnen Con reichen Orga-Links.')),
       el('div', { class: 'types' }, admins.admins.map(row)),
       owner ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Admin einladen') }),
-        help(T('Du bekommst einen Einladungslink. Damit legt die Person ihr eigenes Passwort fest – du erfährst es nie.')),
+        help(T('Du bekommst einen Einladungslink. Damit legt die Person ihr eigenes Passwort fest. Du erfährst es nie.')),
         field(T('Benutzername'), name, T('3–32 Zeichen, ohne Leerzeichen. Die Person meldet sich damit an.')), el('div', { class: 'actions' }, add),
         adminLink ? linkBox(adminLink) : null)
         : help(T('Weitere Admins lädt nur der Haupt-Admin ein.')));
@@ -175,7 +175,7 @@ export function instanceSections(k) {
     const rescue = el('details', { class: 'mini' }, el('summary', { text: T('Handy verloren?') }), help(!tfa.owner
       ? T('Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben. Sonst gibt dir der Haupt-Admin einen neuen Einladungslink.')
       : tfa.resetPossible
-      ? T('Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben (wird beim Einschalten einmal zum Drucken angezeigt). Notfalls auf der Startseite „Passwort vergessen?“ mit dem Einrichtungscode – danach ist die Zwei-Faktor-Anmeldung aus.')
+      ? T('Handy verloren oder App gelöscht? Bei der Anmeldung statt des Codes den Wiederherstellungscode eingeben (wird beim Einschalten einmal zum Drucken angezeigt). Notfalls auf der Startseite „Passwort vergessen?“ mit dem Einrichtungscode. Danach ist die Zwei-Faktor-Anmeldung aus.')
       : T('Achtung: Auf dieser Instanz ist kein Einrichtungscode (SETUP_CODE) hinterlegt. Ohne ihn gibt es keinen Notfall-Zugang, falls Handy oder Passwort verloren gehen.')));
     if (tfa.enabled) {
       const pw = pwInput(T('Admin-Passwort'), 'current-password'), code = codeInput();
@@ -191,12 +191,12 @@ export function instanceSections(k) {
         rcOut.replaceChildren(el('div', { class: 'vw-sec' },
           el('div', { text: r.recoveryCode, style: 'font:700 20px/1.3 ui-monospace,Menlo,monospace;letter-spacing:.06em;border:2px solid var(--border-strong);border-radius:12px;padding:10px 14px;text-align:center;user-select:all' }),
           help(T('Nur jetzt sichtbar. Der alte Code gilt nicht mehr.')),
-          el('div', { class: 'actions' }, btn(T('Drucken'), 'btn-primary btn-sm', () => { if (!printRecovery(r.recoveryCode, k.instanceName())) toast(T('Bitte Pop-ups erlauben – oder den Code abschreiben.')); }))));
+          el('div', { class: 'actions' }, btn(T('Drucken'), 'btn-primary btn-sm', () => { if (!printRecovery(r.recoveryCode, k.instanceName())) toast(T('Bitte Pop-ups erlauben oder den Code abschreiben.')); }))));
         tfa.recovery = true;
       }));
       return el('div', { class: 'card vw-sec' }, head,
         el('div', { class: 'banner-ok', text: T('✓ Eingeschaltet: Bei der Anmeldung fragt die App nach dem Code aus deiner Authenticator-App.') }),
-        tfa.recovery ? null : el('div', { class: 'warn', role: 'note', text: T('Für deinen Zugang gibt es noch keinen Wiederherstellungscode. Bitte unten einen erzeugen und ausdrucken – sonst hilft bei verlorenem Handy nur noch der Einrichtungscode.') }),
+        tfa.recovery ? null : el('div', { class: 'warn', role: 'note', text: T('Für deinen Zugang gibt es noch keinen Wiederherstellungscode. Bitte erzeuge unten einen und drucke ihn aus. Sonst hilft bei verlorenem Handy nur noch der Einrichtungscode.') }),
         rescue,
         el('details', { open: tfa.recovery ? null : true }, el('summary', { text: tfa.recovery ? T('Neuer Wiederherstellungscode') : T('Wiederherstellungscode erzeugen') }), el('div', { class: 'vw-sec', style: 'margin-top:10px' },
           help(T('Falls der alte verloren ist. Den aktuellen Code aus der App eingeben.')), field(T('Aktueller Code'), rcCode), el('div', { class: 'actions' }, rcGo), rcOut)),
@@ -205,7 +205,7 @@ export function instanceSections(k) {
     }
     // Einrichten (gemeinsamer Baustein mit der Ersteinrichtung): QR-Code, Code, dann Wiederherstellungscode sichern
     return el('div', { class: 'card vw-sec' }, head,
-      help(T('Zusätzlich zum Passwort fragt die Anmeldung dann nach einem Code, den eine Authenticator-App auf deinem Handy alle 30 Sekunden neu erzeugt – z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis oder ein Passwort-Manager. Wer nur dein Passwort kennt, kommt so nicht hinein.')),
+      help(T('Zusätzlich zum Passwort fragt die Anmeldung dann nach einem Code, den eine Authenticator-App auf deinem Handy alle 30 Sekunden neu erzeugt, z. B. Google Authenticator, Microsoft Authenticator, 2FAS, Aegis oder ein Passwort-Manager. Wer nur dein Passwort kennt, kommt so nicht hinein.')),
       rescue,
       tfaSetup({ post: (path, body) => rootApi('/api/' + path, body), toast, instance: k.instanceName(),
         onDone: () => { tfa = null; toast(T('Zwei-Faktor-Anmeldung ist eingeschaltet. Andere Geräte müssen sich neu anmelden.'), 6000); rerender(); } }));
@@ -226,7 +226,7 @@ export function instanceSections(k) {
       tfa.username = r.username; toast(tf('Benutzername: {*}', r.username), 5000); rerender();
     }, uname));
     return el('div', { class: 'vw-sec' },
-      help(T('Dein eigener Zugang – gilt für die ganze Con-Verwaltung (alle Cons). Weitere Admins: unter „Admins“.')),
+      help(T('Dein eigener Zugang gilt für die ganze Con-Verwaltung (alle Cons). Weitere Admins: unter „Admins“.')),
       tfa ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Benutzername') }),
         field(T('Damit meldest du dich an'), uname, T('3–32 Zeichen, ohne Leerzeichen; Groß- und Kleinschreibung egal.')), el('div', { class: 'actions' }, saveName)) : null,
       tfaCard(),

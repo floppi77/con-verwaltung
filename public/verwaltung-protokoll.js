@@ -73,5 +73,5 @@ export function protokollSection(k) {
   }
 
   // refresh: beim Öffnen des Bereichs neu laden (kein Selbstaktualisieren)
-  return { id: 'protokoll', group: 'admin', ic: '📜', title: T('Protokoll'), sub: T('Wer hat wann was geändert – Admins, Orga-Links, System'), render, refresh: () => { st = null; err = ''; } };
+  return { id: 'protokoll', group: 'admin', ic: '📜', title: T('Protokoll'), sub: T('Wer hat wann was geändert: Admins, Orga-Links, System'), render, refresh: () => { st = null; err = ''; } };
 }

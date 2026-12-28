@@ -148,11 +148,11 @@ async function promotedMail(env: Env, con: ConRow, reg: Reg, origin: string, pre
   const L = await defaultLang(env), cn = keep(con.name);
   const image = amount > 0 && !reg.helper ? await payImage(s, amount, payRef(s, reg.ref_no, name)) : null;
   const contract = await contractText(env, con, reg.id, origin, L);
-  const body = (qr: boolean) => 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden – du bist jetzt angemeldet') + ' (' + ref + ').' +
-    (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : '') +
+  const body = (qr: boolean) => 'Hallo ' + keep(first) + ',\n\n' + (previousStatus === 'pending' ? 'gute Nachricht: Du bist bei „' + cn + '“ dabei' : 'gute Nachricht: Für „' + cn + '“ ist ein Platz frei geworden. Du bist jetzt angemeldet') + ' (' + ref + ').' +
+    (reg.helper ? '\n\nAls Helfer bist du kostenlos dabei. Du musst nichts überweisen.' : '') +
     (amount > 0 && !reg.helper ? '\n\nBetrag: ' + keep(euroL(amount, L)) + (namesRef(s.paymentText, payRef(s, reg.ref_no, name)) ? '' : '\nVerwendungszweck: ' + keep(payRef(s, reg.ref_no, name))) + (s.paymentText ? '\n\n' + keep(plain(s.paymentText)) : '') + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') + (cancelText(s, L) ? '\n\n' + keep(cancelText(s, L)) : '') : '') + (contract ? '\n\n' + contract : '') +
     '\n\nDeine Anmeldung ansehen oder ändern:\n' + origin + '/c/' + con.slug + '/anmeldung#t=' + token + '\n\nDiesen Link bitte nicht weitergeben.';
-  try { await sendWithImage(env, { kind: 'zusage', con: con.id }, reg.email, 'Du bist dabei – ' + cn, body, L, image); return true; }
+  try { await sendWithImage(env, { kind: 'zusage', con: con.id }, reg.email, 'Du bist dabei · ' + cn, body, L, image); return true; }
   catch (e) {
     console.error('mail', e); // keine Mail: der Link aus der letzten Mail gilt weiter
     await env.DB.prepare('UPDATE registrations SET mail_token_hash = ? WHERE id = ? AND mail_token_hash = ?').bind(before, reg.id, hash).run();
@@ -173,7 +173,7 @@ async function helperChange(env: Env, con: ConRow, reg: Reg, lang: Lang, helps: 
   const fixed = all || reg.helper ? null : reg.amount_override, before = reg.amount_override ?? reg.amount, after = fixed ?? sum.total, warnings: string[] = [];
   if (s.payment !== false) {
     if (fixed !== null) warnings.push(tf('Der Betrag ist von Hand festgelegt und bleibt {*}.', lang, euroL(fixed, lang)));
-    else if (sum.drift) warnings.push(tf('Die Preise haben sich seit der Anmeldung geändert – gerechnet wurde mit den jetzigen.', lang));
+    else if (sum.drift) warnings.push(tf('Die Preise haben sich seit der Anmeldung geändert. Gerechnet wurde mit den jetzigen.', lang));
     const inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
     if (inv) warnings.push(tf('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', lang, inv));
   }
@@ -265,10 +265,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
       if (received && reg.paid_ms && (amt === null || amt === paidSoFar(reg))) { // nur das Datum berichtigen: geht bei genau einer Zahlung
         const { results } = await env.DB.prepare('SELECT registration_id, paid, paid_ms, recorded_ms, details FROM payment_events WHERE registration_id = ? ORDER BY seq').bind(reg.id).all<EventRow>();
-        if (paymentParts(paidSoFar(reg), reg.paid_ms, results).length > 1) fail(409, 'Hier gab es mehrere Zahlungen – welches Datum soll sich ändern? Bitte „Bezahlt“ ausschalten und die Zahlungen einzeln neu erfassen.');
+        if (paymentParts(paidSoFar(reg), reg.paid_ms, results).length > 1) fail(409, 'Hier gab es mehrere Zahlungen. Welches Datum soll sich ändern? Bitte schalte „Bezahlt“ aus und erfasse die Zahlungen einzeln neu.');
       }
       const next = amt ?? (b.settle === true ? reg.amount_override ?? reg.amount : reg.paid_ms ? paidSoFar(reg) : null);
-      if (b.paid && backStays && reg.refund_amount != null && next !== null && next < reg.refund_amount) fail(400, 'Zurückgezahlt sind schon ' + euro(reg.refund_amount) + '. Weniger kann nicht eingegangen sein – bitte zuerst die Rückzahlung berichtigen.');
+      if (b.paid && backStays && reg.refund_amount != null && next !== null && next < reg.refund_amount) fail(400, 'Zurückgezahlt sind schon ' + euro(reg.refund_amount) + '. Weniger kann nicht eingegangen sein. Bitte berichtige zuerst die Rückzahlung.');
       // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
       stmts.push(b.paid ? env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = COALESCE(?, ' + (b.settle === true ? '' : 'paid_amount, ') + 'amount_override, amount) WHERE id = ?').bind(!reg.paid_ms ? received ?? now : received === null ? reg.paid_ms : amt === null || amt === paidSoFar(reg) ? received : Math.min(reg.paid_ms, received), amt, reg.id)
         : env.DB.prepare('UPDATE registrations SET paid_ms = NULL, paid_amount = NULL WHERE id = ?').bind(reg.id));
@@ -289,7 +289,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
     if (b.refunded !== undefined) {
       if (b.refunded && (b.status ?? reg.status) !== 'cancelled') fail(400, 'Eine Rückzahlung gibt es nur bei stornierten Anmeldungen.');
-      if (b.refunded && !reg.paid_ms && b.paid !== true) fail(400, 'Hier ist keine Zahlung vermerkt – es gibt nichts zurückzuzahlen.');
+      if (b.refunded && !reg.paid_ms && b.paid !== true) fail(400, 'Hier ist keine Zahlung vermerkt, es gibt nichts zurückzuzahlen.');
       const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : cents(b.refundAmount, 'Zurückgezahlter Betrag');
       if (b.refunded && reg.paid_ms && amt !== null && amt > paidSoFar(reg)) fail(400, 'Zurückgezahlt werden kann höchstens, was eingegangen ist: ' + euro(paidSoFar(reg)) + '.');
       const sent = b.refunded && b.refundedOn !== undefined && b.refundedOn !== '' ? receivedMs(b.refundedOn, con.time_zone, now) : null; // „Überwiesen am“
@@ -355,8 +355,8 @@ export async function assignRoom(req: Request, env: Env, con: ConRow, id: string
       const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled' AND p.id != ?`)
         .bind(room, p.id).first<{ n: number }>();
       if ((n?.n || 0) >= r!.beds) fail(409, 'Zimmer „' + r!.label + '“ ist schon voll (' + r!.beds + (r!.beds === 1 ? ' Bett' : ' Betten') + ').');
-      const warn = p.lodging_type_id && p.lodging_type_id !== r!.type_id ? ['Gebucht war eine andere Zimmerart – der Betrag ändert sich dadurch nicht.'] : [];
-      if ((n?.n || 0) + 1 > r!.std) warn.push('„' + r!.label + '“ ist jetzt mit ' + ((n?.n || 0) + 1) + ' belegt – mehr als die übliche Belegung (' + r!.std + ').');
+      const warn = p.lodging_type_id && p.lodging_type_id !== r!.type_id ? ['Gebucht war eine andere Zimmerart. Der Betrag ändert sich dadurch nicht.'] : [];
+      if ((n?.n || 0) + 1 > r!.std) warn.push('„' + r!.label + '“ ist jetzt mit ' + ((n?.n || 0) + 1) + ' belegt, mehr als die übliche Belegung (' + r!.std + ').');
       await env.DB.batch([...guard, env.DB.prepare('UPDATE registrants SET lodging_id = ? WHERE id = ?').bind(room, p.id)]);
       return json({ ok: true, warnings: warn });
     }
@@ -618,7 +618,7 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
         .sort((a, b) => (free(a) < rest.length + waits.length ? 1 : 0) - (free(b) < rest.length + waits.length ? 1 : 0)
           || mixes(a, rest, 'smoker', members, true) - mixes(b, rest, 'smoker', members, true) || free(a) - free(b) || a.used - b.used || a.max - b.max)[0]; // bei Gleichstand das kleinere Zimmer: Familienzimmer bleiben für Familien frei
       if (rest.length && fit) {
-        const note = mixes(fit, rest, 'smoker', members) ? ' ' + tt('(Rauchen gemischt – kein passendes Zimmer frei)') : '';
+        const note = mixes(fit, rest, 'smoker', members) ? ' ' + tt('(Rauchen gemischt, kein passendes Zimmer frei)') : '';
         for (const p of rest) place(p, fit, (why.get(p.id) || (rest.length > 1 ? tt('zusammen') : tt('freies Bett'))) + note);
         rest = [];
       }
@@ -689,8 +689,8 @@ export async function roomProposal(req: Request, env: Env, con: ConRow) {
         const u = unitOf(p, skipped);
         const blockers = [...new Set(rooms.filter(x => ok(x) && (u.length > 1 ? x.max - x.used >= u.length : free(x) > 0) && !mixes(x, u, 'gender', members))
           .flatMap(x => inRoom.get(x.id)!.filter(o => u.some(q => apart(q, o)))).map(full))];
-        if (blockers.length) { open.push({ personId: p.id, reason: tt('möchte nicht mit {*} in ein Zimmer, sonst ist kein passendes Bett frei – bitte von Hand entscheiden', blockers.join(', ')) }); continue; }
-        open.push({ personId: p.id, reason: anyBed ? (typeName ? tt('freie Betten nur in Zimmern mit anderem Geschlecht ({*}) – bitte von Hand entscheiden', typeName) : tt('freie Betten nur in Zimmern mit anderem Geschlecht – bitte von Hand entscheiden'))
+        if (blockers.length) { open.push({ personId: p.id, reason: tt('möchte nicht mit {*} in ein Zimmer, sonst ist kein passendes Bett frei. Bitte von Hand entscheiden', blockers.join(', ')) }); continue; }
+        open.push({ personId: p.id, reason: anyBed ? (typeName ? tt('freie Betten nur in Zimmern mit anderem Geschlecht ({*}), bitte von Hand entscheiden', typeName) : tt('freie Betten nur in Zimmern mit anderem Geschlecht, bitte von Hand entscheiden'))
           : (typeName ? tt('kein freies Bett mehr in {*}', typeName) : tt('kein freies Bett mehr')) });
       }
     }
@@ -744,8 +744,8 @@ export async function roomApply(req: Request, env: Env, con: ConRow) {
     const next = new Map(d.pers.filter(p => status.get(p.registration_id) !== 'cancelled').map(p => [p.id, p.lodging_id]));
     for (const it of items) {
       const p = byId.get(String(it.personId ?? '')), room = it.lodgingId ? String(it.lodgingId) : null;
-      if (!p || status.get(p.registration_id) !== 'confirmed' || p.stay !== 'night') fail(409, 'Eine Person ist nicht (mehr) bestätigt oder kein Übernachtungsgast – bitte neu laden.');
-      if (room && !rooms.has(room)) fail(404, 'Ein Zimmer gibt es nicht mehr – bitte neu laden.');
+      if (!p || status.get(p.registration_id) !== 'confirmed' || p.stay !== 'night') fail(409, 'Eine Person ist nicht (mehr) bestätigt oder kein Übernachtungsgast. Bitte neu laden.');
+      if (room && !rooms.has(room)) fail(404, 'Ein Zimmer gibt es nicht mehr. Bitte neu laden.');
       next.set(p!.id, room);
     }
     const count = new Map<string, number>();
@@ -824,7 +824,7 @@ export async function personFacts(req: Request, env: Env, con: ConRow, id: strin
     if (s.payment !== false && before !== after) {
       const inv = await invoiceOf(env, con, reg.id), paid = reg.paid_ms ? reg.paid_amount ?? before : 0;
       if (inv) warnings.push(tf('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', lang, inv));
-      if (paid > after) warnings.push(tf('Schon bezahlt: {*} – das sind {*} zu viel.', lang, euroL(paid, lang), euroL(paid - after, lang)));
+      if (paid > after) warnings.push(tf('Schon bezahlt: {*}. Das sind {*} zu viel.', lang, euroL(paid, lang), euroL(paid - after, lang)));
     }
     await env.DB.batch([...guard,
       env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ?, tariff_id = ?, cost_kept = NULL WHERE id = ?').bind(gender, smoker, tariffId, now.id),
@@ -881,7 +881,7 @@ export async function kitchen(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
   const lang = await langOf(req, env), d = await kitchenData(env, con, lang);
   // plain: Wortlaut mit verdeckten Namen und Kontaktdaten, für den Ausdruck ohne Namen und zur Kontrolle vor dem Weitergeben
-  return json({ ...d, stampMs: Date.now(), allergies: d.allergies.map(({ words, ...a }) => ({ ...a, plain: hideNames(a.text, words, t('[verdeckt – bei der Orga nachfragen]', lang), t('[Kontakt]', lang)) as string })) });
+  return json({ ...d, stampMs: Date.now(), allergies: d.allergies.map(({ words, ...a }) => ({ ...a, plain: hideNames(a.text, words, t('[verdeckt: bitte bei der Orga nachfragen]', lang), t('[Kontakt]', lang)) as string })) });
 }
 /** Zählung aus der Anmeldung (bestätigt, mit Essen) plus aktive Essensabfragen, ohne doppelt zu zählen. words: Namen der Person, um sie im Freitext zu verdecken. */
 export async function kitchenData(env: Env, con: ConRow, lang: Lang) {

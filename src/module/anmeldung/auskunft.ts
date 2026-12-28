@@ -113,7 +113,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   const h = (t: string) => { L.push('', '', '=== ' + t + ' ==='); };
   const row = (k: string, v: unknown) => { L.push(k + ': ' + val(OWN.has(k.trim()) ? own(v) : v)); };
   L.push('Hallo' + (first ? ' ' + own(first) : '') + ',', '',
-    'du hast Auskunft über deine bei uns gespeicherten Daten verlangt. Hier steht alles, was wir auf unserer Seite („' + own(instName) + '“) zu dir gespeichert haben – Stand ' + when(Date.now()) + '.' +
+    'du hast Auskunft über deine bei uns gespeicherten Daten verlangt. Hier steht alles, was wir auf unserer Seite („' + own(instName) + '“) zu dir gespeichert haben, Stand ' + when(Date.now()) + '.' +
     (!companions ? '' : who ? ' Pinnwand und Konto deiner Begleitpersonen sind nicht dabei: Diese Auskunft bekommt jede Person nur selbst.' : ' Begleitpersonen mit eigener E-Mail-Adresse bekommen ihre Pinnwand- und Konto-Daten auf Wunsch selbst.'));
 
   // --- Anmeldungen
@@ -163,7 +163,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     WHERE COALESCE(registration_id, advance_for) IN (SELECT value FROM json_each(?)) ORDER BY issued_ms, seq`, JSON.stringify(mainRegs.map(r => r.id))) : [];
   for (const r of mainRegs) {
     const c = cons.get(r.con_id), s = c ? await regCfg(c) : null, cs = c ? JSON.parse(c.settings || '{}') as { sensitivePurgedMs?: number } : {};
-    L.push('', '--- ' + conName(r.con_id) + ' – Anmeldung ' + (s ? refNo(s, r.ref_no) : r.ref_no) + ' ---');
+    L.push('', '--- ' + conName(r.con_id) + ' · Anmeldung ' + (s ? refNo(s, r.ref_no) : r.ref_no) + ' ---');
     row('Status', ST[r.status] || r.status); row('Angemeldet am', when(r.created_ms)); row('E-Mail-Adresse', r.email);
     row('Datenschutzhinweis bestätigt', when(r.consent_ms)); row('Einladungen zu künftigen Cons', r.invite_ok ? 'ja' : 'nein');
     if (r.helper) row('Helfer, ohne Kosten', 'ja'); else row('Betrag', euro(r.amount_override ?? r.amount));
@@ -186,7 +186,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   for (const p of asCompanion) {
     const r = regs.find(x => x.id === p.registration_id); if (!r) continue;
     const c = cons.get(r.con_id), s = c ? await regCfg(c) : null;
-    L.push('', '--- ' + conName(r.con_id) + ' – als Begleitperson in Anmeldung ' + (s ? refNo(s, r.ref_no) : r.ref_no) + ' ---');
+    L.push('', '--- ' + conName(r.con_id) + ' · als Begleitperson in Anmeldung ' + (s ? refNo(s, r.ref_no) : r.ref_no) + ' ---');
     row('Status', ST[r.status] || r.status);
     await personBlock(p, c, 'Du', '', false);
   }
@@ -242,7 +242,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     msgs('Deine Direktnachrichten', 'dm');
     msgs('Deine Flohmarkt-Nachrichten', 'market');
     const got = rows<{ dm: number; mk: number }>('got')[0];
-    if (got && (got.dm || got.mk)) row('Bekommene Nachrichten (nur die Anzahl – sie stammen von anderen)', [got.dm ? got.dm + (got.dm === 1 ? ' Direktnachricht' : ' Direktnachrichten') : '', got.mk ? got.mk + (got.mk === 1 ? ' Flohmarkt-Nachricht' : ' Flohmarkt-Nachrichten') : ''].filter(Boolean).join(', '));
+    if (got && (got.dm || got.mk)) row('Bekommene Nachrichten (nur die Anzahl, denn sie stammen von anderen)', [got.dm ? got.dm + (got.dm === 1 ? ' Direktnachricht' : ' Direktnachrichten') : '', got.mk ? got.mk + (got.mk === 1 ? ' Flohmarkt-Nachricht' : ' Flohmarkt-Nachrichten') : ''].filter(Boolean).join(', '));
     const items = rows<{ title: string; price: string; condition: string; note: string; status: string }>('items');
     if (items.length) { L.push('Flohmarkt-Angebote:'); for (const x of items) L.push('  • ' + own(x.title) + (x.price ? ' – ' + x.price : '') + (x.condition ? ', ' + x.condition : '') + (x.note ? ', ' + own(x.note) : '') + ' (' + ({ available: 'zu haben', reserved: 'reserviert', sold: 'verkauft' }[x.status] || x.status) + ')'); }
     const games = rows<{ title: string; lendable: number; note: string }>('games');
@@ -298,14 +298,14 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   const optout = await env.DB.prepare('SELECT created_ms FROM invite_optout WHERE email = ?').bind(to).first<{ created_ms: number }>();
   const sent = await all<{ con_id: string; sent_ms: number | null; created_ms: number }>(env, "SELECT con_id, sent_ms, created_ms FROM invites WHERE lower(email) = ? AND status = 'sent' ORDER BY created_ms", to);
   const listed = contact && (!who || !contact.first_name || matchKey(to, contact.first_name, contact.last_name) === matchKey(to, who.first, who.last));
-  if (listed) L.push('Einladungsliste: ' + [contact.first_name, contact.last_name].filter(Boolean).join(' ') + ', ' + to + ' – eingewilligt am ' + when(contact.consent_ms) + (contact.source_con ? ' (bei ' + contact.source_con + ')' : ''));
-  if (optout) L.push('Von Einladungen abgemeldet am ' + when(optout.created_ms) + ' – wir laden dich nicht mehr ein.');
+  if (listed) L.push('Einladungsliste: ' + [contact.first_name, contact.last_name].filter(Boolean).join(' ') + ', ' + to + ', eingewilligt am ' + when(contact.consent_ms) + (contact.source_con ? ' (bei ' + contact.source_con + ')' : ''));
+  if (optout) L.push('Von Einladungen abgemeldet am ' + when(optout.created_ms) + '. Wir laden dich nicht mehr ein.');
   if (sent.length) L.push('Bekommene Einladungen: ' + sent.map(x => conName(x.con_id) + ' am ' + when(x.sent_ms || x.created_ms)).join('; '));
   if (!listed && !optout && !sent.length) L.push('Keine.');
 
   // --- Sonst
   h('Außerdem');
-  L.push('• Nach falschen PIN- oder Passworteingaben speichern wir kurz die IP-Adresse, um weitere Versuche zu sperren – höchstens bis 24 Stunden nach Ablauf der Sperre.',
+  L.push('• Nach falschen PIN- oder Passworteingaben speichern wir kurz die IP-Adresse, um weitere Versuche zu sperren, höchstens bis 24 Stunden nach Ablauf der Sperre.',
     '• Änderungen der Orga an deiner Anmeldung (z. B. „bezahlt“, Zimmer) stehen mit Name und Anmeldenummer im Protokoll, das nur Admins sehen. Die Einträge werden automatisch gelöscht.',
     '• Mails an dich laufen über unseren Mail-Versand; die Mails selbst bewahrt die Con-Verwaltung nicht auf.');
 
@@ -315,7 +315,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
   L.push(own(plain(s.privacyText).trim()) || 'Siehe den Datenschutzhinweis auf der Anmeldeseite.');
   L.push('', 'Fragen, Berichtigung oder Löschung: Antworte einfach auf diese Mail.');
 
-  return { to, subject: 'Auskunft über deine gespeicherten Daten – ' + own(instName), text: L.join('\n') };
+  return { to, subject: 'Auskunft über deine gespeicherten Daten: ' + own(instName), text: L.join('\n') };
 }
 
 /** Vorschau für den Admin (wird nicht verschickt und nicht protokolliert). */

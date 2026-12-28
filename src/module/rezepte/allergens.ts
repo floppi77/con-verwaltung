@@ -4,7 +4,7 @@
  * Die Zuordnung ist eine Hilfe beim Eintragen, keine Garantie – maßgeblich ist immer die Zutatenliste auf der Packung.
  */
 export const ALLERGENS = [
-  { key: 'Gluten', label: 'Glutenhaltiges Getreide', info: 'Weizen, Dinkel, Roggen, Gerste, Hafer – Nudeln, Brot, Mehl, Paniermehl, Spätzle, Couscous, Bulgur, Bier' },
+  { key: 'Gluten', label: 'Glutenhaltiges Getreide', info: 'Weizen, Dinkel, Roggen, Gerste, Hafer: Nudeln, Brot, Mehl, Paniermehl, Spätzle, Couscous, Bulgur, Bier' },
   { key: 'Krebstiere', label: 'Krebstiere', info: 'Garnelen, Shrimps, Krabben, Hummer, Scampi' },
   { key: 'Ei', label: 'Eier', info: 'Eier, Mayonnaise, Eiernudeln, Spätzle, Pfannkuchenteig, manche Backwaren' },
   { key: 'Fisch', label: 'Fisch', info: 'Fisch, Thunfisch, Sardellen, Fischsoße, Worcestersoße' },

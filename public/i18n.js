@@ -251,7 +251,7 @@
     else document.documentElement.setAttribute('data-theme', mode);
     if (!themeBtn) return;
     var next = modes[(modes.indexOf(mode) + 1) % modes.length];
-    themeBtn.title = tf('Darstellung: {*} – tippen für {*}', T(labels[mode]), T(labels[next]));
+    themeBtn.title = tf('Darstellung: {*}. Tippen für {*}', T(labels[mode]), T(labels[next]));
     themeBtn.setAttribute('aria-label', themeBtn.title);
     themeBtn.innerHTML = '<svg aria-hidden="true" class="i" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">' + icons[mode] + '</svg>';
   }
@@ -284,6 +284,29 @@
     });
   }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', fill); else fill();
+
+  /* ---------- Rückmeldung bei jedem Knopf ---------- */
+  // Gedrückt sieht man es an Farbe und Rahmen; danach leuchtet der Knopf kurz nach, damit man es auch bei schnellem Tippen sieht.
+  // Gilt für alle Seiten, auch für Knöpfe, die erst später entstehen. Klasse und Stil ändern nichts am Platz auf der Seite.
+  var TAP = 'button,.btn,summary,[role=button],[role=tab],[role=switch],input[type=button],input[type=submit],input[type=reset],.switch input';
+  var tapCss = document.createElement('style');
+  tapCss.id = 'cv-tipp-css';
+  tapCss.textContent = 'html :is(' + TAP + '):not(:disabled):not([aria-disabled=true]):active{outline:2px solid var(--mark,var(--brand));outline-offset:1px;'
+    + 'box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--text,#000) 16%,transparent)}'
+    + '.cv-tipp.cv-tipp.cv-tipp{outline:2px solid var(--mark,var(--brand));outline-offset:1px;box-shadow:inset 0 0 0 999px color-mix(in srgb,var(--mark,var(--brand)) 16%,transparent)}'
+    + '.leiste .cv-tipp.cv-tipp{outline-color:var(--ls-hi)}' // dunkle Leiste: heller Rahmen
+    + '@media (prefers-reduced-motion:no-preference){.cv-tipp.cv-tipp.cv-tipp{animation:cv-tipp .3s ease-out}@keyframes cv-tipp{0%,60%{outline-color:var(--mark,var(--brand))}100%{outline-color:transparent;box-shadow:inset 0 0 0 999px transparent}}}';
+  (document.head || document.documentElement).appendChild(tapCss);
+  function flash(n) {
+    n.classList.add('cv-tipp');
+    clearTimeout(n.cvTipp);
+    n.cvTipp = setTimeout(function () { n.classList.remove('cv-tipp'); }, 300);
+    // Zeichnet der Klick die Stelle neu, leuchtet der neue Knopf mit derselben Kennung
+    if (n.id) setTimeout(function () { var m = !n.isConnected && document.getElementById(n.id); if (m) flash(m); }, 0);
+  }
+  // Tastatur (Enter, Leertaste) löst ebenfalls „click“ aus. Abfangen vor allen anderen, damit stopPropagation nichts verschluckt.
+  document.addEventListener('click', function (e) { var n = e.target && e.target.closest && e.target.closest(TAP); if (n) flash(n); }, true);
+  document.addEventListener('touchstart', function () {}, { passive: true }); // erst damit zeigt Safari am iPhone „:active“
 
   window.CV = window.CV || {};
   window.CV.scrollBehavior = function () {

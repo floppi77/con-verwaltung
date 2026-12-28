@@ -2,7 +2,7 @@
 // egal in welcher Sprache die Seite gerade steht. Wird nie angezeigt, deshalb ohne Übersetzung. Prüfung: test/suchwoerter.test.ts.
 // Neuer Bereich: hier eintragen. Wörter, die nur mit einem Modul stimmen, stehen unter dessen Namen (sonst führte die Suche ins Leere).
 export const SECTION_WORDS = {
-  ueberblick: { de: 'Überblick Übersicht Start Startseite Dashboard Zahlen Kennzahlen Aufgaben Statistik', en: 'overview dashboard home start numbers figures key tasks to-do todo statistics stats' }, // i18n-ok: Suchwörter
+  ueberblick: { de: 'Überblick Übersicht Start Startseite Dashboard Zahlen Kennzahlen Aufgaben Statistik Details frühere Cons Nützlich Nerdkram Gesichert', en: 'overview dashboard home start numbers figures key tasks to-do todo statistics stats details past cons useful nerdy saved' }, // i18n-ok: Suchwörter
   con: { de: 'Ort Adresse Anschrift Datum Uhrzeit Zeitraum Termin Beginn Ende Zeitzone Tage Veranstaltungsort Vorlage Dauer', en: 'location address venue place date dates time times period start end begin time zone timezone days template duration schedule' }, // i18n-ok: Suchwörter
   aussehen: { de: 'Name Aussehen Untertitel Farbe Farben Farbschema Farbwahl Design Theme Pastell Vorschau Symbol Logo Favicon Bild', en: 'name title appearance look subtitle colour colours color colors colour scheme color scheme design theme pastel preview icon logo favicon image branding' }, // i18n-ok: Suchwörter
   module: { de: 'Module Modul Funktionen Funktion einschalten ausschalten aktivieren abschalten Bausteine', en: 'modules module features feature functions enable disable turn on off switch activate add-ons' }, // i18n-ok: Suchwörter
@@ -36,7 +36,7 @@ export const SECTION_WORDS = {
   personen: { de: 'Personen Person PIN PINs Zugang Zugänge Pinnwand-Zugang Nickname wer darf', en: 'people persons pin pins access board access login nickname who can' }, // i18n-ok: Suchwörter
   infos: { de: 'Mitteilung Mitteilungen Nachricht Nachrichten Ankündigung Push Durchsage Hinweis WLAN', en: 'announcement announcements message messages news push notification notice wifi wi-fi' }, // i18n-ok: Suchwörter
   programm: { de: 'Programm Programmpunkte Begrüßung Turnier Turniere Quiz Veranstaltung Kalender', en: 'programme program items agenda schedule welcome opening tournament tournaments quiz event events calendar' }, // i18n-ok: Suchwörter
-  druck: { de: 'Aushang Aushänge Plakat Poster Orga-Hinweise drucken PDF Tischaufsteller QR-Code', en: 'notice poster posters sign organiser organizer notes print pdf table tents table cards qr code' }, // i18n-ok: Suchwörter
+  druck: { de: 'Aushang Aushänge Plakat Poster Orga-Hinweise drucken PDF Tischaufsteller QR-Code ohne', en: 'notice poster posters sign organiser organizer notes print pdf table tents table cards qr code without' }, // i18n-ok: Suchwörter
   spiele: { de: '', en: '', // i18n-ok: Suchwörter
     spiele: 'Spiele Spieleliste mitgebracht Mitbringen Wunschspiele Ausleihen games game list brought bring wished wishlist lend borrow', // i18n-ok: Suchwörter
     flohmarkt: 'Flohmarkt Verkaufen Verkauf Angebote flea market marketplace sell sale selling offers' }, // i18n-ok: Suchwörter

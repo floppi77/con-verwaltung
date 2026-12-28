@@ -97,7 +97,7 @@ export function inviteOnly(s: RegSettings, con: ConRow, now = Date.now()) {
   return s.access === 'phase' && !!s.publicFrom && now < at(s.publicFrom, con.time_zone);
 }
 function inviteOnlyMsg(s: RegSettings, con: ConRow, lang: Lang = 'de') {
-  return 'Die Anmeldung ist ' + (s.access === 'phase' && s.publicFrom ? 'zurzeit ' : '') + 'nur mit Einladung möglich – bitte den Link aus deiner Einladung verwenden.' +
+  return 'Die Anmeldung ist ' + (s.access === 'phase' && s.publicFrom ? 'zurzeit ' : '') + 'nur mit Einladung möglich. Bitte nutze den Link aus deiner Einladung.' +
     (s.access === 'phase' && s.publicFrom ? ' Für alle offen ab ' + whenText(at(s.publicFrom, con.time_zone), con.time_zone, lang) + '.' : '');
 }
 /** Einladung zu dieser Con aus dem Link (Kopfzeile x-invite) – und ob mit ihr schon jemand angemeldet ist. */
@@ -176,7 +176,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   const wishRaw = String(raw.usernameWish ?? '').trim().toLowerCase();
   if (wishRaw && !/^[a-z0-9äöüß._-]{3,32}$/.test(wishRaw)) fail(400, 'Der Benutzername' + who + ' braucht 3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich oder Unterstrich, ohne Leerzeichen.');
   const usernameWish = modulesOf(con).konten ? wishRaw : '';
-  if (!nickname && settingsOf(con).nameMode === 'nick') fail(400, 'Bitte einen Nickname eingeben' + who + ' – auf der Pinnwand dieser Con steht nur der Nickname.');
+  if (!nickname && settingsOf(con).nameMode === 'nick') fail(400, 'Bitte einen Nickname eingeben' + who + '. Auf der Pinnwand dieser Con steht nur der Nickname.');
   const email = String(raw.email ?? '').trim();
   if (email && (!EMAIL.test(email) || email.length > 254)) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben' + who + '.');
   const stay = String(raw.stay) as 'day' | 'night';
@@ -204,7 +204,7 @@ function personIn(raw: Record<string, unknown>, i: number, s: RegSettings, con: 
   if (stay === 'night') {
     gender = String(raw.gender ?? '') as PersonIn['gender'];
     if (s.askGender === false) gender = raw.id && ['m', 'w', 'd'].includes(gender) ? gender : '';
-    else if (!(gender === 'm' || gender === 'w' || (gender === 'd' && (s.genderDiverse || !!raw.id)))) fail(400, 'Bitte das Geschlecht angeben' + who + ' – für die Zimmerverteilung.');
+    else if (!(gender === 'm' || gender === 'w' || (gender === 'd' && (s.genderDiverse || !!raw.id)))) fail(400, 'Bitte das Geschlecht angeben' + who + '. Wir brauchen es für die Zimmerverteilung.');
     smoker = (s.askSmoker !== false || raw.id) && (raw.smoker === 'ja' || raw.smoker === 'nein') ? raw.smoker : '';
   }
   return {
@@ -257,7 +257,7 @@ function applyMealAnswers(persons: PersonIn[], polls: SignupPoll[], editUntil: n
       const given = p.mealAnswers[sl.id], until = answerUntil(q, editUntil), open = until !== null && now < until;
       let fromInput = false;
       if (!old) {
-        if (typeof given !== 'boolean') fail(400, 'Bitte bei „' + q.title + '“ ja oder nein wählen' + (q.slots.length > 1 ? ' (' + sl.label.replace(/\.$/, '') + ')' : '') + ' – für ' + (p.firstName || (i ? 'Person ' + (i + 1) : 'dich')) + '.');
+        if (typeof given !== 'boolean') fail(400, 'Bitte bei „' + q.title + '“ ja oder nein wählen' + (q.slots.length > 1 ? ' (' + sl.label.replace(/\.$/, '') + ')' : '') + ', und zwar für ' + (p.firstName || (i ? 'Person ' + (i + 1) : 'dich')) + '.');
         out[sl.id] = given; fromInput = true;
       } else if (sl.id in prev && !open) out[sl.id] = prev[sl.id];
       else if (typeof given === 'boolean') { out[sl.id] = given; fromInput = true; }
@@ -274,11 +274,11 @@ function applyMealAnswers(persons: PersonIn[], polls: SignupPoll[], editUntil: n
 }
 function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: Map<string, TypeRow>, oldInviteOk?: boolean) {
   const email = String(b.email ?? '').trim().toLowerCase();
-  if (!email) fail(400, 'Bitte deine E-Mail-Adresse eingeben – dorthin kommt die Bestätigung.');
+  if (!email) fail(400, 'Bitte deine E-Mail-Adresse eingeben. Dorthin kommt die Bestätigung.');
   if (!EMAIL.test(email) || email.length > 254) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
   const raw = Array.isArray(b.persons) ? b.persons as Record<string, unknown>[] : [];
   if (!raw.length) fail(400, 'Bitte mindestens eine Person anmelden.');
-  if (raw.length > MAX_PERSONS) fail(400, 'Höchstens ' + MAX_PERSONS + ' Personen pro Anmeldung – für mehr bitte eine zweite Anmeldung.');
+  if (raw.length > MAX_PERSONS) fail(400, 'Höchstens ' + MAX_PERSONS + ' Personen pro Anmeldung. Für mehr bitte eine zweite Anmeldung.');
   const persons = raw.map((p, i) => personIn(p || {}, i, s, con, types));
   normalizeRoomGroups(persons);
   // Einladungen zu künftigen Cons: aktiv Ja oder Nein (nichts vorausgewählt – sonst keine gültige Einwilligung)
@@ -418,7 +418,7 @@ function peopleLines(con: ConRow, s: Pick<RegSettings, 'overnight'>, v: Awaited<
   const day = (d: string) => L === 'en' ? new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : dayTxt(d);
   return v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
     [p.stay === 'night' ? p.typeName : tf(s.overnight ? 'Tagesgast' : 'Teilnahme', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : daysText(p.days, day),
-      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : '',
+      p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18, Aufsicht: {*}', L, p.guardian) : '',
       p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
 }
 /** Zusage bei einer kostenpflichtigen Con: was gebucht ist, was es kostet und die Pflichthinweise – als Bestätigung des Vertrags. */
@@ -436,8 +436,8 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   // Feste Sätze werden beim Versand übersetzt (sendMail … L); keep(…) = Inhalt von Menschen, bleibt wie er ist
   const v = await view(env, con, reg, origin), link = origin + '/c/' + con.slug + '/anmeldung#t=' + token, cn = keep(con.name);
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
-    : v.status === 'pending' ? (!modulesOf(con).zahlung || !v.amount ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.'
-      : 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.') : 'Diese Anmeldung ist storniert.';
+    : v.status === 'pending' ? (!modulesOf(con).zahlung || !v.amount ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail mit einer Zusage oder mit einem Platz auf der Warteliste.'
+      : 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail, entweder mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.') : 'Diese Anmeldung ist storniert.';
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
   const rs = onlyWay(await loadRegSettings(env, con), v.payWay), legal = legalMail(rs, L); // Widerrufsrecht, Pauschalreise
   const people = peopleLines(con, rs, v, L);
@@ -446,21 +446,21 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const zweck = namesRef(payText, v.payRef) ? '' : '\nVerwendungszweck: ' + keep(v.payRef);
   const dueLines = !v.paid ? 'Betrag: ' + v.amountText + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
     : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
-    : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen – danke!';
+    : 'Betrag: ' + v.amountText + '\nDeine Zahlung ist schon bei uns eingegangen. Danke!';
   const image = v.pay && kind !== 'storniert' ? await payImage(rs, v.pay.cents, v.payRef) : null;
-  const pay = (qr: boolean) => v.helper ? '\n\nAls Helfer bist du kostenlos dabei – du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') +
+  const pay = (qr: boolean) => v.helper ? '\n\nAls Helfer bist du kostenlos dabei. Du musst nichts überweisen.' : v.status === 'confirmed' && v.amount > 0 ? '\n\n' + dueLines + (qr ? '\n\n' + PAY_IMAGE_NOTE : '') +
     (pol ? '\n\n' + pol : '') + (legal ? '\n\n' + keep(legal) : '') : '';
   if (kind === 'storniert') {
     const body = 'Hallo ' + keep(v.persons[0].firstName) + ',\n\ndeine Anmeldung ' + v.ref + ' für ' + cn + ' ist storniert. Dein Platz ist wieder frei.' +
       (v.refund ? '\n\n' + v.refund.text : '') + '\n\nDas warst nicht du? Dann melde dich bitte bei der Orga.';
-    try { await sendMail(env, { kind: 'anmeldung', con: con.id }, reg.email, 'Anmeldung storniert – ' + cn, body, L); return true; } catch (e) { console.error('mail', e); return false; }
+    try { await sendMail(env, { kind: 'anmeldung', con: con.id }, reg.email, 'Anmeldung storniert · ' + cn, body, L); return true; } catch (e) { console.error('mail', e); return false; }
   }
   const head = kind === 'link' ? 'hier ist dein Link zu deiner Anmeldung.' : kind === 'geaendert' ? 'deine Anmeldung wurde geändert.' : 'danke für deine Anmeldung!';
   // Neu und noch nicht entschieden: reine Eingangsbestätigung – ohne Link und ohne Zahlungsinfos
   const plain = kind === 'neu' && v.status === 'pending';
   const body = (qr: boolean) => 'Hallo ' + keep(v.persons[0].firstName) + ',\n\n' + head + (changes.length ? '\n\nDas ist neu:\n' + changes.map(x => '• ' + keep(x)).join('\n') : '') + '\n\n' + st + '\n\nAnmeldung ' + v.ref + ':\n' + people + (plain ? '' : pay(qr) +
-    '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben – wer ihn hat, kann die Anmeldung ändern.');
-  try { await sendWithImage(env, { kind: 'anmeldung', con: con.id }, reg.email, (kind === 'link' ? 'Deine Anmeldung – ' : plain ? 'Anmeldung eingegangen – ' : 'Anmeldung ' + v.ref + (kind === 'geaendert' ? ' geändert – ' : ' – ')) + cn, body, L, plain ? null : image); return true; }
+    '\n\nAnsehen, ändern oder stornieren (bis ' + v.editUntilText + '):\n' + link + '\n\nDiesen Link bitte nicht weitergeben. Wer ihn hat, kann die Anmeldung ändern.');
+  try { await sendWithImage(env, { kind: 'anmeldung', con: con.id }, reg.email, (kind === 'link' ? 'Deine Anmeldung · ' : plain ? 'Anmeldung eingegangen · ' : 'Anmeldung ' + v.ref + (kind === 'geaendert' ? ' geändert: ' : ' · ')) + cn, body, L, plain ? null : image); return true; }
   catch (e) { console.error('mail', e); return false; }
 }
 const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUntil(job); else return job; };
@@ -518,7 +518,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   const inv = await inviteOf(env, con, req.headers.get('x-invite') || '');
   if (!orga && inviteOnly(s, con)) {
     if (!inv) fail(403, inviteOnlyMsg(s, con, await langOf(req, env)), { inviteOnly: true });
-    if (inv!.used) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.', { inviteUsed: true });
+    if (inv!.used) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung änderst du über den Link in deiner Bestätigung. Du kannst ihn dir auch unten neu schicken lassen.', { inviteUsed: true });
   }
   let invite = inv && !inv.used ? inv : null;
   const ipKey = 'reg-ip:' + con.id + ':' + clientIp(req);
@@ -530,16 +530,16 @@ export async function signup(req: Request, env: Env, con: ConRow) {
   applyMealAnswers(f.persons, await signupPolls(env, con, true), windowOf(s, con).editUntil, undefined, cs);
   await checkWishes(env, f.persons);
   const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first();
-  if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
+  if (dup) fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern, oder lass dir den Link neu schicken.', { exists: true });
   if (!orga) await attempt(env, ipKey, 10, 3600e3, 'Zu viele Anmeldungen von diesem Gerät. Bitte später noch einmal versuchen.');
   // Plätze vergibt die Orga: erst „eingegangen“, Zusage oder Warteliste kommt später per Mail; sonst sofort angemeldet,
   // wenn voll auf die Warteliste – und ist auch die voll (oder gibt es keine), geht keine Anmeldung mehr (die Orga darf trotzdem eintragen)
   const { id, token, status, amount, helper, ref } = await guarded(env, con.id, BUSY, async guard => {
     // inzwischen kann jemand anderes gespeichert haben: Adresse, Einladung und Plätze mit dem neuen Stand prüfen
     if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, f.email).first())
-      fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern – oder lass dir den Link neu schicken.', { exists: true });
+      fail(409, 'Mit dieser E-Mail-Adresse gibt es schon eine Anmeldung. Über den Link in deiner Bestätigung kannst du sie ändern, oder lass dir den Link neu schicken.', { exists: true });
     if (invite && (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE invite_id = ? AND status NOT IN ('cancelled', 'purged')").bind(invite.id).first())) {
-      if (!orga && inviteOnly(s, con)) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.', { inviteUsed: true });
+      if (!orga && inviteOnly(s, con)) fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung änderst du über den Link in deiner Bestätigung. Du kannst ihn dir auch unten neu schicken lassen.', { inviteUsed: true });
       invite = null; // offene Anmeldung: ohne die schon benutzte Einladung (kein zweites Mal kostenlos)
     }
     const use = await usage(env, con);
@@ -578,9 +578,9 @@ async function checkWishes(env: Env, persons: PersonIn[]) {
   const seen = new Set<string>();
   for (const p of persons) {
     const u = p.usernameWish || ''; if (!u) continue;
-    if (seen.has(u)) fail(409, 'Den Benutzernamen „' + u + '“ habt ihr zweimal gewählt – bitte für jede Person einen eigenen.');
+    if (seen.has(u)) fail(409, 'Den Benutzernamen „' + u + '“ habt ihr zweimal gewählt. Bitte für jede Person einen eigenen.');
     seen.add(u);
-    if (!(await usernameFree(env, u))) fail(409, 'Den Benutzernamen „' + u + '“ gibt es schon – bitte einen anderen wählen (oder leer lassen).');
+    if (!(await usernameFree(env, u))) fail(409, 'Den Benutzernamen „' + u + '“ gibt es schon. Bitte einen anderen wählen (oder leer lassen).');
   }
 }
 /** Öffentlich: Ist ein Wunsch-Benutzername noch frei? (für die Prüfung beim Tippen im Anmeldeformular) */
@@ -620,7 +620,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   const { reg, added, left, mails, old: before, names, changes } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regOf(req, env, con), s0 = await loadRegSettings(env, con), w = windowOf(s0, con);
     if (reg.status === 'cancelled') fail(409, 'Diese Anmeldung ist storniert.');
-    if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr – bitte wende dich an die Orga.');
+    if (Date.now() >= w.editUntil) fail(403, 'Ändern geht nicht mehr. Bitte wende dich an die Orga.');
     const types = new Map((await typesOf(env, con)).map(t => [t.id, t]));
     const old = (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ?').bind(reg.id).all<PersonRow>()).results;
     const byId = new Map(old.map(o => [o.id, o]));
@@ -635,7 +635,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       if (p.stay !== 'night') continue;
       const o = p.id ? byId.get(p.id) : undefined, same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
       if (!o || o.stay !== 'night' || o.lodging_type_id !== p.lodgingTypeId || !same(JSON.parse(o.days || '[]'), p.days))
-        fail(400, 'Übernachtung wird gerade nicht angeboten. Bestehende Übernachtungen bleiben, wie sie sind – Nächte oder Zimmer ändert die Orga.');
+        fail(400, 'Übernachtung wird gerade nicht angeboten. Bestehende Übernachtungen bleiben, wie sie sind. Nächte oder Zimmer ändert die Orga.');
     }
     if (f.email !== reg.email) {
       const dup = await env.DB.prepare("SELECT id FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, f.email, reg.id).first();
@@ -701,7 +701,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
 export async function cancelRegistration(req: Request, env: Env, con: ConRow) {
   const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
   if (reg.status === 'cancelled') return json(await view(env, con, reg, new URL(req.url).origin, await langOf(req, env)));
-  if (Date.now() >= windowOf(s, con).editUntil) fail(403, 'Stornieren geht nicht mehr über die Seite – bitte wende dich an die Orga.');
+  if (Date.now() >= windowOf(s, con).editUntil) fail(403, 'Stornieren geht nicht mehr über die Seite. Bitte wende dich an die Orga.');
   const now = Date.now();
   await env.DB.batch([
     env.DB.prepare("UPDATE registrations SET status = 'cancelled', status_ms = ?, updated_ms = ?, cancel_free = ? WHERE id = ?").bind(now, now, cancelFreeNow(cancelPolicy(s, con), now), reg.id),
@@ -722,8 +722,8 @@ export async function deleteRegistration(req: Request, env: Env, con: ConRow) {
   if (!isDeleteWord((await readBody(req)).confirm)) fail(400, 'Zur Bestätigung bitte LÖSCHEN eintippen.');
   await guarded(env, con.id, BUSY, async guard => {
     const reg = await regOf(req, env, con), s = await loadRegSettings(env, con);
-    if (reg.paid_ms) fail(409, 'Deine Zahlung ist schon verbucht – bitte wende dich an die Orga, damit sie das mit dir klärt.');
-    if (reg.status === 'confirmed' && Date.now() >= windowOf(s, con).editUntil) fail(403, 'Die Frist zum Ändern und Stornieren ist vorbei – bitte wende dich an die Orga.');
+    if (reg.paid_ms) fail(409, 'Deine Zahlung ist schon verbucht. Bitte wende dich an die Orga, damit sie das mit dir klärt.');
+    if (reg.status === 'confirmed' && Date.now() >= windowOf(s, con).editUntil) fail(403, 'Die Frist zum Ändern und Stornieren ist vorbei. Bitte wende dich an die Orga.');
     await env.DB.batch([
       ...guard,
       env.DB.prepare('DELETE FROM mailing_recipients WHERE registration_id = ?').bind(reg.id),

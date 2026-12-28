@@ -93,7 +93,7 @@ it('Anmeldung 9a: Einstellungen, Zimmerarten mit Zimmern, nur für die Orga, Vor
   a = (await call(C + 'orga/anmeldung', undefined, admin)).data;
   expect(a.lodgingTypes[0].rooms[4].occupied).toBe(2);
   expect(a.counts).toEqual({ confirmed: 2 });
-  expect((await call(C + 'orga/anmeldung/zimmerarten', { id: dz.id, name: 'Doppelzimmer', beds: 1, count: 5 }, admin)).data.error).toMatch(/weniger Betten/);
+  expect((await call(C + 'orga/anmeldung/zimmerarten', { id: dz.id, name: 'Doppelzimmer', beds: 1, count: 5 }, admin)).data.error).toMatch(/[Ww]eniger Betten/);
   expect((await call(C + 'orga/anmeldung/zimmerarten', { id: dz.id, name: 'Doppelzimmer', beds: 2, count: 4 }, admin)).data.error).toMatch(/belegt/);
   expect((await call(C + 'orga/anmeldung/zimmerarten/' + dz.id + '/delete', {}, admin)).data.error).toMatch(/2 Personen/);
   // Freie Zimmer fallen von hinten weg – geht nicht, solange das letzte belegt ist; eine neue Art lässt sich löschen

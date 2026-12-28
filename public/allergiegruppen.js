@@ -79,7 +79,7 @@ const canon = w => lettersOf(w).map(c => ({ ä: 'ae', æ: 'ae', ö: 'oe', ø: 'o
  * allein oder ist unklar, ob es Name oder Zutat ist („Rosmarin, Nüsse“, „Lena Fisch“), kommt dort ask hin – die Küche fragt dann nach.
  * Fremde Namen, Spitznamen und Tippfehler kann die App nicht erkennen: Vor dem Weitergeben zeigt die Küchenseite deshalb die Fassung ohne Namen.
  */
-export function hideNames(text, words, ask = '[verdeckt – bei der Orga nachfragen]', contact = '[Kontakt]') { // i18n-ok: der Server gibt ask und contact übersetzt mit
+export function hideNames(text, words, ask = '[verdeckt: bitte bei der Orga nachfragen]', contact = '[Kontakt]') { // i18n-ok: der Server gibt ask und contact übersetzt mit
   const raw = String(text || '').normalize('NFC').replace(/[\uE000-\uE002]/g, '');
   // Steckt ein Lebensmittel in der Adresse („nussfrei-lena@…“, „www.nussallergie.de“), verschwindet es nicht still
   const t = raw.replace(CONTACT, x => DATE.test(x) ? x : (/^(?:https?:|www\.)/iu.test(x) ? RULES.some(([, re]) => re.test(x)) : (x.match(/\p{L}+/gu) || []).some(isFood)) ? '\uE001' : '\uE002');

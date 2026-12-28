@@ -26,7 +26,7 @@ def link(url, text=None):
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('Con-Verwaltung – Guide for organisers'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
+    c.setTitle('Con-Verwaltung: Guide for organisers'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
     logo = logo_image(ROOT / 'public' / 'logo-512.png')  # Con-Verwaltung logo
@@ -110,9 +110,9 @@ def build():
     y -= 8 * mm
     y = text(y, 'With Con-Verwaltung your con gets a <b>registration</b> (with rooms, meals, costs and waiting list) and its '
                 'own <b>game table board</b>: open tables, join in, find someone to explain the rules, waiting list with notification, table chat, announcements '
-                'and programme from the organisers, “My plan” with calendar subscription, food, brought games and wish games, flea market. Whoever has paid gets an <b>account</b> for the board – also valid '
+                'and programme from the organisers, “My plan” with calendar subscription, food, brought games and wish games, flea market. Whoever has paid gets an <b>account</b> for the board that is also valid '
                 'for future cons. You run it '
-                '<b>yourself</b>, in your own Cloudflare account – the data belongs to you, and you can create as many cons as you like. '
+                '<b>yourself</b>, in your own Cloudflare account. The data belongs to you, and you can create as many cons as you like. '
                 'You don\'t need to program. Allow about <b>30 minutes</b>. The interface is available in German and English; '
                 'after setup, choose <b>Settings › Appearance › Language</b> on the start page to use English for everyone.', 10)
     y = text(y, 'Project and current version of this guide: ' + link(REPO), 9.6)
@@ -120,11 +120,11 @@ def build():
     y = heading(y, 'What you need')
     y = table(y, [
         ('Cloudflare account', 'Free, no credit card: ' + link('https://dash.cloudflare.com/sign-up') + '. '
-                               'Then <b>confirm the email address</b> – otherwise nothing can be published.'),
+                               'Then <b>confirm the email address</b>, otherwise nothing can be published.'),
         ('GitHub account', 'Free: ' + link('https://github.com/signup') + '. Cloudflare creates your own copy of the project there; '
                            'your images also go through it (see “Images”).'),
         ('Setup code', 'A word you make up with <b>at least 12 characters</b>, e.g. from a password generator. '
-                       'With it you set the admin password – and reset it if you forget it. '
+                       'With it you set the admin password and reset it if you forget it. '
                        '<b>Keep it safe permanently</b> (e.g. in a password manager): it is your emergency key.'),
         ('Logo (recommended)', 'Square image, PNG or JPG, at least 512 × 512 pixels. Details below under “Images”.'),
         ('Favicon (optional)', 'Small square icon for the browser tab, PNG, 192 × 192 pixels.'),
@@ -156,81 +156,81 @@ def build():
              'On the project page ' + link(REPO) + ' click <b>“Deploy to Cloudflare”</b> (directly: ' + link(DEPLOY, 'deploy link') + '). '
              'Cloudflare asks for your GitHub account and creates your own copy there, plus a database and live connection. '
              'Keep the suggested names (<b>con-verwaltung</b>). If you created the database yourself in step 3, use that existing one instead of a new one. In the <b>SETUP_CODE</b> field enter your setup code. '
-             'Then let it publish – this takes a few minutes. At the end Cloudflare shows the address of your instance.')
+             'Then let it publish. This takes a few minutes. At the end Cloudflare shows the address of your instance.')
     y = step(y, 5, 'Set up in three steps',
              'Open the address <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev</b>. The start page guides you through it (the language button at the top switches to English): '
-             '<b>1 · Access</b> – setup code and name of your Con-Verwaltung site; <b>2 · Admin access</b> – your username and a password with at least 10 characters; '
-             '<b>3 · First con</b> – name, short name for the address (e.g. <b>summer-meet-2027</b>), period with start and end. '
+             'Under <b>1 · Access</b> you enter the setup code and name of your Con-Verwaltung site, under <b>2 · Admin access</b> your username and a password with at least 10 characters, '
+             'under <b>3 · First con</b> name, short name for the address (e.g. <b>summer-meet-2027</b>), period with start and end. '
              'You are then the <b>main admin</b> and signed in. On the start page, do <b>“Prepare updates”</b> right away: '
-             'enter the GitHub address, <b>“Set up the update function”</b>, on GitHub <b>“Commit changes”</b> – once, one minute.')
+             'enter the GitHub address, <b>“Set up the update function”</b>, on GitHub <b>“Commit changes”</b>. You do this once; it takes a minute.')
     y = B.breit(y - 2 * mm, 'einrichten', 'This is how setup starts: setup code and the name of your site, then your admin access.', 78 * mm)
     y = B.breit(y, 'assistent', 'Then the setup wizard takes you through the location of the database, country, language, colours and more. Each step can be skipped and done later.', 84 * mm)
     y = step(y, 6, 'Secure your admin access',
              'The board of the con is at <b>…/c/&lt;short name&gt;</b>. There at the very bottom <b>“Admin sign-in”</b>, then at the top '
-             '<b>“Management”</b> – this opens the <b>management page</b>. At the top is the <b>Overview</b> (key figures, “To do”), on the left six groups: <b>Con</b>, <b>Set up registration</b>, '
+             '<b>“Management”</b>. This opens the <b>management page</b>. At the top is the <b>Overview</b> (key figures, “To do”), on the left six groups: <b>Con</b>, <b>Set up registration</b>, '
              '<b>Participants</b>, <b>Food</b>, <b>Board</b> and <b>Admin</b>; a click opens a group (as a list on a phone). What applies to all cons is on the start page under <b>“Settings”</b>: there under '
              '<b>Access &amp; accounts › Your admin access</b> switch on <b>two-factor sign-in</b> with an authenticator app (also offered right after setup) '
              'and print the <b>recovery code</b>. More admins? Invite them under <b>Settings › Access &amp; accounts › Admins</b>: each person gets an '
              'invitation link and sets their own password. Under <b>Settings › Appearance › Language</b> you choose German or English for everyone.')
     y = step(y, 7, 'Set up email sending',
-             'On the start page (as admin) <b>Settings › System › Email sending</b>: choose a route – <b>your own mailbox</b> (GMX, WEB.DE, T-Online, Gmail, Posteo, Proton Mail …), '
+             'On the start page (as admin) <b>Settings › System › Email sending</b> and choose a route: <b>your own mailbox</b> (GMX, WEB.DE, T-Online, Gmail, Posteo, Proton Mail …), '
              '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> or <b>Google account</b>. The page shows matching instructions with links and suggests the daily limit; '
              'send a <b>test email</b> first, then save. Emails go out in the language set for everyone.')
     y = B.breit(y - 2 * mm, 'mail', 'Email sending: choose how emails go out, the matching instructions appear below.', 88 * mm)
     y = step(y, 8, 'Set up the con',
-             'In Management under <b>Con</b>: <b>Modules</b> (what the con uses – e.g. board only, registration only or free without prices; default: everything), <b>Location &amp; dates</b> (also the time zone if the con takes place abroad), <b>Name &amp; appearance</b> (colour scheme with a preview in light and dark, also three colours of your own; logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
+             'In Management under <b>Con</b>: <b>Modules</b> (what the con uses, e.g. board only, registration only or free without prices; default: everything), <b>Location &amp; dates</b> (also the time zone if the con takes place abroad), <b>Name &amp; appearance</b> (colour scheme with a preview in light and dark, also three colours of your own; logo, favicon); under <b>Food</b> the <b>meal plan</b> (meals at a set time or with start and end; for self-catering: cook / order / everyone for themselves per meal; shopping lists under Cooking &amp; shopping, 20 recipe templates with allergens under Recipe collection); '
              'under <b>Board</b>: <b>Game rooms &amp; tables</b> (rooms, optionally a table list showing what is taken, up to three custom fields, “Rules explainer needed”) and <b>Quick pick</b> (pub quiz, Clocktower, filler games, Werewolves, your own games). For helpers under <b>Admin</b>: <b>organiser links</b> (no password); for the kitchen, a <b>kitchen link</b> for viewing and printing only under <b>Food › Kitchen</b>. <b>“Jump to …”</b> at the top of the menu finds every section. Changed something by mistake? <b>Con › Change history</b> restores any changed setting. '
-             'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b> – '
-             'then it is listed under <b>“Archived cons”</b> to look back at. The bar at the top leads back with <b>“Cons”</b>.')
+             'On the start page set the status (menu with the three dots on the con): <b>draft</b> is seen only by admin and organisers, <b>active</b> by everyone; after the con <b>“Archive”</b>. '
+             'Then it is listed under <b>“Archived cons”</b> to look back at. The bar at the top leads back with <b>“Cons”</b>.')
     y = B.breit(y - 2 * mm, 'module', 'Con › Modules: “Quick choice” sets the con up, below you can switch each module separately.', 84 * mm)
     y = step(y, 9, 'Open registration (if you use it)',
-             'Under <b>Set up registration</b>: period, places, rooms, prices, texts. It also works without your own rooms (everyone arranges their own accommodation) or with just a total number of places while the rooms are not fixed yet. Under <b>Payment</b> you choose the <b>payment options</b>: bank transfer (enter the account there, participants get a <b>QR code</b> for the banking app), PayPal, Wero, card or your own, if you like with a <b>discount</b> for one of them. <b>Legal matters</b> covers the right to cancel and package travel. Under <b>Meals &amp; prices</b> you can create <b>rates</b> – freely named, e.g. “Club member” €5 less per night or “Child 6–13 years” 50 %; each person chooses one when registering (leave it empty if you don\'t need any). Half or full board: one room type each, e.g. “House 1 · double · HB” and “House 1 · double · FB”. For the '
-             '<b>privacy notice</b>: under Texts <b>“Insert privacy template”</b> and fill in the remaining passages in [square brackets] – the app fills in much from your settings; <b>not legal advice</b>, check it yourself before use or have it checked (explanations: ' + link(REPO + '/blob/main/docs/Privacy-Template.md', 'docs/Privacy-Template.md')
-             + '); the app fills in the name and period of the con itself. Then switch on <b>“Registration is open”</b> – the <b>pre-check</b> first shows what is still missing – and send out the address <b>…/c/&lt;short name&gt;/anmeldung</b>. '
+             'Under <b>Set up registration</b>: period, places, rooms, prices, texts. It also works without your own rooms (everyone arranges their own accommodation) or with just a total number of places while the rooms are not fixed yet. Under <b>Payment</b> you choose the <b>payment options</b>: bank transfer (enter the account there, participants get a <b>QR code</b> for the banking app), PayPal, Wero, card or your own, if you like with a <b>discount</b> for one of them. <b>Legal matters</b> covers the right to cancel and package travel. Under <b>Meals &amp; prices</b> you can create <b>rates</b>, freely named, e.g. “Club member” €5 less per night or “Child 6–13 years” 50 %; each person chooses one when registering (leave it empty if you don\'t need any). For half or full board create one room type each, e.g. “House 1 · double · HB” and “House 1 · double · FB”. For the '
+             '<b>privacy notice</b>, choose <b>“Insert privacy template”</b> under Texts and fill in the remaining passages in [square brackets]. The app fills in much from your settings. This is <b>not legal advice</b>, check it yourself before use or have it checked (explanations: ' + link(REPO + '/blob/main/docs/Privacy-Template.md', 'docs/Privacy-Template.md')
+             + '); the app fills in the name and period of the con itself. Then switch on <b>“Registration is open”</b> (the <b>pre-check</b> first shows what is still missing) and send out the address <b>…/c/&lt;short name&gt;/anmeldung</b>. '
              'Whoever registers only gets a <b>confirmation of receipt</b>. Under <b>Participants › Registrations</b> you tick who can come (<b>acceptance</b> with '
-             'payment request) and who goes on the <b>waiting list</b> – texts can be saved as snippets. If something changes by agreement (e.g. one night less), an admin adjusts the registration with <b>“Edit”</b> and sends the notice. When you mark a registration as <b>paid</b>, '
+             'payment request) and who goes on the <b>waiting list</b>. Texts can be saved as snippets. If something changes by agreement (e.g. one night less), an admin adjusts the registration with <b>“Edit”</b> and sends the notice. When you mark a registration as <b>paid</b>, '
              'the payment confirmation with <b>board access</b> comes automatically (also valid for future cons).')
     y = B.breit(y - 2 * mm, 'zahlung', 'Set up registration › Payment: payment options, account details and payment reference in one place.', 104 * mm)
     y = B.handys(y, [('h-anmeldung', 'The form', 'Four short steps: contact, stay, meals, finish.'), ('h-meine', 'After the acceptance', 'Amount, payment method and payment reference are ready.'), ('h-pinnwand', 'The board', 'After payment, access to the board arrives by email.')], .8)
     y = step(y, 10, 'Spread the word',
              'Under <b>Board › Notice &amp; organiser notes</b> open the <b>notice</b> with a QR code to the board and the <b>organiser notes</b> for helpers '
-             '– print them or save as PDF (works on a phone too). Under <b>Participants</b> for previous participants: <b>Invitations</b> (for an invitation con set “Who may register?” under Registration); '
-             'for everyone registered: <b>Group email</b> – both with <b>text snippets</b> to reuse and placeholders such as {Vorname} or {Con-Datum}.')
+             'and then print them or save as PDF (works on a phone too). If everyone already has their access, turn off <b>“With QR code to the board”</b>: the notice then shows start and end, meal times, rooms and programme, as far as they are entered. Under <b>Participants</b> for previous participants: <b>Invitations</b> (for an invitation con set “Who may register?” under Registration); '
+             'for everyone registered: <b>Group email</b>. Both have <b>text snippets</b> to reuse and placeholders such as {Vorname} or {Con-Datum}.')
 
     # ---------- Participants, accounts, board ----------
     y = leiste(y, B, heading, text, table)
 
     y = heading(y, 'Participants, accounts and board', 40 * mm)
     y = bullets(y, [
-        '<b>Access by email:</b> As soon as a registration is <b>paid</b> (free ones: as soon as confirmed), an email with '
+        '<b>Access</b> comes by email: as soon as a registration is <b>paid</b> (free ones: as soon as confirmed), an email with '
         'a <b>link that signs people in directly</b> comes automatically (valid for 14 days; an expired one offers a new one, and a fresh one is sent automatically a week before the con). A password is optional. Participants can choose the username for it when registering. On the board the person is still called e.g. “Anna Al.” (nickname in brackets). Without email sending: '
         'Participants › Registrations › <b>“Send access”</b> shows the links to pass on.',
-        '<b>Who may use the board?</b> Under <b>Board › People &amp; PINs</b>: automatically registered people only as soon as the con uses registration '
-        '(or always open/closed). <b>Open:</b> everyone adds themselves with a name and their own PIN. <b>Closed:</b> only signed-in people, organisers and admins see the board; everyone else gets “Sign in” or “Take part”. '
+        'You set who may use the board under <b>Board › People &amp; PINs</b>. Automatically it is registered people only as soon as the con uses registration '
+        '(or always open/closed). If it is open, everyone adds themselves with a name and their own PIN. If it is closed, only signed-in people, organisers and admins see the board; everyone else gets “Sign in” or “Take part”. '
         'Only helpers and guests without a registration then need a PIN; add them there with <b>“Create person”</b>. Players are chosen from '
         'the list.',
-        '<b>Names:</b> Everyone enters first and last names; the board shows “Anna Al.” (if two match “Anna Alb.”), nickname '
-        'optionally in brackets. Or under <b>People &amp; PINs</b> “nicknames only” – then the nickname is the name.',
+        'Everyone enters first and last names; the board shows “Anna Al.” (if two match “Anna Alb.”), nickname '
+        'optionally in brackets. Or under <b>People &amp; PINs</b> “nicknames only”. Then the nickname is the name.',
         'Tick off <b>payments</b> one by one or match them with your <b>bank statement</b> (CSV) under <b>Participants › Registrations</b>. Registrations deleted by mistake stay in the <b>bin</b> for 30 days.',
         'Tick <b>Helper, free of charge</b> per person (also when inviting); tick off <b>arrival</b>.',
-        '<b>Invoices</b> (if the admin has switched the module on): under <b>Registration › Invoices</b> an admin enters the issuer (club/company, tax number, bank account) and the tax type. Then choose a registration, check the draft with “Preview invoice (PDF)”, then select <b>“Create invoice”</b> – view it, print it or email it with the PDF, optionally automatically on confirmation or payment. For an advance invoice, record the total received so far on the registration first. The final invoice deducts the advance.',
-        '<b>Rooms:</b> Overnight guests state their gender and optionally whether they smoke – this is about protecting non-smokers, clothes smell in the room too (you offer “diverse” under '
+        'If the admin has switched on the <b>Invoices</b> module, under <b>Registration › Invoices</b> an admin enters the issuer (club/company, tax number, bank account) and the tax type. Then choose a registration, check the draft with “Preview invoice (PDF)”, then select <b>“Create invoice”</b>. You can view it, print it or email it with the PDF, optionally automatically on confirmation or payment. For an advance invoice, record the total received so far on the registration first. The final invoice deducts the advance.',
+        'For the <b>rooms</b>, overnight guests state their gender and optionally whether they smoke. This is about protecting non-smokers, as clothes smell in the room too (you offer “diverse” under '
         '<b>Overnight stay &amp; rooms</b>; if you never put strangers together, an admin switches off both questions there). <b>Room plan › “Make a suggestion”</b> respects who asked to share or to have separate rooms, otherwise puts joint registrations and preferred roommates together, '
-        'everyone else by gender (never mixed) and non-smokers with non-smokers where possible – look, change, apply.',
+        'everyone else by gender (never mixed) and non-smokers with non-smokers where possible. You can look at the suggestion, change it and apply it.',
         '<b>Accounts</b> are valid for all cons until the person deletes them or you do under <b>Settings › Participant accounts</b>. There also: reset '
         'access and <b>two-factor sign-in</b> for participants (off, optional or required; default: optional).',
-        '<b>Programme</b> (welcome, tournaments, quiz) under <b>Board › Programme</b>: shown in “Infos” and in <b>“My plan”</b> – there everyone sees '
+        'The <b>programme</b> (welcome, tournaments, quiz) under <b>Board › Programme</b> is shown in “Infos” and in <b>“My plan”</b>. There everyone sees '
         'their games, waiting list, meals and the programme as a timeline and can <b>subscribe in their calendar</b> (updates itself; for Google, set it up once on a computer).',
         '<b>Notifications</b> can be checked at the bottom under <b>“Sign in &amp; notifications”</b> › <b>Send test</b> (iPhone: only as an app on the home screen). '
         'If a game is <b>moved or deleted</b>, everyone at the table is told: with a note at the top of the board and on their phone. '
         'Under “Sign in &amp; notifications” everyone can also choose a push for a new table or a free place with a <b>favourite</b> (star next to the game) and a <b>reminder</b> before their own games. '
         'Without a connection the board shows the plan and information as last loaded.',
         '<b>Running games</b> appear as a slim row at the top of the day (game, time, place, number of players), so the tables still to come are visible straight away. Tapping opens the full card, also for joining.',
-        '<b>Explaining rules:</b> Whoever opens a table can tick “I\'ll explain the rules” or “Rules explainer needed”. Both show on the card straight away. Anyone who knows the rules signs up with one tap, even without playing, '
+        'Whoever opens a table can tick “I\'ll explain the rules” or “Rules explainer needed”. Both show on the card straight away. Anyone who knows the rules signs up with one tap, even without playing, '
         'and everyone at the table is told. Switch it on under <b>Board › Game rooms &amp; tables › Fields when opening a table</b>.',
-        '<b>Checking games and flea market:</b> under <b>Board › Games &amp; flea market</b> search, change or remove entries right in Management. Each row shows how many copies are being brought.',
+        'Under <b>Board › Games &amp; flea market</b> you can search, change or remove entries right in Management. Each row shows how many copies are being brought.',
         'With a table list, <b>“Rooms”</b> shows which table in each room is free when; every table has its own view, '
-        'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). Advanced: <b>room plans</b> – a picture or a self-drawn room sketch per room with the tables on it (Game rooms &amp; tables, tap a room). '
+        'also as a <b>table tent</b> with a QR code (Management › Notice &amp; organiser notes). Advanced: <b>room plans</b> with a picture or a self-drawn room sketch per room with the tables on it (Game rooms &amp; tables, tap a room). '
         'Under <b>“Find a game”</b> people say when they are free; the board shows matching tables, and table hosts choose which of the people looking to invite.',
     ])
     # ---------- Images ----------
@@ -245,12 +245,12 @@ def build():
                 '<b>direct image address</b> that starts with <b>https://</b> and shows only the image in the browser (no preview page).')
     y = table(y, [
         ('Logo', 'Appears at the top of the board as a <b>circle</b> on a white background (64 pixels, 49 pixels on a phone; larger on notices). '
-                 'Make it <b>square</b> – other aspect ratios are distorted. Keep the important part in the middle, with about 10 % margin: '
+                 'Make it <b>square</b>, as other aspect ratios are distorted. Keep the important part in the middle, with about 10 % margin: '
                  'the corners are cut off.'),
         ('Logo format', '<b>PNG</b> (transparent background works) or JPG/WebP, <b>512 × 512 pixels</b> (at least 256 × 256), '
                         'ideally under 300 KB. SVG works too.'),
         ('Favicon', 'The icon in the <b>browser tab</b> and in bookmarks. <b>PNG, square, 192 × 192 pixels</b> (at least 48 × 48). '
-                    'Simple, bold shape – it is shown very small. Takes effect the next time the page is opened.'),
+                    'Use a simple, bold shape, as it is shown very small. Takes effect the next time the page is opened.'),
     ], lw=40 * mm)
 
     y = heading(y, 'Where to put the images? Best in your GitHub project', 22 * mm)
@@ -260,14 +260,14 @@ def build():
         'automatically; after one or two minutes the images are there.',
         'File names only with lower-case letters, digits and hyphens, e.g. <b>own-logo.png</b> and <b>own-favicon.png</b>. '
         'Do <b>not</b> overwrite existing files (such as icon-192.png).',
-        'The address is then <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/own-logo.png</b> – open it once in the browser: '
+        'The address is then <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/own-logo.png</b>. Open it once in the browser: '
         'only the image should appear.',
         'Enter it: Management › <b>Con › Name &amp; appearance</b> › <b>logo address</b> or <b>favicon address</b>. The preview '
         'next to it shows whether it works. Save.',
     ])
     y = box(y, 'Other places',
             'Also possible: your own club website that provides a direct https address to the image. '
-            '<b>Not suitable:</b> Google Drive, Dropbox or OneDrive shares (those are preview pages, not images), '
+            'Google Drive, Dropbox or OneDrive shares are <b>not suitable</b> (those are preview pages, not images), and neither are '
             'links from WhatsApp or Discord (they expire) and images from other people\'s websites. Only use your own images or ones you have permission for.',
             fill=SURFACE2, color=TEXT)
 
@@ -277,13 +277,13 @@ def build():
         '<b>Lost the phone with the authenticator app?</b> Enter the <b>recovery code</b> when signing in. '
         '<b>Forgot your password?</b> Start page › Admin › <b>“Forgot password?”</b> with the <b>setup code</b> (resets the main admin, '
         'two-factor is then off). Other admins get a new invitation link from the main admin.',
-        '<b>Next con:</b> on the start page <b>“New con”</b> › <b>“From a template or an earlier con”</b> – '
-        'appearance, modules, rooms, registration with texts and prices and the meal plan are copied, dates are shifted. People and registrations stay with the old con. One week after the end a con is <b>archived</b> automatically – '
+        'For the <b>next con</b>, choose on the start page <b>“New con”</b> › <b>“From a template or an earlier con”</b>. '
+        'Appearance, modules, rooms, registration with texts and prices and the meal plan are copied, dates are shifted. People and registrations stay with the old con. One week after the end a con is <b>archived</b> automatically, '
         'then only the admin sees it. If you wish, Con-Verwaltung deletes archived cons <b>after 3 months</b> (Settings › System › Archive); consents for invitations are kept.',
-        '<b>Data and privacy:</b> Everything is in your Cloudflare account; you are responsible for it. PINs and passwords only as a check value. '
-        'After the con delete under <b>Admin › Data after the con</b> – four steps, in any order: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
+        'Everything is in your Cloudflare account; you are responsible for it. PINs and passwords only as a check value. '
+        'After the con delete under <b>Admin › Data after the con</b> in four steps, in any order: sensitive data (e.g. allergies), private messages, registration and board data (name and email only remain with '
         'consent to invitations; participant accounts remain until someone deletes them). Database always in the EU: see step 3.',
-        '<b>Bugs or wishes:</b> In Management under <b>Admin › “Report bug / wish”</b> – goes directly to the developer '
+        'Report <b>bugs or wishes</b> in Management under <b>Admin › “Report bug / wish”</b>. This goes directly to the developer '
         '(with device and browser, and your email address if you would like a reply). Or: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
     ])
 

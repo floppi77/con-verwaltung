@@ -182,7 +182,7 @@ export async function conStats(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Nur für Admins.');
   if (req.method === 'POST') {
     if (Date.now() < range(con).endMs) throw new ApiError(409, 'Kennzahlen gibt es erst nach dem Ende der Con.');
-    if (!(await captureStats(env, con))) throw new ApiError(409, 'Es gibt nichts mehr zu sichern – Anmelde- und Pinnwand-Daten sind schon gelöscht oder leer.');
+    if (!(await captureStats(env, con))) throw new ApiError(409, 'Es gibt nichts mehr zu sichern. Anmelde- und Pinnwand-Daten sind schon gelöscht oder leer.');
   }
   const r = await env.DB.prepare('SELECT * FROM con_kennzahlen WHERE con_id = ? AND (regs IS NOT NULL OR board IS NOT NULL)').bind(con.id).first<StatRow>();
   return json({ stats: r ? rowOut(r) : null });

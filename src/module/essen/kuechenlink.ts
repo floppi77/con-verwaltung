@@ -33,7 +33,7 @@ export async function createKitchenLink(req: Request, env: Env, con: ConRow) {
   await requireAdmin(req, env, con);
   const b = await readBody(req), label = line(b.label, 40, 'eine Bezeichnung', false);
   if (typeof b.names !== 'boolean') fail(400, 'Bitte wählen: mit Namen oder ohne Namen.');
-  if (Date.now() >= range(con).endMs) fail(409, 'Die Con ist vorbei – ein Küchen-Link würde nichts mehr anzeigen.');
+  if (Date.now() >= range(con).endMs) fail(409, 'Die Con ist vorbei, ein Küchen-Link würde nichts mehr anzeigen.');
   const key = randomToken(24), enc = await sealSecret(env.SETUP_CODE, key, USE).catch(() => null);
   const r = await env.DB.prepare(`INSERT INTO kitchen_keys (key_hash, con_id, label, names, created_ms, key_enc)
     SELECT ?1, ?2, ?3, ?4, ?5, ?6 WHERE (SELECT COUNT(*) FROM kitchen_keys WHERE con_id = ?2) < ${MAX}`).bind(await sha256Hex(key), con.id, label, b.names ? 1 : 0, Date.now(), enc).run();
@@ -67,7 +67,7 @@ export async function kitchenView(req: Request, env: Env, con: ConRow) {
   if (con.status === 'archived' || now >= r.endMs) fail(410, 'Diese Con ist vorbei. Der Küchen-Link zeigt deshalb nichts mehr an.');
   if (con.status === 'draft') fail(403, 'Diese Con ist noch nicht veröffentlicht. Der Küchen-Link gilt, sobald sie es ist.');
   if ((hit.last_ms || 0) < now - 10 * 60e3) await env.DB.prepare('UPDATE kitchen_keys SET last_ms = ? WHERE key_hash = ?').bind(now, hit.key_hash).run();
-  const names = !!hit.names, mods = modulesOf(con), lang = await langOf(req, env), ask = t('[verdeckt – bei der Orga nachfragen]', lang), contact = t('[Kontakt]', lang);
+  const names = !!hit.names, mods = modulesOf(con), lang = await langOf(req, env), ask = t('[verdeckt: bitte bei der Orga nachfragen]', lang), contact = t('[Kontakt]', lang);
   const [k, cook] = await Promise.all([kitchenData(env, con, lang), mods.selbstversorger ? cookingData(env, con) : Promise.resolve(null)]);
   // Kennungen durch laufende Nummern ersetzen: Die Seite muss nur wissen, welche Angaben zur selben Person gehören
   const ids = new Map<string, number>(), no = (w: string) => { if (!ids.has(w)) ids.set(w, ids.size + 1); return ids.get(w)!; };

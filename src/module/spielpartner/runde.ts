@@ -53,7 +53,7 @@ export async function saveSeek(req: Request, env: Env, con: ConRow) {
   const { results: own } = await env.DB.prepare('SELECT id, from_ms, until_ms FROM runde_gesucht WHERE person_id = ? AND con_id = ? AND until_ms > ?')
     .bind(p.id, con.id, now).all<{ id: string; from_ms: number; until_ms: number }>();
   if (id && !own.some(o => o.id === id)) fail(404, 'Diese Suche gibt es nicht (mehr).');
-  if (own.some(o => o.id !== id && o.from_ms < untilMs && o.until_ms > fromMs)) fail(409, 'Zu dieser Zeit suchst du schon eine Runde – bitte die Zeiten nicht überschneiden.');
+  if (own.some(o => o.id !== id && o.from_ms < untilMs && o.until_ms > fromMs)) fail(409, 'Zu dieser Zeit suchst du schon eine Runde. Bitte die Zeiten nicht überschneiden.');
   if (!id && own.length >= MAX_PER_PERSON) fail(400, 'Höchstens 6 Suchen gleichzeitig.');
   const vals = [fromMs, untilMs, dur, JSON.stringify(kinds), kindText, level, b.explain === true ? 1 : 0, extra] as const;
   await env.DB.batch([
@@ -109,8 +109,8 @@ export async function inviteSeekers(req: Request, env: Env, con: ConRow) {
   const L = await defaultLang(env), origin = env.ORIGIN || '';
   const where = [whenText(t!.start_ms, con.time_zone, L), placeText(t!, L)].filter(Boolean).join(' · ');
   const free = t!.max_players - (seated?.n || 0), from = p?.id || t!.host_id;
-  const text = free === 1 ? tf('Hast du Lust auf {*}? {*} – noch 1 Platz frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where)
-    : tf('Hast du Lust auf {*}? {*} – noch {*} Plätze frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', L, t!.game, where, String(free));
+  const text = free === 1 ? tf('Hast du Lust auf {*}? {*}, noch 1 Platz frei. Tipp auf der Pinnwand beim Tisch „Mitspielen“.', L, t!.game, where)
+    : tf('Hast du Lust auf {*}? {*}, noch {*} Plätze frei. Tipp auf der Pinnwand beim Tisch „Mitspielen“.', L, t!.game, where, String(free));
   // Zwei gleichzeitige Anfragen (Doppeltipp, zweites Gerät): Nachricht und Push nur, wenn diese Anfrage die Einladung wirklich anlegt
   const saved = await env.DB.batch<{ person_id: string }>([
     // Direktnachricht, damit es auch ohne Push ankommt (nicht an sich selbst)

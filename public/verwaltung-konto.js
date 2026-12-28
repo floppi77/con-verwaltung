@@ -57,8 +57,8 @@ export function bankView(k) {
   function reason(x) {
     const o = x.reg ? x.reg.open : 0;
     switch (x.why) {
-      case 'less': return tf('Offen sind {*} – danach fehlen noch {*}.', euroTxt(o), euroTxt(o - x.cents));
-      case 'more': return tf('Offen sind nur {*} – das sind {*} zu viel.', euroTxt(o), euroTxt(x.cents - o));
+      case 'less': return tf('Offen sind {*}. Danach fehlen noch {*}.', euroTxt(o), euroTxt(o - x.cents));
+      case 'more': return tf('Offen sind nur {*}. Das sind {*} zu viel.', euroTxt(o), euroTxt(x.cents - o));
       case 'partial': return tf('Hier wurde schon etwas gezahlt ({*}), offen sind {*}. Bitte prüfen, ob diese Zahlung nicht schon eingetragen ist.', euroTxt(x.reg.paid), euroTxt(o));
       case 'other': return tf('Nummer und Betrag stimmen, der Name auf dem Auszug ({*}) ist aber ein anderer. Hat jemand für diese Anmeldung mitgezahlt?', x.name);
       case 'twice': return T('Zu dieser Anmeldung gibt es mehrere Zahlungen im Auszug. Bitte ansehen.');
@@ -74,7 +74,7 @@ export function bankView(k) {
     }
   }
   function row(x, pick) {
-    const r = x.reg ? regOf(x) : null, id = 'bk-' + x.key.slice(0, 12), title = r ? who(r) : x.others.length ? x.others.map(o => who(k.list().registrations.find(y => y.id === o.id))).join(' / ') : x.name || T('Ohne Namen'), why = reason(x);
+    const r = x.reg ? regOf(x) : null, id = 'bk-' + x.key.slice(0, 12), title = r ? who(r) : x.others.length ? x.others.map(o => who(k.list().registrations.find(y => y.id === o.id))).join(' / ') : x.name || T('Kein Name'), why = reason(x);
     const text = el('span', { class: 'bank-t' }, el('b', { text: title }), el('small', { text: long(x.day) + (r && x.name ? ' · ' + x.name : '') + (x.purpose ? ' · ' + x.purpose : '') }), why ? el('small', { class: x.why === 'error' ? 'bank-err' : 'bank-why', text: why }) : null);
     return el(pick ? 'label' : 'div', { class: 'bank-row' + (pick ? '' : ' plain'), for: pick ? id : null },
       pick ? el('input', { type: 'checkbox', id, checked: st.sel.has(x.key) ? true : null, disabled: st.busy ? true : null, onchange: e => { e.target.checked ? st.sel.add(x.key) : st.sel.delete(x.key); foot(); } }) : null,

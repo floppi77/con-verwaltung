@@ -27,7 +27,7 @@ PinnwandModul.registrieren('spiele', ctx => {
     if (t === 'market' && !modOn('flohmarkt')) t = modOn('spiele') ? 'brought' : 'inbox';
     gTab = t; gErr('');
     ['brought', 'wish', 'market', 'inbox'].forEach(k => { $('tab-' + k).setAttribute('aria-selected', String(k === t)); $('sec-' + k).hidden = k !== t; });
-    $('games-sub').textContent = T(t === 'brought' ? 'Wer bringt was mit – und was darf auch ohne die Person gespielt werden?' : t === 'wish' ? 'Welche Spiele wünscht ihr euch?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche mit anderen');
+    $('games-sub').textContent = T(t === 'brought' ? 'Wer bringt was mit, und was darf auch ohne die Person gespielt werden?' : t === 'wish' ? 'Welche Spiele wünscht ihr euch?' : t === 'market' ? 'Con-Flohmarkt: Spiele verkaufen und kaufen' : 'Deine Gespräche mit anderen');
     if (t === 'brought' || t === 'wish') loadGames(); else if (t === 'market') { renderMarketAdd(); loadMarket(); } else loadInbox();
   }
   ['brought', 'wish', 'market', 'inbox'].forEach(k => $('tab-' + k).addEventListener('click', () => setGTab(k)));
@@ -123,7 +123,7 @@ PinnwandModul.registrieren('spiele', ctx => {
       if (mkEdit === i.id && (mine || ctx.adminKey)) it.append(itemEditForm(i));
       if (mkCompose === i.id && !mine) {
         const c = el('div', 'mk-compose'), getName = personPicker(c);
-        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = T('z. B. Ich hätte Interesse – wann und wo können wir uns treffen?'); ta.setAttribute('aria-label', T('Nachricht'));
+        const ta = el('textarea'); ta.maxLength = 500; ta.placeholder = T('z. B. Ich hätte Interesse. Wann und wo können wir uns treffen?'); ta.setAttribute('aria-label', T('Nachricht'));
         const send = btn(T('Senden'), 'btn-primary', async () => {
           gErr(''); send.disabled = true;
           try {
@@ -248,7 +248,7 @@ PinnwandModul.registrieren('spiele', ctx => {
     if (mine.length > 1) { who = el('select'); who.setAttribute('aria-label', T('Wer bringt es mit?')); mine.forEach(p => who.append(new Option(withNick(p.name, p.nickname), p.name))); box.append(who); }
     else if (!mine.length && closedBoard()) { loginPrompt(box, T('Spiele eintragen')); return; }
     else if (!mine.length) {
-      box.append(el('p', 'help', T('Zum Eintragen kurz mit Name und PIN anmelden – wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.')));
+      box.append(el('p', 'help', T('Melde dich zum Eintragen kurz mit Name und PIN an, wie beim Mitspielen. Neu hier? Dann wählst du jetzt deinen Namen und deine PIN.')));
       ({ nm, nl, nick } = nameInputs()); pin = pinInput(T('Deine PIN'), '····');
       const g = el('div', 'gm-tools'); g.append(...[nm, nl, nick].filter(Boolean), pin); box.append(g);
     } else box.append(el('p', 'help', tf('als {*}', withNick(mine[0].name, mine[0].nickname))));
@@ -415,8 +415,8 @@ PinnwandModul.registrieren('spiele', ctx => {
       const hint = el('p', 'help wish-hint'); hint.setAttribute('aria-live', 'polite');
       const check = () => {
         const k = gameKey(title.value.trim()), w = title.value.trim() && wishes.find(x => x.key === k);
-        hint.textContent = !title.value.trim() ? '' : brought.has(k) ? tf('„{*}“ bringt schon jemand mit – tippe unter „Mitgebracht“ auf „Will ich spielen“.', brought.get(k))
-          : w ? tf('„{*}“ wünscht sich schon jemand{*}', w.title, myInt.keys.has(k) ? T(' – du auch.') : T(' – „Wünschen“ zählt als deine Stimme.')) : '';
+        hint.textContent = !title.value.trim() ? '' : brought.has(k) ? tf('„{*}“ bringt schon jemand mit. Tippe unter „Mitgebracht“ auf „Will ich spielen“.', brought.get(k))
+          : w ? tf('„{*}“ wünscht sich schon jemand{*}', w.title, myInt.keys.has(k) ? T(', du auch.') : T('. „Wünschen“ zählt als deine Stimme.')) : '';
       };
       title.addEventListener('input', check);
       const go = btn(T('Wünschen'), 'btn-primary', async () => {

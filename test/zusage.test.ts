@@ -34,7 +34,7 @@ it('Anmeldung in drei Schritten: Eingang ohne Link → Zusage mit Zahlungsauffor
     // 1) Eingangsbestätigung: kein Link, keine Zahlungsinfos
     await bis(() => mails.some(m => m.to === 'anna@example.org'));
     const got = mails.find(m => m.to === 'anna@example.org');
-    expect(got.subject).toBe('Anmeldung eingegangen – Zusage-Con');
+    expect(got.subject).toBe('Anmeldung eingegangen · Zusage-Con');
     expect(got.body).toMatch(/eingegangen/);
     expect(got.body).not.toMatch(/#t=|Verwendungszweck|IBAN/);
     expect((await call(C + 'anmeldung/meine', undefined, { reg: a.data.token })).data.status).toBe('pending');

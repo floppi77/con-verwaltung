@@ -172,7 +172,7 @@
     $('spot-sub').textContent = sub; $('spot-sub').hidden = !sub;
     const now = Date.now(), list = spotGames(s.name).filter(t => endOf(t) > now);
     const body = $('spot-body'), out = [];
-    if (!list.length) out.push(eln('p', 'muted', T('Hier ist gerade nichts geplant – der Tisch ist frei.')));
+    if (!list.length) out.push(eln('p', 'muted', T('Hier ist gerade nichts geplant, der Tisch ist frei.')));
     list.slice(0, 6).forEach((t, i) => {
       const running = t.startMs <= now;
       const lbl = running ? T('Läuft gerade') : i === 0 || (i === 1 && list[0].startMs <= now) ? T('Als Nächstes') : T('Später');

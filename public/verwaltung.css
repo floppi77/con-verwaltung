@@ -24,7 +24,7 @@
   .vw-menu-b+.vw-extra.open{display:flex;position:absolute;right:0;top:calc(100% + 4px);z-index:8;gap:8px;padding:10px;background:var(--surface);border:1px solid var(--border);border-radius:14px;box-shadow:var(--shadow-lg)}
 }
 .vw-body{display:grid;grid-template-columns:272px minmax(0,1fr);gap:24px;align-items:start;padding-top:18px}
-.vw-nav{position:sticky;top:calc(76px + var(--leiste-top,0px));display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px - var(--leiste-top,0px));max-height:calc(100dvh - 90px - var(--leiste-top,0px));overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;padding-right:4px;padding-bottom:56px}
+.vw-nav{position:sticky;top:calc(76px + var(--leiste-top,0px));display:grid;gap:4px;align-content:start;max-height:calc(100vh - 90px - var(--leiste-top,0px));max-height:calc(100dvh - 90px - var(--leiste-top,0px));overflow-y:auto;scrollbar-width:thin;padding-right:4px;padding-bottom:56px}
 .vw-nav h3{margin:14px 10px 4px;font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
 .vw-nav h3:first-child{margin-top:0}
 /* Gruppen: Kopf zum Auf- und Zuklappen, darunter die Bereiche */
@@ -1040,6 +1040,10 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .zs-clip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .zs-shade{position:absolute;box-shadow:0 0 0 4000px rgb(0 0 0/.55)}
 .zs-frame{position:absolute;outline:2px solid var(--mark);box-shadow:0 0 0 3px rgb(255 255 255/.85)}
+@media (prefers-reduced-motion:no-preference){.zs-frame.zs-flash{animation:zs-frame .9s ease-out}
+.zs-status.zs-flash{animation:zs-status .9s ease-out}}
+@keyframes zs-frame{0%{outline-width:8px;background:color-mix(in srgb,var(--mark) 35%,transparent)}}
+@keyframes zs-status{0%{background:color-mix(in srgb,var(--mark) 30%,transparent);color:var(--text)}}
 .zs-move{position:absolute;inset:0;width:100%;padding:0;border:0;background:transparent;cursor:move;touch-action:none}
 .zs-h{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:transparent;touch-action:none;cursor:pointer}
 .zs-h::after{content:'';position:absolute;inset:13px;border-radius:50%;background:var(--mark);border:2px solid #fff;box-shadow:0 0 4px rgb(0 0 0/.6)}

@@ -27,7 +27,7 @@ PinnwandModul.registrieren('essen', ctx => {
       live.forEach(s => { const r = el('li'); r.append(el('b', null, SHORT[s.day] + ' · ' + MEAL[s.meal]), ' ', el('small', null, tf('bis {*}', whenTxt(s.deadlineMs)) + (s.counts && s.counts.total ? ' · ' + mealCount(s.counts) : ''))); list.append(r); });
       txt.append(list);
       const act = el('div', 'lunch-act'), no = btn('', 'btn-ghost', () => decline(p, no)); no.append(el('span', 'long', T('Nein, danke')), el('span', 'short', T('Nein')));
-      no.setAttribute('aria-label', tf('Nein, danke – „{*}“ ausblenden', p.title));
+      no.setAttribute('aria-label', tf('Nein, danke, „{*}“ ausblenden', p.title));
       if (notYet) { const n = el('div', 'lunch-bis'); n.append(icon('lock'), tf('Eintragen ab {*}', whenTxt(p.openFromMs))); act.append(n, no); }
       else act.append(btn(T('Eintragen'), 'btn-primary', () => { mealOpen = p.id; render(); }, 'plus'), no);
       c.append(act); return c;
@@ -55,7 +55,7 @@ PinnwandModul.registrieren('essen', ctx => {
         txt.placeholder = T('Was kochst du? (optional, z. B. Chili, vegan)'); txt.setAttribute('aria-label', T('Was kochst du?'));
         const sync = () => { txt.hidden = !on.checked; }; on.addEventListener('change', sync); wrap.append(l, txt); wrap._sync = sync; sync();
       } else {
-        txt.placeholder = T('📦 Ich bestelle mit – was? (z. B. Pizza Salami; leer = nichts)'); txt.setAttribute('aria-label', T('Was möchtest du bestellen?')); wrap.append(txt);
+        txt.placeholder = T('📦 Ich bestelle mit: Was? (z. B. Pizza Salami; leer = nichts)'); txt.setAttribute('aria-label', T('Was möchtest du bestellen?')); wrap.append(txt);
         const n = ((ck.notes || {})[s.date || s.day] || {})[s.meal]; if (n) wrap.append(el('small', 'help', n));
       }
       f.append(wrap);
@@ -123,7 +123,7 @@ PinnwandModul.registrieren('essen', ctx => {
   /** Nach dem Speichern: Die Karte verschwindet, also sagen, wo die Antwort jetzt steht – und für wen auf diesem Gerät noch eine fehlt. */
   function saved(p, eats){
     const open = backend.mealAnswers(p.id).filter(x => !x.answered).map(x => x.name);
-    toast((eats ? T('Eingetragen – danke!') : T('Gespeichert: Du isst nicht mit.')) + ' ' + (open.length ? tf('Für {*} fehlt noch eine Antwort: „Infos“ › „Mein Essen“.', open.join(', ')) : T('Ändern kannst du es unter „Infos“ › „Mein Essen“.')), false, open.length ? 8000 : 5000);
+    toast((eats ? T('Eingetragen, danke!') : T('Gespeichert: Du isst nicht mit.')) + ' ' + (open.length ? tf('Für {*} fehlt noch eine Antwort: „Infos“ › „Mein Essen“.', open.join(', ')) : T('Ändern kannst du es unter „Infos“ › „Mein Essen“.')), false, open.length ? 8000 : 5000);
   }
   /** „Nein, danke“: zählt als Antwort für alle auf diesem Gerät, die noch nicht geantwortet haben. Ohne Anmeldung (oder bevor die Abfrage öffnet) merkt es sich nur das Gerät. */
   async function decline(p, b){

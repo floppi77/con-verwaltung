@@ -26,7 +26,7 @@ def link(url, text=None):
 
 def build():
     c = canvas.Canvas(str(OUT), pagesize=A4)
-    c.setTitle('Con-Verwaltung – Anleitung für Veranstalter'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
+    c.setTitle('Con-Verwaltung: Anleitung für Veranstalter'); c.setAuthor('Con-Verwaltung'); c.setSubject('Version ' + VERSION)
     BOTTOM = 22 * mm
     page = [1]
     logo = logo_image(ROOT / 'public' / 'logo-512.png')  # Logo der Con-Verwaltung
@@ -110,20 +110,20 @@ def build():
     y -= 8 * mm
     y = text(y, 'Mit der Con-Verwaltung bekommt deine Con eine <b>Anmeldung</b> (mit Zimmern, Verpflegung, Kosten und Warteliste) und eine '
                 'eigene <b>Spieltisch-Pinnwand</b>: Tische eröffnen, mitspielen, Regelerklärer finden, Warteliste mit Benachrichtigung, Tisch-Chat, Mitteilungen '
-                'und Programm der Orga, „Mein Plan“ mit Kalender-Abo, Essen, mitgebrachte Spiele und Wunschspiele, Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand – gültig auch '
-                'für künftige Cons. Du betreibst sie '
-                '<b>selbst</b>, in deinem eigenen Cloudflare-Konto – die Daten gehören dir, und du kannst beliebig viele Cons anlegen. '
+                'und Programm der Orga, „Mein Plan“ mit Kalender-Abo, Essen, mitgebrachte Spiele und Wunschspiele, Flohmarkt. Wer bezahlt hat, bekommt ein <b>Konto</b> für die Pinnwand, das auch '
+                'für künftige Cons gilt. Du betreibst sie '
+                '<b>selbst</b>, in deinem eigenen Cloudflare-Konto. Die Daten gehören dir, und du kannst beliebig viele Cons anlegen. '
                 'Programmieren musst du nicht. Rechne mit etwa <b>30 Minuten</b>.', 10)
     y = text(y, 'Projekt und aktuelle Fassung dieser Anleitung: ' + link(REPO), 9.6)
 
     y = heading(y, 'Was du brauchst')
     y = table(y, [
         ('Cloudflare-Konto', 'Kostenlos, ohne Kreditkarte: ' + link('https://dash.cloudflare.com/sign-up') + '. '
-                             'Danach die <b>E-Mail-Adresse bestätigen</b> – sonst lässt sich nichts veröffentlichen.'),
+                             'Danach die <b>E-Mail-Adresse bestätigen</b>, sonst lässt sich nichts veröffentlichen.'),
         ('GitHub-Konto', 'Kostenlos: ' + link('https://github.com/signup') + '. Cloudflare legt dort deine eigene Kopie des Projekts an; '
                          'darüber laufen auch deine Bilder (siehe „Bilder“).'),
         ('Einrichtungscode', 'Ein selbst ausgedachtes Wort mit <b>mindestens 12 Zeichen</b>, z. B. aus einem Passwort-Generator. '
-                             'Damit legst du das Admin-Passwort fest – und setzt es neu, falls du es vergisst. '
+                             'Damit legst du das Admin-Passwort fest und setzt es neu, falls du es vergisst. '
                              '<b>Dauerhaft sicher aufbewahren</b> (z. B. im Passwort-Manager): Er ist dein Notfall-Schlüssel.'),
         ('Logo (empfohlen)', 'Quadratisches Bild, PNG oder JPG, mindestens 512 × 512 Pixel. Details unten bei „Bilder“.'),
         ('Favicon (optional)', 'Kleines quadratisches Symbol für den Browser-Tab, PNG, 192 × 192 Pixel.'),
@@ -155,85 +155,85 @@ def build():
              'Auf der Projektseite ' + link(REPO) + ' auf <b>„Deploy to Cloudflare“</b> klicken (direkt: ' + link(DEPLOY, 'Deploy-Link') + '). '
              'Cloudflare fragt nach deinem GitHub-Konto und legt dort eine eigene Kopie an, außerdem Datenbank und Live-Verbindung. '
              'Die vorgeschlagenen Namen (<b>con-verwaltung</b>) übernehmen. Hast du die Datenbank in Schritt 3 selbst angelegt, nimm diese vorhandene statt einer neuen. Beim Feld <b>SETUP_CODE</b> deinen Einrichtungscode eintragen. '
-             'Dann veröffentlichen lassen – das dauert ein paar Minuten. Am Ende zeigt Cloudflare die Adresse deiner Instanz.')
+             'Dann veröffentlichen lassen. Das dauert ein paar Minuten. Am Ende zeigt Cloudflare die Adresse deiner Instanz.')
     y = step(y, 5, 'Einrichten in drei Schritten',
              'Die Adresse <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev</b> öffnen. Die Startseite führt dich durch: '
-             '<b>1 · Zugang</b> – Einrichtungscode und Name deiner Seite; <b>2 · Admin-Zugang</b> – dein Benutzername und ein Passwort mit mindestens 10 Zeichen; '
-             '<b>3 · Erste Con</b> – Name, Kürzel für die Adresse (z. B. <b>sommertreffen-2027</b>), Zeitraum mit Beginn und Ende. '
+             'Unter <b>1 · Zugang</b> gibst du Einrichtungscode und Name deiner Seite an, unter <b>2 · Admin-Zugang</b> deinen Benutzernamen und ein Passwort mit mindestens 10 Zeichen, '
+             'unter <b>3 · Erste Con</b> Name, Kürzel für die Adresse (z. B. <b>sommertreffen-2027</b>), Zeitraum mit Beginn und Ende. '
              'Danach bist du der <b>Haupt-Admin</b> und angemeldet. Auf der Startseite gleich <b>„Updates vorbereiten“</b> erledigen: '
-             'GitHub-Adresse eintragen, <b>„Update-Funktion einrichten“</b>, auf GitHub <b>„Commit changes“</b> – einmalig, eine Minute.')
+             'GitHub-Adresse eintragen, <b>„Update-Funktion einrichten“</b>, auf GitHub <b>„Commit changes“</b>. Das machst du einmal, es dauert eine Minute.')
     y = B.breit(y - 2 * mm, 'einrichten', 'So beginnt die Einrichtung: Einrichtungscode und Name eurer Seite, danach dein Admin-Zugang.', 78 * mm)
     y = B.breit(y, 'assistent', 'Danach führt der Einrichtungsassistent durch Standort der Datenbank, Land, Sprache, Farben und mehr. Jeder Schritt lässt sich überspringen und später nachholen.', 84 * mm)
     y = step(y, 6, 'Admin-Zugang absichern',
              'Die Pinnwand der Con liegt unter <b>…/c/&lt;kürzel&gt;</b>. Dort ganz unten <b>„Admin-Anmeldung“</b>, danach oben '
-             '<b>„Verwaltung“</b> – das öffnet die <b>Verwaltungsseite</b>. Oben steht der <b>Überblick</b> („Zu erledigen“, wichtigste Zahlen), links sechs Gruppen: <b>Con</b>, <b>Anmeldung einrichten</b>, '
+             '<b>„Verwaltung“</b>. Das öffnet die <b>Verwaltungsseite</b>. Oben steht der <b>Überblick</b> („Zu erledigen“, wichtigste Zahlen), links sechs Gruppen: <b>Con</b>, <b>Anmeldung einrichten</b>, '
              '<b>Teilnehmende</b>, <b>Essen</b>, <b>Pinnwand</b> und <b>Admin</b>; ein Klick klappt eine Gruppe auf (am Handy als Liste). Was für alle Cons gilt, steht auf der Startseite unter <b>„Einstellungen“</b>: Dort unter '
              '<b>Zugang &amp; Konten › Dein Admin-Zugang</b> die <b>Zwei-Faktor-Anmeldung</b> mit einer Authenticator-App einschalten (wird auch gleich nach der Einrichtung angeboten) '
              'und den <b>Wiederherstellungscode</b> ausdrucken. Mehr Admins? Unter <b>Einstellungen › Zugang &amp; Konten › Admins</b> einladen: Jede Person bekommt einen '
              'Einladungslink und legt ihr eigenes Passwort fest. Unter <b>Einstellungen › Auftritt › Sprache</b> stellst du Deutsch oder Englisch für alle ein.')
     y = step(y, 7, 'E-Mail-Versand einrichten',
-             'Auf der Startseite (als Admin) <b>Einstellungen › System › E-Mail-Versand</b>: Versandweg wählen – <b>eigenes Postfach</b> (GMX, WEB.DE, T-Online, Gmail, Posteo, Proton Mail …), '
+             'Auf der Startseite (als Admin) <b>Einstellungen › System › E-Mail-Versand</b> den Versandweg wählen: <b>eigenes Postfach</b> (GMX, WEB.DE, T-Online, Gmail, Posteo, Proton Mail …), '
              '<b>Brevo</b>, <b>Mailjet</b>, <b>Mailgun</b> oder <b>Google-Konto</b>. Die Seite zeigt passend eine Anleitung mit Links, schlägt die Tagesgrenze vor; '
              'erst eine <b>Testmail</b> schicken, dann speichern.')
     y = B.breit(y - 2 * mm, 'mail', 'E-Mail-Versand: Versandweg wählen, die Anleitung dazu erscheint darunter.', 88 * mm)
     y = step(y, 8, 'Con einrichten',
-             'In der Verwaltung unter <b>Con</b>: <b>Module</b> (was die Con nutzt – z. B. nur Pinnwand, nur Anmeldung oder kostenlos ohne Preise; Standard: alles), <b>Ort &amp; Zeitraum</b> (auch die Zeitzone, falls die Con im Ausland stattfindet), <b>Name &amp; Aussehen</b> (Farbschema mit Vorschau in Hell und Dunkel, auch drei eigene Farben; Logo, Favicon); unter <b>Essen</b> den <b>Essensplan</b> (Mahlzeiten zu einer Uhrzeit oder mit Beginn und Ende; bei Selbstversorgern: je Mahlzeit kochen / bestellen / jeder für sich; Einkaufslisten unter Kochen &amp; Einkaufen, 20 Rezeptvorlagen mit Allergenen unter Rezeptsammlung); '
+             'In der Verwaltung unter <b>Con</b>: <b>Module</b> (was die Con nutzt, z. B. nur Pinnwand, nur Anmeldung oder kostenlos ohne Preise; Standard: alles), <b>Ort &amp; Zeitraum</b> (auch die Zeitzone, falls die Con im Ausland stattfindet), <b>Name &amp; Aussehen</b> (Farbschema mit Vorschau in Hell und Dunkel, auch drei eigene Farben; Logo, Favicon); unter <b>Essen</b> den <b>Essensplan</b> (Mahlzeiten zu einer Uhrzeit oder mit Beginn und Ende; bei Selbstversorgern: je Mahlzeit kochen / bestellen / jeder für sich; Einkaufslisten unter Kochen &amp; Einkaufen, 20 Rezeptvorlagen mit Allergenen unter Rezeptsammlung); '
              'unter <b>Pinnwand</b>: <b>Spielräume &amp; Tische</b> (Räume, auf Wunsch eine Tischliste mit belegt-Anzeige, bis zu drei eigene Felder, „Regelerklärer benötigt“) und <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele). Für Helfer unter <b>Admin</b>: <b>Orga-Links</b> (ohne Passwort); für die Küche unter <b>Essen › Küche</b> ein <b>Küchen-Link</b> nur zum Ansehen und Drucken. <b>„Springe zu …“</b> oben im Menü findet jeden Bereich. Versehentlich etwas verstellt? Unter <b>Con › Änderungshistorie</b> lässt sich jede geänderte Einstellung wiederherstellen. '
-             'Auf der Startseite den Status setzen (Menü mit den drei Punkten an der Con): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b> – '
-             'dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Die Leiste oben führt mit <b>„Cons“</b> zurück.')
+             'Auf der Startseite den Status setzen (Menü mit den drei Punkten an der Con): <b>Entwurf</b> sehen nur Admin und Orga, <b>aktiv</b> alle; nach der Con <b>„Archivieren“</b>. '
+             'Dann steht sie unter <b>„Archivierte Cons“</b> zum Nachlesen. Die Leiste oben führt mit <b>„Cons“</b> zurück.')
     y = B.breit(y - 2 * mm, 'module', 'Con › Module: „Schnell wählen“ stellt die Con passend ein, darunter lässt sich jedes Modul einzeln schalten.', 84 * mm)
     y = step(y, 9, 'Anmeldung öffnen (wenn ihr sie nutzt)',
-             'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Es geht auch ohne eigene Zimmer (jeder kümmert sich selbst ums Übernachten) oder nur mit einer Gesamtzahl an Plätzen, solange die Zimmer noch nicht feststehen. Unter <b>Zahlung</b> wählst du die <b>Zahlungswege</b>: Überweisung (Kontodaten dort eintragen, Teilnehmende bekommen einen <b>QR-Code</b> für die Banking-App), PayPal, Wero, Karte oder eigene, auf Wunsch mit <b>Rabatt</b> für einen Weg. Unter <b>Rechtliches</b> stehen Widerruf und Pauschalreise. Unter <b>Verpflegung &amp; Preise</b> legst du auf Wunsch <b>Tarife</b> an – frei benannt, z. B. „Vereinsmitglied“ 5 € weniger pro Nacht oder „Kind 6–13 Jahre“ 50 %; jede Person wählt bei der Anmeldung einen (wer keine braucht, lässt das leer). Halb- oder Vollpension: je eine Zimmerart, z. B. „Haus 1 · DZ · HP“ und „Haus 1 · DZ · VP“. Den '
-             '<b>Datenschutzhinweis</b>: unter Texte <b>„Datenschutz-Vorlage einfügen“</b> und die übrigen Stellen in [eckigen Klammern] ausfüllen – vieles füllt die App aus den Einstellungen; <b>keine Rechtsberatung</b>, vor der Nutzung selbst prüfen oder prüfen lassen (Erklärungen: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
-             + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten – die <b>Vorabprüfung</b> zeigt vorher, was noch fehlt – und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
+             'Unter <b>Anmeldung einrichten</b>: Zeitraum, Plätze, Zimmer, Preise, Texte. Es geht auch ohne eigene Zimmer (jeder kümmert sich selbst ums Übernachten) oder nur mit einer Gesamtzahl an Plätzen, solange die Zimmer noch nicht feststehen. Unter <b>Zahlung</b> wählst du die <b>Zahlungswege</b>: Überweisung (Kontodaten dort eintragen, Teilnehmende bekommen einen <b>QR-Code</b> für die Banking-App), PayPal, Wero, Karte oder eigene, auf Wunsch mit <b>Rabatt</b> für einen Weg. Unter <b>Rechtliches</b> stehen Widerruf und Pauschalreise. Unter <b>Verpflegung &amp; Preise</b> legst du auf Wunsch <b>Tarife</b> an , frei benannt, z. B. „Vereinsmitglied“ 5 € weniger pro Nacht oder „Kind 6–13 Jahre“ 50 %; jede Person wählt bei der Anmeldung einen (wer keine braucht, lässt das leer). Für Halb- oder Vollpension je eine Zimmerart anlegen, z. B. „Haus 1 · DZ · HP“ und „Haus 1 · DZ · VP“. Für den '
+             '<b>Datenschutzhinweis</b> unter Texte <b>„Datenschutz-Vorlage einfügen“</b> wählen und die übrigen Stellen in [eckigen Klammern] ausfüllen. Vieles füllt die App aus den Einstellungen. Das ist <b>keine Rechtsberatung</b>, vor der Nutzung selbst prüfen oder prüfen lassen (Erklärungen: ' + link(REPO + '/blob/main/docs/Datenschutz-Vorlage.md', 'docs/Datenschutz-Vorlage.md')
+             + '); Name und Zeitraum der Con setzt die App selbst ein. Dann <b>„Anmeldung ist offen“</b> einschalten (die <b>Vorabprüfung</b> zeigt vorher, was noch fehlt) und die Adresse <b>…/c/&lt;kürzel&gt;/anmeldung</b> verschicken. '
              'Wer sich anmeldet, bekommt nur eine <b>Eingangsbestätigung</b>. Unter <b>Teilnehmende › Anmeldungen</b> hakst du an, wer kommen kann (<b>Zusage</b> mit '
-             'Zahlungsaufforderung) und wer auf die <b>Warteliste</b> kommt – Texte als Bausteine speicherbar. Ändert sich nach Absprache etwas (z. B. eine Nacht weniger), passt ein Admin die Anmeldung mit <b>„Bearbeiten“</b> an und schickt den Hinweis dazu. Markierst du eine Anmeldung als <b>bezahlt</b>, '
+             'Zahlungsaufforderung) und wer auf die <b>Warteliste</b> kommt. Die Texte kannst du als Bausteine speichern. Ändert sich nach Absprache etwas (z. B. eine Nacht weniger), passt ein Admin die Anmeldung mit <b>„Bearbeiten“</b> an und schickt den Hinweis dazu. Markierst du eine Anmeldung als <b>bezahlt</b>, '
              'kommt automatisch die Zahlungsbestätigung mit dem <b>Pinnwand-Zugang</b> (gilt auch für künftige Cons).')
     y = B.breit(y - 2 * mm, 'zahlung', 'Anmeldung einrichten › Zahlung: Zahlungswege, Kontodaten und Verwendungszweck an einer Stelle.', 104 * mm)
     y = B.handys(y, [('h-anmeldung', 'Das Formular', 'Vier kurze Schritte: Kontakt, Aufenthalt, Essen, Abschluss.'), ('h-meine', 'Nach der Zusage', 'Betrag, Zahlungsart und Verwendungszweck stehen fertig da.'), ('h-pinnwand', 'Die Pinnwand', 'Nach der Zahlung kommt der Zugang zur Pinnwand per Mail.')], .8)
     y = step(y, 10, 'Bekannt machen',
              'Unter <b>Pinnwand › Aushang &amp; Orga-Hinweise</b> den <b>Aushang</b> mit QR-Code zur Pinnwand und die <b>Orga-Hinweise</b> für Helfer '
-             'öffnen – drucken oder als PDF sichern (geht auch am Handy). Unter <b>Teilnehmende</b> für frühere Teilnehmende: <b>Einladungen</b> (bei einer Einladungscon unter Anmeldung „Wer darf sich anmelden?“ einstellen); '
-             'für alle Angemeldeten: <b>Rundmail</b> – beide mit <b>Textbausteinen</b> zum Wiederverwenden und Platzhaltern wie {Vorname} oder {Con-Datum}.')
+             'öffnen, dann drucken oder als PDF sichern (geht auch am Handy). Haben alle schon ihren Zugang, schalte <b>„Mit QR-Code zur Pinnwand“</b> aus: Der Aushang zeigt dann Beginn und Ende, Essenszeiten, Räume und Programm, soweit eingetragen. Unter <b>Teilnehmende</b> für frühere Teilnehmende: <b>Einladungen</b> (bei einer Einladungscon unter Anmeldung „Wer darf sich anmelden?“ einstellen); '
+             'für alle Angemeldeten: <b>Rundmail</b>. Beide haben <b>Textbausteine</b> zum Wiederverwenden und Platzhalter wie {Vorname} oder {Con-Datum}.')
 
     # ---------- Teilnehmende, Konten, Pinnwand ----------
     y = leiste(y, B, heading, text, table)
 
     y = heading(y, 'Teilnehmende, Konten und Pinnwand', 40 * mm)
     y = bullets(y, [
-        '<b>Zugang per Mail:</b> Sobald eine Anmeldung <b>bezahlt</b> ist (kostenlose: sobald bestätigt), kommt automatisch eine Mail mit '
+        'Der <b>Zugang</b> kommt per Mail: Sobald eine Anmeldung <b>bezahlt</b> ist (kostenlose: sobald bestätigt), kommt automatisch eine Mail mit '
         'einem <b>Link, der direkt anmeldet</b> (14 Tage gültig; ein abgelaufener bietet einen neuen an, und eine Woche vor der Con kommt automatisch ein frischer). Ein Passwort ist freiwillig. Den Benutzernamen dafür können Teilnehmende schon bei der Anmeldung wählen. Auf der Pinnwand heißt die Person weiter z. B. „Anna Al.“ (Nickname in Klammern). Ohne Mailversand: '
         'Teilnehmende › Anmeldungen › <b>„Zugang schicken“</b> zeigt die Links zum Weitergeben.',
-        '<b>Wer darf auf die Pinnwand?</b> Unter <b>Pinnwand › Personen &amp; PINs</b>: automatisch nur Angemeldete, sobald die Con eine Anmeldung nutzt '
-        '(oder fest offen/zu). <b>Offen:</b> Jede Person trägt sich mit Name und eigener PIN ein. <b>Zu:</b> Nur Angemeldete, Orga und Admins sehen die Pinnwand; alle anderen bekommen „Einloggen“ bzw. „Teilnehmen“. '
+        'Wer auf die Pinnwand darf, stellst du unter <b>Pinnwand › Personen &amp; PINs</b> ein. Automatisch sind es nur Angemeldete, sobald die Con eine Anmeldung nutzt '
+        '(oder fest offen/zu). Ist sie offen, trägt sich jede Person mit Name und eigener PIN ein. Ist sie zu, sehen nur Angemeldete, Orga und Admins die Pinnwand; alle anderen bekommen „Einloggen“ bzw. „Teilnehmen“. '
         'Eine PIN brauchen dann nur Helfer und Gäste ohne Anmeldung, die du dort mit <b>„Person anlegen“</b> einträgst. Mitspieler werden aus '
         'der Liste gewählt.',
-        '<b>Namen:</b> Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
-        'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“ – dann ist der Nickname der Name.',
+        'Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
+        'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“. Dann ist der Nickname der Name.',
         '<b>Zahlungen</b> hakst du einzeln ab oder gleichst sie unter <b>Teilnehmende › Anmeldungen</b> mit dem <b>Kontoauszug</b> (CSV) ab. Versehentlich gelöschte Anmeldungen liegen 30 Tage im <b>Papierkorb</b>.',
         '<b>Helfer ohne Kosten</b> je Person anhaken (auch beim Einladen); <b>Ankunft</b> abhaken.',
-        '<b>Rechnungen</b> (wenn der Admin das Modul eingeschaltet hat): unter <b>Anmeldung › Rechnungen</b> trägt ein Admin den Aussteller (Verein/Firma, Steuernummer, Konto) und die Steuerart ein. Danach Anmeldung wählen, den Entwurf mit „Rechnungsvorschau (PDF)“ prüfen und dann <b>„Rechnung erstellen“</b> – ansehen, drucken oder per Mail mit PDF verschicken, auf Wunsch automatisch bei Zusage oder Zahlung. Für eine Anzahlungsrechnung zuerst den bisher erhaltenen Gesamtbetrag bei der Anmeldung erfassen. Die Schlussrechnung zieht die Anzahlung ab.',
-        '<b>Zimmer:</b> Übernachtungsgäste geben ihr Geschlecht an und freiwillig, ob sie rauchen – dabei geht es um den Schutz von Nichtrauchern, auch die Kleidung riecht im Zimmer („divers“ bietest du unter '
+        'Hat der Admin das Modul <b>Rechnungen</b> eingeschaltet, trägt unter <b>Anmeldung › Rechnungen</b> ein Admin den Aussteller (Verein/Firma, Steuernummer, Konto) und die Steuerart ein. Danach Anmeldung wählen, den Entwurf mit „Rechnungsvorschau (PDF)“ prüfen und dann <b>„Rechnung erstellen“</b> wählen. Du kannst sie ansehen, drucken oder per Mail mit PDF verschicken, auf Wunsch automatisch bei Zusage oder Zahlung. Für eine Anzahlungsrechnung zuerst den bisher erhaltenen Gesamtbetrag bei der Anmeldung erfassen. Die Schlussrechnung zieht die Anzahlung ab.',
+        'Für die <b>Zimmer</b> geben Übernachtungsgäste ihr Geschlecht an und freiwillig, ob sie rauchen. Dabei geht es um den Schutz von Nichtrauchern, denn auch die Kleidung riecht im Zimmer („divers“ bietest du unter '
         '<b>Übernachtung &amp; Zimmer</b> an; legt ihr nie Fremde zusammen, schaltet ein Admin beide Fragen dort ab). <b>Zimmerplan › „Vorschlag machen“</b> beachtet, wer laut Anmeldung zusammen oder getrennt wohnen möchte, legt sonst gemeinsame Anmeldungen und Wunschpartner zusammen, '
-        'alle anderen nach Geschlecht (nie gemischt) und möglichst Nichtraucher zu Nichtrauchern – ansehen, ändern, übernehmen.',
+        'alle anderen nach Geschlecht (nie gemischt) und möglichst Nichtraucher zu Nichtrauchern. Du kannst den Vorschlag ansehen, ändern und übernehmen.',
         '<b>Konten</b> gelten für alle Cons, bis die Person sie löscht oder du unter <b>Einstellungen › Teilnehmer-Konten</b>. Dort auch: Zugang '
         'zurücksetzen und die <b>Zwei-Faktor-Anmeldung</b> für Teilnehmende (aus, freiwillig oder Pflicht; Standard: freiwillig).',
-        '<b>Programm</b> (Begrüßung, Turniere, Quiz) unter <b>Pinnwand › Programm</b>: steht in „Infos“ und in <b>„Mein Plan“</b> – dort sieht jede Person '
+        'Das <b>Programm</b> (Begrüßung, Turniere, Quiz) unter <b>Pinnwand › Programm</b> steht in „Infos“ und in <b>„Mein Plan“</b>. Dort sieht jede Person '
         'ihre Partien, Warteliste, Mahlzeiten und das Programm als Zeitleiste und kann alles als <b>Kalender abonnieren</b> (aktualisiert sich selbst; für Google einmal am Computer einrichten).',
         '<b>Benachrichtigungen</b> prüft man unten unter <b>„Anmelden &amp; Benachrichtigungen“</b> › <b>Test senden</b> (iPhone: nur als App auf dem Home-Bildschirm). '
         'Wird eine Partie <b>verlegt oder gelöscht</b>, bekommen alle am Tisch Bescheid: als Hinweis oben auf der Pinnwand und aufs Handy. '
         'Unter „Anmelden &amp; Benachrichtigungen“ wählt jede Person auch Push bei neuem Tisch oder freiem Platz mit einem <b>Favoriten</b> (Stern am Spielnamen) und eine <b>Erinnerung</b> vor eigenen Partien. '
         'Ohne Netz zeigt die Pinnwand Plan und Infos mit dem letzten Stand.',
         '<b>Laufende Partien</b> stehen als schmale Zeile oben im Tag (Spiel, Zeit, Ort, Spielerzahl), damit die kommenden Tische sofort zu sehen sind. Antippen öffnet die ganze Karte, auch zum Mitspielen.',
-        '<b>Regeln erklären:</b> Wer einen Tisch eröffnet, kann „Ich erkläre die Regeln“ oder „Regelerklärer benötigt“ ankreuzen. Beides steht sofort auf der Karte. Wer die Regeln kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen, '
+        'Wer einen Tisch eröffnet, kann „Ich erkläre die Regeln“ oder „Regelerklärer benötigt“ ankreuzen. Beides steht sofort auf der Karte. Wer die Regeln kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen, '
         'und alle am Tisch bekommen Bescheid. Einschalten: <b>Pinnwand › Spielräume &amp; Tische › Felder beim Tisch eröffnen</b>.',
-        '<b>Spiele und Flohmarkt prüfen:</b> unter <b>Pinnwand › Spiele &amp; Flohmarkt</b> Einträge durchsuchen, ändern oder entfernen, direkt in der Verwaltung. Die Zeile zeigt, wie oft ein Spiel mitgebracht wird.',
+        'Unter <b>Pinnwand › Spiele &amp; Flohmarkt</b> kannst du Einträge durchsuchen, ändern oder entfernen, direkt in der Verwaltung. Die Zeile zeigt, wie oft ein Spiel mitgebracht wird.',
         'Mit Tischliste zeigt <b>„Räume“</b> je Raum, welcher Tisch wann frei ist; jeder Tisch hat eine eigene Ansicht, '
-        'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> – ein Bild oder eine selbst gezeichnete Raumskizze je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
+        'auch als <b>Tischaufsteller</b> mit QR-Code (Verwaltung › Aushang &amp; Orga-Hinweise). Für Fortgeschrittene: <b>Raumpläne</b> mit einem Bild oder einer selbst gezeichneten Raumskizze je Raum, darauf die Tische (Spielräume &amp; Tische, Raum antippen). '
         'Unter <b>„Runde suchen“</b> sagt man, wann man Zeit hat; die Pinnwand zeigt passende Tische, und wer einen Tisch eröffnet hat, wählt aus, welche Suchenden eingeladen werden.',
     ])
     # ---------- Bilder ----------
-    y = heading(y, 'Diese Konten gibt es – wer was darf', 40 * mm)
+    y = heading(y, 'Diese Konten gibt es und wer was darf', 40 * mm)
     y = text(y, 'Gib jeder Person nur den Zugang, den sie braucht. Orga- und Küchen-Links lassen sich jederzeit sperren.')
     y = table(y, ROLES['de'])
     y = rights(c, y, need, 'de')
@@ -244,12 +244,12 @@ def build():
                 '<b>direkte Bildadresse</b>, die mit <b>https://</b> beginnt und im Browser nur das Bild zeigt (keine Vorschauseite).')
     y = table(y, [
         ('Logo', 'Erscheint oben auf der Pinnwand als <b>Kreis</b> auf weißem Grund (64 Pixel, am Handy 49 Pixel; auf Aushängen größer). '
-                 '<b>Quadratisch</b> anlegen – andere Seitenverhältnisse werden verzerrt. Wichtiges in die Mitte, mit etwa 10 % Rand: '
+                 '<b>Quadratisch</b> anlegen, andere Seitenverhältnisse werden verzerrt. Wichtiges in die Mitte, mit etwa 10 % Rand: '
                  'die Ecken werden abgeschnitten.'),
         ('Logo-Format', '<b>PNG</b> (transparenter Hintergrund geht) oder JPG/WebP, <b>512 × 512 Pixel</b> (mindestens 256 × 256), '
                         'möglichst unter 300 KB. SVG geht auch.'),
         ('Favicon', 'Das Symbol im <b>Browser-Tab</b> und bei Lesezeichen. <b>PNG, quadratisch, 192 × 192 Pixel</b> (mindestens 48 × 48). '
-                    'Einfache, kräftige Form – es wird sehr klein gezeigt. Wirkt beim nächsten Aufruf der Seite.'),
+                    'Nimm eine einfache, kräftige Form, denn es wird sehr klein gezeigt. Wirkt beim nächsten Aufruf der Seite.'),
     ], lw=40 * mm)
 
     y = heading(y, 'Wohin mit den Bildern? Am besten in dein GitHub-Projekt', 22 * mm)
@@ -259,14 +259,14 @@ def build():
         'automatisch neu; nach ein bis zwei Minuten sind die Bilder da.',
         'Dateinamen nur mit Kleinbuchstaben, Ziffern und Bindestrich, z. B. <b>eigenes-logo.png</b> und <b>eigenes-favicon.png</b>. '
         '<b>Keine</b> vorhandenen Dateien überschreiben (etwa icon-192.png).',
-        'Die Adresse ist dann <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/eigenes-logo.png</b> – einmal im Browser öffnen: '
+        'Die Adresse ist dann <b>https://con-verwaltung.&lt;subdomain&gt;.workers.dev/eigenes-logo.png</b>. Einmal im Browser öffnen: '
         'Es muss nur das Bild erscheinen.',
         'Eintragen: Verwaltung › <b>Con › Name &amp; Aussehen</b> › <b>Logo-Adresse</b> bzw. <b>Favicon-Adresse</b>. Die Vorschau '
         'daneben zeigt, ob es klappt. Speichern.',
     ])
     y = box(y, 'Andere Ablageorte',
             'Geht auch: eine eigene Vereins-Webseite, die eine direkte https-Adresse zum Bild liefert. '
-            '<b>Nicht geeignet:</b> Google-Drive-, Dropbox- oder OneDrive-Freigaben (das sind Vorschauseiten, keine Bilder), '
+            '<b>Nicht geeignet</b> sind Google-Drive-, Dropbox- oder OneDrive-Freigaben (das sind Vorschauseiten, keine Bilder), '
             'Links aus WhatsApp oder Discord (laufen ab) und Bilder von fremden Webseiten. Nur eigene Bilder verwenden oder solche, für die ihr die Erlaubnis habt.',
             fill=SURFACE2, color=TEXT)
 
@@ -276,13 +276,13 @@ def build():
         '<b>Handy mit der Authenticator-App verloren?</b> Bei der Anmeldung den <b>Wiederherstellungscode</b> eingeben. '
         '<b>Passwort vergessen?</b> Startseite › Admin › <b>„Passwort vergessen?“</b> mit dem <b>Einrichtungscode</b> (setzt den Haupt-Admin zurück, '
         'Zwei-Faktor danach aus). Weitere Admins bekommen vom Haupt-Admin einen neuen Einladungslink.',
-        '<b>Nächste Con:</b> auf der Startseite <b>„Neue Con“</b> › <b>„Aus einer Vorlage oder früheren Con“</b> – '
-        'Aussehen, Module, Räume, Anmeldung mit Texten und Preisen und der Essensplan werden übernommen, Termine verschoben. Personen und Anmeldungen bleiben bei der alten Con. Eine Woche nach dem Ende wird eine Con automatisch <b>archiviert</b> – '
+        'Für die <b>nächste Con</b> wählst du auf der Startseite <b>„Neue Con“</b> › <b>„Aus einer Vorlage oder früheren Con“</b>. '
+        'Aussehen, Module, Räume, Anmeldung mit Texten und Preisen und der Essensplan werden übernommen, Termine verschoben. Personen und Anmeldungen bleiben bei der alten Con. Eine Woche nach dem Ende wird eine Con automatisch <b>archiviert</b>, '
         'dann sieht sie nur noch der Admin. Auf Wunsch löscht die Con-Verwaltung archivierte Cons <b>nach 3 Monaten</b> (Einstellungen › System › Archiv); Einwilligungen für Einladungen bleiben erhalten.',
-        '<b>Daten und Datenschutz:</b> Alles liegt in deinem Cloudflare-Konto; ihr seid dafür verantwortlich. PINs und Passwörter nur als Prüfwert. '
-        'Nach der Con unter <b>Admin › Daten nach der Con</b> löschen – vier Schritte, Reihenfolge frei: sensible Daten (z. B. Allergien), private Nachrichten, Anmelde- und Pinnwand-Daten (Name und E-Mail bleiben nur bei '
+        'Alles liegt in deinem Cloudflare-Konto; ihr seid dafür verantwortlich. PINs und Passwörter nur als Prüfwert. '
+        'Nach der Con unter <b>Admin › Daten nach der Con</b> löschen, in vier Schritten mit freier Reihenfolge: sensible Daten (z. B. Allergien), private Nachrichten, Anmelde- und Pinnwand-Daten (Name und E-Mail bleiben nur bei '
         'Einwilligung für Einladungen; Teilnehmer-Konten bleiben, bis sie jemand löscht). Datenbank fest in der EU: siehe Schritt 3.',
-        '<b>Fehler oder Wünsche:</b> In der Verwaltung unter <b>Admin › „Bug melden / Wunsch“</b> – geht direkt an den Entwickler '
+        '<b>Fehler oder Wünsche</b> meldest du in der Verwaltung unter <b>Admin › „Bug melden / Wunsch“</b>. Das geht direkt an den Entwickler '
         '(Antwort per E-Mail möglich). Oder: ' + link(REPO + '/issues', 'github.com/floppi77/con-verwaltung/issues') + '.',
     ])
 

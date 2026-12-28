@@ -16,7 +16,7 @@ export const FIRST_MAX = 20, LAST_MAX = 30, NICKNAME_NAME_MAX = 12;
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
-export const NEED_FULL = 'Bitte Vor- und Nachnamen eingeben – daraus wird der Name auf der Pinnwand (z. B. „Anna Al.“).';
+export const NEED_FULL = 'Bitte gib Vor- und Nachnamen ein. Daraus wird der Name auf der Pinnwand (z. B. „Anna Al.“).';
 
 /** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */
 export function boardNameOf(first: string, last: string): string {

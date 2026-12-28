@@ -22,7 +22,7 @@ test('Beleg: großes Foto verkleinern, kleines behalten, großes PDF ablehnen', 
   await api('cons', { name: 'Bon-Con', slug, firstDay: TAG(40), lastDay: TAG(42), startTime: '14:00', endTime: '13:00', status: 'active' }, admin()); await api(c + 'orga/module', { modules: { ausgaben: true } }, admin());
   const p = await open('admin', '/c/' + slug + '/verwaltung');
   // Die Testumgebung ist eine Demo und sperrt Belege: für das Formular aufheben, das Speichern abfangen
-  await p.route('**/api/' + c + 'orga/ausgaben', async r => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'x' } }); } const a = await r.fetch(), d = await a.json(); return r.fulfill({ response: a, json: { ...d, demo: false } }); });
+  await p.route('**/api/' + c + 'orga/ausgaben', async r => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'x' } }); } return r.fulfill({ json: { ...await api(c + 'orga/ausgaben', undefined, admin()), demo: false } }); });
   await toExpenses(p); await p.locator('#aus-neu').click(); await expect(p.getByText('Kassenbon mit mehreren Steuersätzen')).toBeVisible();
   const pick = p.locator('#aus-beleg'), form = p.locator('form', { has: p.locator('[name=payee]') }); await p.locator('[name=amount]').fill('43,17'); await p.locator('[name=tax]').fill('4,02'); await p.locator('[name=payee]').fill('Muster-Markt'); await p.locator('[name=number]').fill('Bon 4711');
   await pick.setInputFiles({ name: 'gross.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(1100000, 32), Buffer.from('%%EOF')]) }); await expect(p.locator('#aus-beleg-err')).toContainText('größer als 1 MiB');
@@ -52,7 +52,7 @@ const receipt = p => p.evaluate(async () => {
 /** Größe und Helligkeit etwas innerhalb der vier Ecken. */
 const look = (p, base64) => p.evaluate(async b => {
   const i = new Image(); i.src = 'data:image/jpeg;base64,' + b; await i.decode(); const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; const x = c.getContext('2d'); x.drawImage(i, 0, 0);
-  const dx = Math.round(i.width * .04), dy = Math.round(i.height * .03);
+  const dx = Math.max(30, Math.round(i.width * .04)), dy = Math.max(30, Math.round(i.height * .03)); // der Vorschlag lässt rundum etwa 18 Bildpunkte Luft
   return { w: i.width, h: i.height, corners: [[dx, dy], [i.width - dx, dy], [dx, i.height - dy], [i.width - dx, i.height - dy]].map(([a, b2]) => x.getImageData(a, b2, 1, 1).data[0]) };
 }, base64);
 
@@ -61,7 +61,7 @@ test('Beleg zuschneiden: Vorschlag, Ecke ziehen, drehen, ganzes Foto, abbrechen,
   const slug = 'cut-' + Math.random().toString(36).slice(2, 9), c = 'c/' + slug + '/'; let sent = null;
   await api('cons', { name: 'Schnitt-Con', slug, firstDay: TAG(40), lastDay: TAG(42), startTime: '14:00', endTime: '13:00', status: 'active' }, admin()); await api(c + 'orga/module', { modules: { ausgaben: true } }, admin());
   const p = await open('admin', '/c/' + slug + '/verwaltung');
-  await p.route('**/api/' + c + 'orga/ausgaben', async r => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'x' } }); } const a = await r.fetch(), d = await a.json(); return r.fulfill({ response: a, json: { ...d, demo: false } }); });
+  await p.route('**/api/' + c + 'orga/ausgaben', async r => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'x' } }); } return r.fulfill({ json: { ...await api(c + 'orga/ausgaben', undefined, admin()), demo: false } }); });
   await toExpenses(p); await p.locator('#aus-neu').click();
   const pick = p.locator('#aus-beleg'), dlg = p.locator('dialog.zs-dlg'), frame = dlg.locator('.zs-frame'), form = p.locator('form', { has: p.locator('[name=payee]') });
   const fill = async () => { await p.locator('[name=amount]').fill('43,17'); await p.locator('[name=payee]').fill('Muster-Markt'); await p.locator('[name=number]').fill('Bon 4711'); };
@@ -105,7 +105,7 @@ test('Beleg zuschneiden: Vorschlag, Ecke ziehen, drehen, ganzes Foto, abbrechen,
   expect(Buffer.from((await save()).base64, 'base64').equals(photo.buffer)).toBe(true);
   // Drehen: Breite und Höhe tauschen, der Ausschnitt bleibt auf dem Bon; „Automatisch“ stellt den Vorschlag wieder her
   await p.locator('#aus-neu').click(); await fill(); await pick.setInputFiles(photo); await expect(dlg).toBeVisible();
-  await button('Rechts drehen').click(); await button('Ganzes Foto').click(); await button('Automatisch').click(); await button('Rechts drehen').click(); await button('Links drehen').click(); await apply(p);
+  await button('Rechts drehen').click(); await button('Ganzes Foto').click(); await button('Automatisch').click(); await expect(dlg.getByRole('status')).toHaveText('Bon erkannt. Bitte prüfen, ob alles drauf ist.'); await button('Automatisch').click(); await expect(dlg.getByRole('status')).toHaveText('Suche den Bon …'); await expect(dlg.getByRole('status')).toHaveText('Bon erkannt. Der Rahmen saß schon richtig.'); await expect(dlg.locator('.zs-frame.zs-flash')).toHaveCount(1); await button('Rechts drehen').click(); await button('Links drehen').click(); await apply(p);
   got = await look(p, (await save()).base64); expect(got.w).toBeGreaterThan(495); expect(got.w).toBeLessThan(545); // „Ganzes Foto“ hat die Drehung zurückgesetzt
   await p.locator('#aus-neu').click(); await fill(); await pick.setInputFiles(photo); await button('Rechts drehen').click(); await apply(p);
   got = await look(p, (await save()).base64); expect(got.w).toBeGreaterThan(1095); expect(got.h).toBeLessThan(545); for (const v of got.corners) expect(v).toBeGreaterThan(200);

@@ -34,8 +34,8 @@ PLAY = {
            'With the admin access or the organiser link alone you have no name on the board and can only add others to a table.'),
 }
 # Steht über der Tabelle, mit denselben Zeichen: 1 = ja, 2 = mit eigener Person, 0 = nein
-LEGEND = {'de': [('1', '<b>Haken:</b> gehört zum Zugang.'), ('2', '<b>Kreis:</b> geht mit der eigenen Pinnwand-Person oder der eigenen Anmeldung.'), ('0', '<b>Strich:</b> geht nicht.')],
-          'en': [('1', '<b>Tick:</b> part of the access.'), ('2', '<b>Circle:</b> possible with your own board person or your own registration.'), ('0', '<b>Dash:</b> not possible.')]}
+LEGEND = {'de': [('1', 'Der <b>Haken</b> heißt: gehört zum Zugang.'), ('2', 'Der <b>Kreis</b> heißt: geht mit der eigenen Pinnwand-Person oder der eigenen Anmeldung.'), ('0', 'Der <b>Strich</b> heißt: geht nicht.')],
+          'en': [('1', 'A <b>tick</b> means it is part of the access.'), ('2', 'A <b>circle</b> means it is possible with your own board person or your own registration.'), ('0', 'A <b>dash</b> means it is not possible.')]}
 # Zeilen: (Deutsch, Englisch, Küche/Teilnehmende/Orga/Admin/Haupt-Admin): 1 = ja, 0 = nein, 2 = mit eigener Person. Zeile mit '' = Zwischenüberschrift
 ROWS = [
     ('Selbst teilnehmen', 'Taking part yourself', ''),

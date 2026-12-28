@@ -91,7 +91,7 @@ export function historieSection(k) {
     if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', null, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Neu laden'))));
     return el('div', { class: 'vw-sec' },
       el('div', { class: 'card vw-sec' },
-        help(T('Geänderte Einstellungen der Con: Zeitraum, Name und Aussehen, Module, Anmeldung, Essensplan, Räume und Tische, Schnellauswahl. „Wiederherstellen“ setzt genau das zurück, was bei diesem Eintrag geändert wurde – auch ein Wiederherstellen lässt sich so wieder zurücknehmen.')),
+        help(T('Geänderte Einstellungen der Con: Zeitraum, Name und Aussehen, Module, Anmeldung, Essensplan, Räume und Tische, Schnellauswahl. „Wiederherstellen“ setzt genau das zurück, was bei diesem Eintrag geändert wurde. Auch ein Wiederherstellen lässt sich so wieder zurücknehmen.')),
         help(T('Nicht rückgängig zu machen: verschickte Mails und Push-Nachrichten, gelöschte Daten, Zahlungen sowie Änderungen an Anmeldungen und Personen. Die stehen nur im Protokoll (für Admins).'))),
       undoBanner(),
       filterBar(),

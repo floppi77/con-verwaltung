@@ -23,7 +23,7 @@ const today = () => new Date().toLocaleDateString('sv-SE', { timeZone: d.con.tim
 function wipe(text, title) {
   d = null; msg = text; clearInterval(tick); clearTimeout(endTimer); tick = 0;
   $('con-name').textContent = T('Küche'); $('con-when').textContent = ''; document.title = T('Küche');
-  $('main').replaceChildren(el('div', { class: 'card vw-sec', role: 'alert' }, el('h2', { text: title || T('Hier gibt es nichts (mehr) zu sehen') }), el('p', { text }), el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', onclick: load, text: T('Noch einmal versuchen') }))));
+  $('main').replaceChildren(el('div', { class: 'card vw-sec', role: 'alert' }, el('h2', { text: title || T('Hier gibt es nichts (mehr) zu sehen') }), el('p', { text }), el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', id: 'kue-again', onclick: load, text: T('Noch einmal versuchen') }))));
 }
 const over = () => d && Date.now() >= d.endMs;
 const ended = () => wipe(T('Diese Con ist vorbei. Der Küchen-Link zeigt deshalb nichts mehr an.'));
@@ -90,7 +90,7 @@ function draw() {
   const stamp = clk(new Date(d.stampMs).toLocaleString(loc, { timeZone: d.con.timeZone, weekday: 'short', hour: '2-digit', minute: '2-digit' })), main = table(next), old = table(past);
   const rec = d.cooking && d.cooking.recipes.length;
   $('main').replaceChildren(...[
-    offline ? el('div', { class: 'warn', role: 'status', text: tf('Gerade keine Verbindung – Stand von {*}.', stamp) }) : null,
+    offline ? el('div', { class: 'warn', role: 'status', text: tf('Gerade keine Verbindung. Stand von {*}.', stamp) }) : null,
     el('div', { class: 'actions kue-top' }, btn(T('Übersicht drucken'), 'btn-primary', () => K.printKitchen(d.names)), rec || (d.cooking && d.cooking.selfCater) ? btn(T('Kochplan drucken'), 'btn-soft', K.printCookPlan) : null,
       rec ? btn(T('Einkaufsliste drucken'), 'btn-soft', K.printShopping) : null, el('span', { class: 'help', text: tf('Stand: {*}. Aktualisiert sich von selbst.', stamp) })),
     main ? el('div', { class: 'card kue-card' }, main, el('p', { class: 'help' }, K.sumTxt() + ' ' + K.countTxt()), K.leftTxt() ? el('p', { class: 'warn', text: K.leftTxt() }) : null) : null,

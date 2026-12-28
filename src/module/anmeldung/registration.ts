@@ -149,7 +149,7 @@ export function accountIn(input: Record<string, unknown>, old: RegSettings) {
   if (Object.keys(NO_ACCOUNT).every(k => input[k] === undefined)) return had;
   const b: Record<string, unknown> = { ...had, ...Object.fromEntries(Object.keys(NO_ACCOUNT).filter(k => input[k] !== undefined).map(k => [k, input[k]])) };
   const raw = String(b.payIban ?? '').replace(/[\s-]/g, '').toUpperCase(), holder = line(b.payHolder, 70, 'den Kontoinhaber', false), bic = String(b.payBic ?? '').replace(/\s/g, '').toUpperCase();
-  if (raw && !ibanOk(raw)) fail(400, 'Die IBAN stimmt nicht – bitte noch einmal prüfen.');
+  if (raw && !ibanOk(raw)) fail(400, 'Die IBAN stimmt nicht. Bitte prüf sie noch einmal.');
   if (isQrIban(raw)) fail(400, 'Das ist eine QR-IBAN. Bitte die normale IBAN des Kontos eintragen, sonst lehnt die Bank die Zahlung ab.');
   const paySort = cleanSortCode(b.paySort), payRouting = cleanRouting(b.payRouting), payAccount = cleanAccountNo(b.payAccount);
   const payAddress = multiline(b.payAddress, 200).trim();
@@ -286,7 +286,7 @@ export function regSettingsInput(b: Record<string, unknown>, con: ConRow, old: R
   if (s.remindDays.some(n => !(REMIND_DAYS as readonly number[]).includes(n))) fail(400, 'Erinnerung: ungültige Auswahl.');
   if (s.access === 'phase') {
     if (!s.publicFrom) fail(400, 'Bitte angeben, ab wann die Anmeldung für alle offen ist.');
-    if (s.opensAt && stampMs(s.publicFrom, tz) <= stampMs(s.opensAt, tz)) fail(400, '„Für alle offen ab“ muss nach „Offen ab“ liegen – sonst gibt es keine Zeit nur für Eingeladene.');
+    if (s.opensAt && stampMs(s.publicFrom, tz) <= stampMs(s.opensAt, tz)) fail(400, '„Für alle offen ab“ muss nach „Offen ab“ liegen, sonst gibt es keine Zeit nur für Eingeladene.');
     if (s.closesAt && stampMs(s.publicFrom, tz) >= stampMs(s.closesAt, tz)) fail(400, '„Für alle offen ab“ muss vor dem Anmeldeschluss liegen.');
   }
   return s;
@@ -303,14 +303,14 @@ export function regWarnings(s: RegSettings, types: { beds: number; count: number
   // Preis je Zimmerart: eine Art ohne Preis, während andere etwas kosten – wahrscheinlich vergessen
   if (pay && s.overnight && !singleNightPrice(s)) {
     const withRooms = types.filter(t => t.count > 0), free = withRooms.filter(t => !t.priceNight);
-    if (free.length && free.length < withRooms.length) w.push('Preis pro Nacht fehlt bei ' + free.map(t => t.name).join(', ') + ' (Anmeldung einrichten › Preise) – andere Zimmerarten kosten etwas.');
+    if (free.length && free.length < withRooms.length) w.push('Preis pro Nacht fehlt bei ' + free.map(t => t.name).join(', ') + ' (Anmeldung einrichten › Preise). Andere Zimmerarten kosten etwas.');
   }
   if (pay && s.overnight && nightRule === 'optional') {
     if (singleNightPrice(s) ? !s.prices.nightMeals : types.some(t => t.count > 0 && !t.priceNightMeals))
       w.push('Übernachtung mit Verpflegung: ' + (singleNightPrice(s) ? 'der Preis fehlt' : 'Preis fehlt bei ' + types.filter(t => t.count > 0 && !t.priceNightMeals).map(t => t.name).join(', ')) + ' (Verpflegung & Preise).');
   }
   if (pay && s.dayGuests && dayRule === 'optional' && !s.prices.dayGuestMeals) w.push(s.overnight ? 'Tagesgast mit Verpflegung: der Preis fehlt (Verpflegung & Preise).' : 'Teilnahme mit Verpflegung: der Preis fehlt (Verpflegung & Preise).');
-  if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl – gewollt?');
+  if (s.meals.offered && !s.meals.veg && !s.meals.vegan) w.push('Verpflegung ohne vegetarische oder vegane Auswahl. Gewollt?');
   if (s.privacyOff) { /* private Veranstaltung: ohne Datenschutzhinweis */ }
   else if (s.enabled && !s.privacyText) w.push('Es fehlt ein Datenschutztext für die Anmeldeseite.');
   else if (/\[[^\]\n]{2,}\]/.test(s.privacyText)) w.push('Im Datenschutztext stehen noch Stellen in [eckigen Klammern] aus der Vorlage (Anmeldung einrichten › Texte).');
@@ -419,8 +419,8 @@ function regStatusOf(s: RegSettings, con: ConRow, L: Lang = 'de', now = Date.now
   const opens = at(s.opensAt), closes = at(s.closesAt) || r.startMs, pub = s.access === 'phase' ? at(s.publicFrom) : 0;
   const state = !s.enabled ? 'disabled' : opens && now < opens ? 'before' : now >= closes ? 'closed' : 'open';
   const until = s.closesAt ? tf('bis {*}', L, w(closes)) : tf('bis zum Beginn der Con', L);
-  const who = s.access === 'invite' ? tf(' – nur mit Einladung', L)
-    : s.access === 'phase' && pub && now < pub ? tf(' – zurzeit nur mit Einladung, für alle ab {*}', L, w(pub)) : '';
+  const who = s.access === 'invite' ? tf(' · nur mit Einladung', L)
+    : s.access === 'phase' && pub && now < pub ? tf(' · zurzeit nur mit Einladung, für alle ab {*}', L, w(pub)) : '';
   const draft = con.status === 'draft' ? tf(' Die Con ist noch ein Entwurf: Die Anmeldeseite ist erst nach dem Veröffentlichen erreichbar.', L) : '';
   const text = state === 'disabled' ? tf('Gerade aus: Niemand sieht das Formular.', L)
     : state === 'before' ? tf('Eingeschaltet, öffnet am {*} ({*}){*}.', L, w(opens), until, who)
@@ -460,8 +460,8 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   // Angebot abgeschaltet, das schon jemand gebucht hat: Diese Anmeldungen bleiben, wie sie sind
   const booked = async (where: string) => (await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE g.con_id = ? AND g.status IN ('pending', 'confirmed', 'waitlist') AND ${where}`).bind(con.id).first<{ n: number }>())?.n || 0;
   const off = async (was: boolean, is: boolean, where: string, one: string, many: string) => { if (!was || is) return; const n = await booked(where); if (n) warnings.push(tf(n === 1 ? one : many, lang, ...(n === 1 ? [] : [n]))); };
-  await off(old.overnight, s.overnight, "p.stay = 'night'", 'Übernachtung ist jetzt aus. Eine Person hat aber schon eine gebucht – ihre Anmeldung bleibt, wie sie ist.', 'Übernachtung ist jetzt aus. {*} Personen haben aber schon eine gebucht – ihre Anmeldungen bleiben, wie sie sind.');
-  await off(old.dayGuests, s.dayGuests, "p.stay != 'night'", 'Tagesgäste sind jetzt aus. Eine Person ist aber schon so angemeldet – ihre Anmeldung bleibt, wie sie ist.', 'Tagesgäste sind jetzt aus. {*} Personen sind aber schon so angemeldet – ihre Anmeldungen bleiben, wie sie sind.');
+  await off(old.overnight, s.overnight, "p.stay = 'night'", 'Übernachtung ist jetzt aus. Eine Person hat aber schon eine gebucht. Ihre Anmeldung bleibt, wie sie ist.', 'Übernachtung ist jetzt aus. {*} Personen haben aber schon eine gebucht. Ihre Anmeldungen bleiben, wie sie sind.');
+  await off(old.dayGuests, s.dayGuests, "p.stay != 'night'", 'Tagesgäste sind jetzt aus. Eine Person ist aber schon so angemeldet. Ihre Anmeldung bleibt, wie sie ist.', 'Tagesgäste sind jetzt aus. {*} Personen sind aber schon so angemeldet. Ihre Anmeldungen bleiben, wie sie sind.');
   const over = await overNights(env, con, await loadRegSettings(env, con), lang);
   if (over) warnings.push(over);
   return warnings.length ? json({ ...(await res.json() as object), warnings }) : res;
@@ -505,7 +505,7 @@ export async function saveLodgingType(req: Request, env: Env, con: ConRow) {
     const t = all.find(x => x.id === id) || fail(404, 'Diese Zimmerart gibt es nicht mehr.');
     rooms = t.rooms; sort = t.sort;
     const fullest = Math.max(0, ...rooms.filter(r => r.bedsOwn == null).map(r => r.occupied));
-    if (maxBeds < fullest) fail(409, 'Ein Zimmer dieser Art ist schon mit ' + fullest + ' Personen belegt – weniger Betten geht nicht.');
+    if (maxBeds < fullest) fail(409, 'Ein Zimmer dieser Art ist schon mit ' + fullest + ' Personen belegt. Weniger Betten geht nicht.');
     stmts.push(env.DB.prepare('UPDATE lodging_types SET name = ?, short = ?, beds = ?, max_beds = ?, price_night = ?, price_night_meals = ? WHERE id = ?').bind(name, short, beds, maxBeds === beds ? null : maxBeds, priceNight, priceNightMeals, id));
   } else {
     typeId = crypto.randomUUID();
@@ -559,7 +559,7 @@ export async function renameLodging(req: Request, env: Env, con: ConRow, id: str
     if (beds !== null && (!Number.isInteger(beds) || beds < 1 || beds > 30)) fail(400, 'Betten in diesem Zimmer: 1 bis 30 (leer = wie die Zimmerart).');
     const used = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants p JOIN registrations g ON g.id = p.registration_id WHERE p.lodging_id = ? AND g.status != 'cancelled'`)
       .bind(id).first<{ n: number }>())?.n || 0;
-    if (used > (beds ?? room!.typeBeds)) fail(409, 'In „' + room!.label + '“ sind schon ' + used + ' Personen – erst im Zimmerplan umverteilen.');
+    if (used > (beds ?? room!.typeBeds)) fail(409, 'In „' + room!.label + '“ sind schon ' + used + ' Personen. Erst im Zimmerplan umverteilen.');
     await env.DB.prepare('UPDATE lodgings SET beds = ? WHERE id = ?').bind(beds === room!.typeBeds ? null : beds, id).run();
   }
   return b.beds === undefined ? getRegAdmin(req, env, con) : afterRooms(req, env, con);

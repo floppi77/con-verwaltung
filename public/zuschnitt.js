@@ -100,6 +100,16 @@ function open(el, img, W, H, detect, start) {
   }
   const turn = dir => { if (st.rect) st.rect = turnRect(st.rect, dir); st.turn = (st.turn + dir * 90 + 360) % 360; refresh(); };
   const button = (text, onclick, cls = 'btn-ghost') => el('button', { type: 'button', class: 'btn ' + cls, onclick, text });
+  /** Bon noch einmal suchen: erst sichtbar suchen, dann das Ergebnis melden, auch wenn sich der Rahmen nicht ändert. */
+  const seek = button(T('Automatisch'), () => {
+    const before = JSON.stringify([st.tilt, st.rect]);
+    seek.disabled = true; status = T('Suche den Bon …'); refresh();
+    setTimeout(() => {
+      auto(); if (found && JSON.stringify([st.tilt, st.rect]) === before) status = T('Bon erkannt. Der Rahmen saß schon richtig.');
+      seek.disabled = false; seek.focus(); refresh();
+      for (const e of [frame, info]) { e.classList.remove('zs-flash'); void e.offsetWidth; e.classList.add('zs-flash'); }
+    }, 350);
+  });
   let ok = false;
   const d = el('dialog', { class: 'zs-dlg', 'aria-label': T('Foto zuschneiden') });
   const apply = button(T('Übernehmen'), () => { ok = true; d.close(); }, 'btn-primary');
@@ -107,7 +117,7 @@ function open(el, img, W, H, detect, start) {
     el('div', { class: 'zs-tools' }, info,
       el('div', { class: 'zs-row' }, button(T('Links drehen'), () => turn(-1)), button(T('Rechts drehen'), () => turn(1))),
       el('label', { class: 'zs-tilt' }, el('span', { text: T('Gerade ausrichten') }), slider),
-      el('div', { class: 'zs-row' }, detect ? button(T('Automatisch'), () => { auto(); refresh(); }) : null,
+      el('div', { class: 'zs-row' }, detect ? seek : null,
         button(T('Ganzes Foto'), () => { st.turn = 0; st.tilt = 0; st.rect = null; status = ''; refresh(); }))),
     el('div', { class: 'zs-row zs-done' }, apply, button(T('Abbrechen'), () => d.close())))));
   return new Promise(resolve => {

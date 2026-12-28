@@ -30,7 +30,7 @@ it('Wörterbuch: Muster, Inhalte von Menschen ({~}), Mails mit keep, LÖSCHEN/DE
   expect(tf('„{*}“ bringt {*} mit.', 'en', 'Azul', 'Ben')).toBe('Ben is bringing “Azul”.');
   expect(tf('„{*}“ bringt {*} mit.', 'de', 'Azul', 'Ben')).toBe('„Azul“ bringt Ben mit.');
   // Namen in „…“ dürfen deutsche Wörter enthalten, ohne dass der ganze Satz deutsch bleibt
-  expect(t('„Spiele und Spaß“ ist schon vergeben – bitte einen anderen wählen.', 'en')).toBe('“Spiele und Spaß” is already taken – please choose another one.');
+  expect(t('„Spiele und Spaß“ ist schon vergeben. Bitte wähle einen anderen.', 'en')).toBe('“Spiele und Spaß” is already taken. Please choose another one.');
   expect(t('Demo-Daten sind angelegt.\n\nDemo-Con: https://x.dev/c/demo\nOrga-Link: /c/demo?admin=demo-orga-zum-ausprobieren', 'en')).toMatch(/^Demo data has been created\./);
   // Teile für zusammengesetzte Zeilen bleiben klein (groß nur als ganzer Textknoten auf der Seite, public/i18n.js)
   expect('3 ' + t('Nächte', 'en')).toBe('3 nights');
@@ -47,8 +47,8 @@ it('Wörterbuch: Muster, Inhalte von Menschen ({~}), Mails mit keep, LÖSCHEN/DE
 
 it('Meldungen aus Konstanten, Sperren und Feldnamen sind auf Englisch da', () => {
   for (const m of [DEMO_BLOCKED_MSG, DEMO_NO_MAIL_MSG, ARCHIVED_MSG, CLOSED_PIN_MSG, CLOSED_VIEW_MSG, DECIDE_ADMIN_MSG, STALE_LIST, NEED_FULL,
-    'Zu viele Anfragen. Bitte später noch einmal versuchen.', 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.',
-    'Nicht verschickt:\n{Betrag} fehlt bei 1 Empfänger (z. B. Alex Test) – ergänzen oder {Betrag} aus dem Text nehmen.\n{Preise} ist leer: kein Wert eingetragen.']) {
+    'Zu viele Anfragen. Bitte später noch einmal versuchen.', 'Heute wurden schon viele Meldungen geschickt. Bitte mach morgen weiter.',
+    'Nicht verschickt:\n{Betrag} fehlt bei 1 Empfänger (z. B. Alex Test). Ergänze es oder nimm {Betrag} aus dem Text.\n{Preise} ist leer: kein Wert eingetragen.']) {
     const en = t(m, 'en'); expect(en, m).not.toBe(m); expect(en.replace(/„[^“]*“|\{[^}]*\}/g, ''), m).not.toMatch(GERMAN);
   }
   const msg = (f: () => unknown) => { try { f(); } catch (e) { return (e as Error).message; } return ''; };
@@ -92,7 +92,7 @@ it('Sprache für alle (Admin) und eigene Wahl (Cookie): Skript, Fehlermeldungen,
     const a = await call(C + 'anmeldung', { inviteOk: false, email: 'anna@example.org', persons: [{ firstName: 'Anna', lastName: 'Smith', stay: 'day', days: [day(31)] }] }, { lang: 'en' });
     expect(a.status).toBe(201);
     await wait(() => mails.length > 0);
-    expect(mails.find(m => m.to === 'anna@example.org')!.subject).toBe('Registration received – Meeple Meet');
+    expect(mails.find(m => m.to === 'anna@example.org')!.subject).toBe('Registration received · Meeple Meet');
 
     const list = (await call(C + 'orga/anmeldung/liste', undefined, T)).data;
     const id = list.registrations.find((r: any) => r.email === 'anna@example.org').id;

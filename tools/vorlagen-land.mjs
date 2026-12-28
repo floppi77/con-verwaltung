@@ -15,10 +15,10 @@ export const IMPRESSUM = {
 [Straße und Hausnummer]
 [Postleitzahl und Ort], Österreich
 
-Vertreten durch: [Namen der vertretungsbefugten Personen – bei Vereinen und Firmen, sonst Zeile streichen]
-ZVR-Zahl: [Nummer im Zentralen Vereinsregister – nur bei Vereinen, sonst Zeile streichen]
-Firmenbuchnummer: [FN …], Firmenbuchgericht: [Gericht] – [nur bei eingetragenen Firmen, sonst Zeile streichen]
-UID-Nummer: [ATU … – falls vorhanden, sonst Zeile streichen]
+Vertreten durch: [Namen der vertretungsbefugten Personen; bei Vereinen und Firmen, sonst Zeile streichen]
+ZVR-Zahl: [Nummer im Zentralen Vereinsregister; nur bei Vereinen, sonst Zeile streichen]
+Firmenbuchnummer: [FN …], Firmenbuchgericht: [Gericht] [nur bei eingetragenen Firmen, sonst Zeile streichen]
+UID-Nummer: [ATU …; falls vorhanden, sonst Zeile streichen]
 Aufsichtsbehörde, Kammer oder Berufsverband: [nur falls zutreffend, sonst Zeile streichen]
 
 Vereinszweck bzw. Unternehmensgegenstand: [z. B. Förderung des Brettspiels und Veranstaltung von Spieletreffen]
@@ -26,7 +26,7 @@ Grundlegende Richtung dieser Seiten: Information und Anmeldung zu unseren Verans
 
 Kontakt
 E-Mail: [Kontaktadresse]
-Telefon: [Telefonnummer – oder Zeile streichen, wenn unter dem Impressum das Kontaktformular steht]
+Telefon: [Telefonnummer; oder Zeile streichen, wenn unter dem Impressum das Kontaktformular steht]
 
 ${SOFT_DE}
 `,
@@ -36,10 +36,10 @@ ${SOFT_DE}
 [Street and house number]
 [Postcode and town], Austria
 
-Represented by: [names of the authorised representatives – associations and companies, otherwise delete the line]
-ZVR number: [number in the central register of associations – associations only, otherwise delete the line]
-Company register number: [FN …], register court: [court] – [registered companies only, otherwise delete the line]
-VAT ID (UID): [ATU … – if any, otherwise delete the line]
+Represented by: [names of the authorised representatives; associations and companies, otherwise delete the line]
+ZVR number: [number in the central register of associations; associations only, otherwise delete the line]
+Company register number: [FN …], register court: [court] [registered companies only, otherwise delete the line]
+VAT ID (UID): [ATU …; if any, otherwise delete the line]
 Supervisory authority, chamber or professional body: [only if applicable, otherwise delete the line]
 
 Purpose of the association or business: [e.g. promoting board games and organising gaming events]
@@ -47,7 +47,7 @@ Editorial line of these pages: information about and registration for our events
 
 Contact
 Email: [contact address]
-Phone: [phone number – or delete the line if the contact form is shown below the legal notice]
+Phone: [phone number; or delete the line if the contact form is shown below the legal notice]
 
 ${SOFT_EN}
 `,
@@ -57,12 +57,12 @@ ${SOFT_EN}
 [Strasse und Hausnummer]
 [Postleitzahl und Ort], Schweiz
 
-Vertreten durch: [Name der vertretungsberechtigten Person – bei Vereinen und Firmen, sonst Zeile streichen]
-UID: [CHE-… – falls vorhanden, sonst Zeile streichen]
+Vertreten durch: [Name der vertretungsberechtigten Person; bei Vereinen und Firmen, sonst Zeile streichen]
+UID: [CHE-…; falls vorhanden, sonst Zeile streichen]
 
 Kontakt
 E-Mail: [Kontaktadresse]
-Telefon: [Telefonnummer – freiwillig, sonst Zeile streichen]
+Telefon: [Telefonnummer; freiwillig, sonst Zeile streichen]
 
 ${SOFT_DE}
 `,
@@ -70,12 +70,12 @@ ${SOFT_DE}
 [Street and house number]
 [Postcode and town], Switzerland
 
-Represented by: [name of the authorised person – associations and companies, otherwise delete the line]
-UID: [CHE-… – if any, otherwise delete the line]
+Represented by: [name of the authorised person; associations and companies, otherwise delete the line]
+UID: [CHE-…; if any, otherwise delete the line]
 
 Contact
 Email: [contact address]
-Phone: [phone number – optional, otherwise delete the line]
+Phone: [phone number; optional, otherwise delete the line]
 
 ${SOFT_EN}
 `,
@@ -86,9 +86,9 @@ ${SOFT_EN}
 [Name of the club, charity or company, or your full name]
 [Postal address, including postcode], United Kingdom
 
-Company number: [number], registered in [England and Wales / Scotland / Northern Ireland], registered office: [address] – [limited companies only, otherwise delete the line]
-Charity number: [number] – [registered charities only, otherwise delete the line]
-VAT registration number: [GB … – only if registered for VAT, otherwise delete the line]
+Company number: [number], registered in [England and Wales / Scotland / Northern Ireland], registered office: [address] [limited companies only, otherwise delete the line]
+Charity number: [number] [registered charities only, otherwise delete the line]
+VAT registration number: [GB …; only if registered for VAT, otherwise delete the line]
 Supervisory authority or trade register: [only if applicable, otherwise delete the line]
 
 Contact
@@ -103,7 +103,7 @@ ${SOFT_EN}
 
 [Name of the club, organization or company, or your full name]
 [Mailing address: street, city, state, ZIP code]
-[Legal status, e.g. a 501(c)(3) nonprofit organization in the state of … – otherwise delete the line]
+[Legal status, e.g. a 501(c)(3) nonprofit organization in the state of …; otherwise delete the line]
 
 Contact
 Email: [contact address]
@@ -118,7 +118,7 @@ ${SOFT_EN}
 [Postleitzahl und Ort]
 [Land]
 
-[Weitere Pflichtangaben nach dem Recht eures Landes, z. B. vertretungsberechtigte Person, Registernummer, Steuernummer – sonst Zeile streichen]
+[Weitere Pflichtangaben nach dem Recht eures Landes, z. B. vertretungsberechtigte Person, Registernummer, Steuernummer; sonst Zeile streichen]
 
 Kontakt
 E-Mail: [Kontaktadresse]
@@ -131,7 +131,7 @@ ${SOFT_DE}
 [Postcode and town]
 [Country]
 
-[Any other details your country's law requires, e.g. authorised representative, register number, tax number – otherwise delete the line]
+[Any other details your country's law requires, e.g. authorised representative, register number, tax number; otherwise delete the line]
 
 Contact
 Email: [contact address]
@@ -151,10 +151,10 @@ const LEGAL_DE = between('### Rechtsgrundlagen', '### Wer deine Daten sieht'), L
 
 const legalOpen = (de, law, health) => de ? `### Warum wir das dürfen
 
-- **Durchführung der Veranstaltung:** Anmeldung, Zimmer, Verpflegung, Bezahlung, Check-in, Pinnwand sowie organisatorische E-Mails an Angemeldete (z. B. Bestätigung, Infos zur Anreise, Zahlungserinnerung).
-- **Deine ausdrückliche Einwilligung:** Einladungen zu künftigen Cons{Einladungs-Erinnerungen}, Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. Angaben zu **Allergien und Unverträglichkeiten** sind Gesundheitsdaten${health}; auch die **Ernährungsform**, die Angabe, **ob du rauchst**, und Hinweise in deiner **Bemerkung** können Rückschlüsse auf Gesundheit oder Weltanschauung zulassen. Du gibst sie freiwillig an und willigst damit ausdrücklich ein, dass Orga und Küche sie nur für dein Essen bzw. die Zimmerverteilung nutzen.
-- **Sicherer Betrieb:** Schutz vor Missbrauch (Sperren nach Fehlversuchen), Fehlersuche.
-- **Gesetzliche Pflichten:** Aufbewahrung von Zahlungsunterlagen, [falls zutreffend].
+- Durchführung der Veranstaltung: Anmeldung, Zimmer, Verpflegung, Bezahlung, Check-in, Pinnwand sowie organisatorische E-Mails an Angemeldete (z. B. Bestätigung, Infos zur Anreise, Zahlungserinnerung).
+- Deine ausdrückliche Einwilligung: Einladungen zu künftigen Cons{Einladungs-Erinnerungen}, Push-Benachrichtigungen, E-Mail-Adresse auf der Pinnwand. Angaben zu **Allergien und Unverträglichkeiten** sind Gesundheitsdaten${health}; auch die **Ernährungsform**, die Angabe, **ob du rauchst**, und Hinweise in deiner **Bemerkung** können Rückschlüsse auf Gesundheit oder Weltanschauung zulassen. Du gibst sie freiwillig an und willigst damit ausdrücklich ein, dass Orga und Küche sie nur für dein Essen bzw. die Zimmerverteilung nutzen.
+- Sicherer Betrieb: Schutz vor Missbrauch (Sperren nach Fehlversuchen), Fehlersuche.
+- Gesetzliche Pflichten: Aufbewahrung von Zahlungsunterlagen, [falls zutreffend].
 
 ${law}
 
@@ -162,10 +162,10 @@ Eine Einwilligung kannst du jederzeit für die Zukunft widerrufen: Einladungen �
 
 ` : `### Why we may do this
 
-- **Running the event:** registration, rooms, meals, payment, check-in, board and organisational emails to registered people (e.g. confirmation, travel information, payment reminder).
-- **Your explicit consent:** invitations to future cons{Einladungs-Erinnerungen}, push notifications, email address on the board. Information on **allergies and intolerances** is health data${health}; your **diet**, whether **you smoke** and remarks in your **note** can also allow conclusions about your health or beliefs. You give this information voluntarily and thereby explicitly consent to the organisers and the kitchen using it only for your meals or the room allocation.
-- **Secure operation:** protection against misuse (blocking after failed attempts), troubleshooting.
-- **Legal obligations:** keeping payment records, [if applicable].
+- Running the event: registration, rooms, meals, payment, check-in, board and organisational emails to registered people (e.g. confirmation, travel information, payment reminder).
+- Your explicit consent: invitations to future cons{Einladungs-Erinnerungen}, push notifications, email address on the board. Information on **allergies and intolerances** is health data${health}; your **diet**, whether **you smoke** and remarks in your **note** can also allow conclusions about your health or beliefs. You give this information voluntarily and thereby explicitly consent to the organisers and the kitchen using it only for your meals or the room allocation.
+- Secure operation: protection against misuse (blocking after failed attempts), troubleshooting.
+- Legal obligations: keeping payment records, [if applicable].
 
 ${law}
 
@@ -176,22 +176,22 @@ const noArticle = [[' (Art. 6 Abs. 1 lit. f DSGVO)', ''], [', Art. 6 Abs. 1 lit.
 
 export const DATENSCHUTZ = {
   AT: {
-    de: [[BASE_DE.keep, '[z. B. 7 Jahre nach § 132 BAO – nur falls für euch zutreffend]'],
+    de: [[BASE_DE.keep, '[z. B. 7 Jahre nach § 132 BAO, nur falls für euch zutreffend]'],
       [BASE_DE.auth, 'bei der Österreichischen Datenschutzbehörde beschweren (www.dsb.gv.at).']],
-    en: [[BASE_EN.keep, '[e.g. 7 years under section 132 of the Austrian Federal Fiscal Code (BAO) – only if this applies to you]'],
+    en: [[BASE_EN.keep, '[e.g. 7 years under section 132 of the Austrian Federal Fiscal Code (BAO), only if this applies to you]'],
       [BASE_EN.auth, 'You can also lodge a complaint with the Austrian Data Protection Authority (Datenschutzbehörde, www.dsb.gv.at).'], [BASE_EN.german, '']],
   },
   CH: {
-    de: [[LEGAL_DE, legalOpen(true, 'Es gilt das Schweizer Datenschutzgesetz (DSG). [Meldet ihr gezielt Personen aus der EU an, kann zusätzlich die DSGVO gelten – bitte fachlich prüfen lassen, sonst streichen.]', ' und damit besonders schützenswerte Personendaten (Art. 5 lit. c DSG)')],
+    de: [[LEGAL_DE, legalOpen(true, 'Es gilt das Schweizer Datenschutzgesetz (DSG). [Meldet ihr gezielt Personen aus der EU an, kann zusätzlich die DSGVO gelten. Bitte fachlich prüfen lassen, sonst streichen.]', ' und damit besonders schützenswerte Personendaten (Art. 5 lit. c DSG)')],
       [' (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO)', ''],
       ['Cloudflare ist nach dem EU-US Data Privacy Framework zertifiziert.', 'Daten können dabei auch in die USA gelangen; Cloudflare gibt an, nach dem Swiss-U.S. Data Privacy Framework zertifiziert zu sein [bitte auf www.dataprivacyframework.gov prüfen].'],
-      [BASE_DE.keep, '[z. B. 10 Jahre nach Art. 958f OR – nur falls für euch zutreffend]'],
+      [BASE_DE.keep, '[z. B. 10 Jahre nach Art. 958f OR, nur falls für euch zutreffend]'],
       ['Du hast das Recht auf Auskunft, Berichtigung, Löschung, Einschränkung der Verarbeitung, Datenübertragbarkeit und Widerspruch gegen Verarbeitungen auf Grund berechtigten Interesses (Art. 15–21 DSGVO).', 'Du hast nach dem Datenschutzgesetz das Recht auf Auskunft (Art. 25 DSG), auf Herausgabe oder Übertragung deiner Daten, auf Berichtigung und Löschung, und du kannst der Bearbeitung widersprechen.'],
       ['Du kannst dich außerdem ' + BASE_DE.auth, 'Du kannst dich außerdem an den Eidgenössischen Datenschutz- und Öffentlichkeitsbeauftragten (EDÖB, www.edoeb.admin.ch) wenden.']],
-    en: [[LEGAL_EN, legalOpen(false, 'The Swiss Federal Act on Data Protection (FADP) applies. [If you specifically address people from the EU, the GDPR may apply as well – please have this checked, otherwise delete.]', ' and therefore sensitive personal data (Art. 5(c) FADP)')],
+    en: [[LEGAL_EN, legalOpen(false, 'The Swiss Federal Act on Data Protection (FADP) applies. [If you specifically address people from the EU, the GDPR may apply as well. Please have this checked, otherwise delete.]', ' and therefore sensitive personal data (Art. 5(c) FADP)')],
       [' (legitimate interest, Art. 6(1)(f) GDPR)', ''],
       ['Cloudflare is certified under the EU-US Data Privacy Framework.', 'data may also reach the USA; Cloudflare states that it is certified under the Swiss-U.S. Data Privacy Framework [please check at www.dataprivacyframework.gov].'],
-      [BASE_EN.keep, '[e.g. 10 years under Art. 958f of the Swiss Code of Obligations – only if this applies to you]'],
+      [BASE_EN.keep, '[e.g. 10 years under Art. 958f of the Swiss Code of Obligations, only if this applies to you]'],
       ['You have the right of access, rectification, erasure, restriction of processing, data portability and to object to processing based on legitimate interest (Art. 15–21 GDPR).', 'Under the Data Protection Act you have the right of access (Art. 25 FADP), to receive or transfer your data, to have it corrected and deleted, and you can object to its processing.'],
       [BASE_EN.auth, 'You can also contact the Federal Data Protection and Information Commissioner (FDPIC, www.edoeb.admin.ch).'], [BASE_EN.german, '']],
   },
@@ -200,7 +200,7 @@ export const DATENSCHUTZ = {
       ['(Art. 6(1)(f) GDPR)', '(Art. 6(1)(f) UK GDPR)'], ['Art. 6(1)(f) GDPR)', 'Art. 6(1)(f) UK GDPR)'], ['(Art. 6(1)(c) GDPR)', '(Art. 6(1)(c) UK GDPR)'], ['(Art. 15–21 GDPR)', '(Art. 15–21 UK GDPR)'],
       ['[If applicable: data protection officer: name, email.]', '[If applicable: data protection officer: name, email.]\n[If you pay the data protection fee: ICO registration number …, otherwise delete the line.]'],
       ['Cloudflare is certified under the EU-US Data Privacy Framework.', 'data may also reach the USA; Cloudflare states that it is certified under the UK Extension to the EU-US Data Privacy Framework [please check at www.dataprivacyframework.gov].'],
-      [BASE_EN.keep, '[e.g. 6 years for VAT records – only if this applies to you]'],
+      [BASE_EN.keep, '[e.g. 6 years for VAT records, only if this applies to you]'],
       [BASE_EN.auth, '**Complaints about how we handle your data:** please tell us first, using “Data protection complaint” at the bottom of the registration page or the board, or by email to [contact address]. We confirm receipt within 30 days, look into it and tell you the outcome. You can also complain to the Information Commissioner’s Office (ICO, www.ico.org.uk) at any time.'],
       [BASE_EN.german, '']],
   },
@@ -234,7 +234,7 @@ When you register (for you and the people you register with you):
 • day guest or overnight stay, your days or nights, room type, room request, assigned room
 • {Angaben Zimmer}
 • {Angaben Tarif}
-• meals, diet (regular, vegetarian, vegan), your answers about individual meals{Angaben Mitkochen} and – only if you choose to tell us – allergies and intolerances
+• meals, diet (regular, vegetarian, vegan), your answers about individual meals{Angaben Mitkochen} and, only if you choose to tell us, allergies and intolerances
 • your note to the organizers, amount, payment reference, whether you have paid, refunds, whether you have arrived on site
 • {Angaben Rechnung}
 • the organizers' notes on your registration
@@ -261,7 +261,7 @@ We use it to run the event: registration, rooms, meals, payment, check-in, the b
 Who receives your information
 
 • the organizers of the con
-• the kitchen: numbers per meal, diets and – with names – allergies and intolerances
+• the kitchen: numbers per meal, diets and, with names, allergies and intolerances
 • [If applicable: the accommodation: a list with names and rooms]
 • other participants: only your board name, the tables you play at and what you write on the board{Hinweis Mitkochen}
 • service providers that run the app for us: Cloudflare, Inc. (hosting), {Mail-Anbieter} (sending email), and, only if you switch on notifications, your browser vendor (e.g. Apple, Google, Mozilla)
@@ -271,7 +271,7 @@ We do not sell your personal information and do not share it for advertising. [P
 
 How long we keep it
 
-• Sensitive information – allergies and intolerances, diet, smoking, your note, gender, “under 18” with supervising person, room request{Tarif sensibel} – is deleted {Löschung sensible Daten}.
+• Sensitive information (allergies and intolerances, diet, smoking, your note, gender, “under 18” with supervising person, room request{Tarif sensibel}) is deleted {Löschung sensible Daten}.
 • Private messages on the board and push subscriptions are deleted {Löschung Nachrichten}.
 • The remaining registration data is deleted {Löschung Anmeldedaten}.
 • Payment records are kept as long as the law requires [e.g. 7 years].

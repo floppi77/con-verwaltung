@@ -79,7 +79,7 @@ const flat = x => x.replace(/\n/g, ' ↵ ');
 /** Wo der Platzhalter landet: Text um die Stelle herum, der Platzhalter hervorgehoben. */
 function whereBox(t, token) {
   const f = t.field, n = f.value.length, c = cursors.get(t.key);
-  if (!c) return el('div', { class: 'ph-where' }, el('span', { class: 'help', text: n ? T('Am Ende des Textes – oder erst im Feld an die gewünschte Stelle tippen: ') : T('Das Feld ist noch leer: ') }),
+  if (!c) return el('div', { class: 'ph-where' }, el('span', { class: 'help', text: n ? T('Am Ende des Textes. Oder erst im Feld an die gewünschte Stelle tippen: ') : T('Das Feld ist noch leer: ') }),
     n ? (n > 40 ? '…' : '') + flat(f.value.slice(Math.max(0, n - 40))) : '', el('mark', { text: token }));
   const a = Math.min(c[0], n), b = Math.min(Math.max(c[1], a), n), sel = f.value.slice(a, b);
   return el('div', { class: 'ph-where' }, (a > 40 ? '…' : '') + flat(f.value.slice(Math.max(0, a - 40), a)), el('mark', { text: token }),
@@ -126,7 +126,7 @@ export function placeholderPicker(o) {
       el('div', null, el('b', { text: token, translate: 'no' }), ' – ', el('span', { text: T(v.label) })),
       v.empty ? el('div', { class: 'warn', text: tf('Gerade leer: {*} Bis das eingetragen ist, {*}', v.empty, o.kind === 'seite' ? T('bleibt die Stelle leer.') : T('geht eine Mail damit nicht raus.')) })
         : el('pre', { class: 'mail-preview ph-value', text: v.value }),
-      v.person ? el('p', { class: 'help', style: 'margin:0', text: v.paymentOnly ? T('Beispiel – die Zahlungsinfo enthält die Referenz der jeweiligen Anmeldung.') : T('Beispiel – in jeder Mail stehen die Angaben der jeweiligen Person.') }) : null,
+      v.person ? el('p', { class: 'help', style: 'margin:0', text: v.paymentOnly ? T('Beispiel: Die Zahlungsinfo enthält die Referenz der jeweiligen Anmeldung.') : T('Beispiel: In jeder Mail stehen die Angaben der jeweiligen Person.') }) : null,
       !v.paymentOnly && o.targets.length > 1 ? el('div', { class: 'actions', style: 'align-items:center;justify-content:flex-start' }, el('span', { class: 'help', text: T('Einfügen in:') }),
         o.targets.map(x => el('button', { class: 'btn btn-sm ' + (x.key === t.key ? 'btn-primary' : 'btn-ghost'), type: 'button', 'aria-pressed': String(x.key === t.key),
           onclick: () => { st.target = x.key; draw(); } }, x.label))) : null,
@@ -166,7 +166,7 @@ export function textEditor(o) {
   };
   subj.addEventListener('input', () => { d.subject = subj.value; check(); });
   body.addEventListener('input', () => { d.body = body.value; check(); });
-  const picker = placeholderPicker({ id: 'mail-' + o.kind, kind: o.kind, api: o.api, rerender: o.rerender, intro: el('p', { class: 'help', text: T('Platzhalter – antippen zeigt, was eingesetzt wird:') }),
+  const picker = placeholderPicker({ id: 'mail-' + o.kind, kind: o.kind, api: o.api, rerender: o.rerender, intro: el('p', { class: 'help', text: T('Platzhalter (antippen zeigt, was eingesetzt wird):') }),
     targets: [{ key: o.kind + ':body', label: T('Text'), field: body }, { key: o.kind + ':subject', label: T('Betreff'), field: subj }] });
 
   // Textbausteine
@@ -200,7 +200,7 @@ export function textEditor(o) {
   box.append(
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Textbaustein') }),
       el('div', { class: 'actions', style: 'align-items:center' }, sel, save, copy, del),
-      el('p', { class: 'help', text: T('Gespeicherte Texte gelten für alle Cons dieser Seite – praktisch für die nächste Con.') })),
+      el('p', { class: 'help', text: T('Gespeicherte Texte gelten für alle Cons dieser Seite. Praktisch für die nächste Con.') })),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Betreff') }), subj),
     el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Text') }), body,
       picker,

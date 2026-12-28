@@ -162,16 +162,16 @@ async function prepareAccess(env: Env, con: ConRow, reg: Reg, origin: string, wh
 /** Zugangs-Mail (deutsch; feste Sätze werden beim Versand übersetzt, keep(…) bleibt). */
 function accessText(con: ConRow, reg: Reg, people: Awaited<ReturnType<typeof prepareAccess>>, direct: boolean, origin: string, greet: string, forwarded: { first: string; email: string }[], storno = '', L: Lang = 'de', purge = 0, by = '') {
   const paid = reg.paid_ms !== null && (reg.paid_amount ?? reg.amount_override ?? reg.amount) > 0;
-  const lines = people.map(p => '• ' + keep(p.first + ' ' + p.last) + ' – auf der Pinnwand: „' + keep(p.display) + '“\n' +
+  const lines = people.map(p => '• ' + keep(p.first + ' ' + p.last) + ', auf der Pinnwand: „' + keep(p.display) + '“\n' +
     '  Benutzername: ' + keep(p.username) + ' (nur zum Einloggen)\n' +
-    (p.wishMissed ? (p.hadAccount ? '  Du hast schon ein Konto – es bleibt bei diesem Benutzernamen (ändern: auf der Pinnwand unter „Anmelden & Benachrichtigungen“).\n'
-      : '  Dein Wunsch war leider schon vergeben – beim Passwort-Festlegen kannst du den Benutzernamen noch ändern.\n') : '') +
-    (!p.link ? '  Du hast schon ein Passwort – einfach anmelden.' : direct ? '  Direkt anmelden (14 Tage gültig): ' + keep(p.link) : '  Passwort festlegen (einmal, 14 Tage gültig): ' + keep(p.link)));
+    (p.wishMissed ? (p.hadAccount ? '  Du hast schon ein Konto. Es bleibt bei diesem Benutzernamen (ändern: auf der Pinnwand unter „Anmelden & Benachrichtigungen“).\n'
+      : '  Dein Wunsch war leider schon vergeben. Beim Passwort-Festlegen kannst du den Benutzernamen noch ändern.\n') : '') +
+    (!p.link ? '  Du hast schon ein Passwort. Melde dich einfach an.' : direct ? '  Direkt anmelden (14 Tage gültig): ' + keep(p.link) : '  Passwort festlegen (einmal, 14 Tage gültig): ' + keep(p.link)));
   const tap = direct && people.some(p => p.link);
   // Begleitpersonen ohne eigene E-Mail-Adresse: Ihr Zugang steht in dieser Mail, die anmeldende Person gibt ihn weiter
   const passOn = by ? [] : people.slice(1);
   return 'Hallo ' + keep(greet) + ',\n\n' +
-    (by ? keep(by) + ' hat dich für ' + keep(con.name) + ' angemeldet, dein Platz ist bestätigt.' : paid ? 'deine Zahlung über ' + keep(euroL(reg.paid_amount ?? reg.amount_override ?? reg.amount, L)) + ' für ' + keep(con.name) + ' ist angekommen – danke!' : 'deine Anmeldung für ' + keep(con.name) + ' ist bestätigt.') + '\n\n' +
+    (by ? keep(by) + ' hat dich für ' + keep(con.name) + ' angemeldet, dein Platz ist bestätigt.' : paid ? 'deine Zahlung über ' + keep(euroL(reg.paid_amount ?? reg.amount_override ?? reg.amount, L)) + ' für ' + keep(con.name) + ' ist angekommen. Danke!' : 'deine Anmeldung für ' + keep(con.name) + ' ist bestätigt.') + '\n\n' +
     'Dein Zugang zur Spieltisch-Pinnwand (' + keep(conDate(con, L)) + '):\n\n' + lines.join('\n\n') + '\n\n' +
     (passOn.length ? passOn.map(p => 'Den Zugang für ' + keep(p.first) + ' bitte weitergeben.').join('\n') + '\nJede Person hat ein eigenes Konto und meldet sich mit ihrem eigenen Benutzernamen an.\n\n' : '') +
     (forwarded.length ? forwarded.map(f => 'Der Zugang für ' + keep(f.first) + ' geht direkt an ' + keep(f.email) + '.').join('\n') + '\n\n' : '') +
@@ -421,7 +421,7 @@ export async function needOwnAccount(req: Request, env: Env, accountId: string, 
 export async function registrantBoardSession(req: Request, env: Env, con: ConRow, regId: string, registrantId: string) {
   const g = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<Reg>();
   needBoard(con);
-  if (!g || !eligible(g, con)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist – dann kommt auch dein Zugang per Mail.');
+  if (!g || !eligible(g, con)) fail(409, 'Auf die Pinnwand geht es, sobald deine Anmeldung bestätigt und bezahlt ist. Dann kommt auch dein Zugang per Mail.');
   const r = await env.DB.prepare('SELECT * FROM registrants WHERE id = ? AND registration_id = ?').bind(registrantId, regId).first<Registrant>();
   if (!r) return fail(404, 'Diese Person gehört nicht (mehr) zu deiner Anmeldung. Bitte die Seite neu laden.');
   const a = await ensureAccount(env, g!, r);
@@ -471,7 +471,7 @@ async function personSession(env: Env, con: ConRow, a: AccountRow) {
   return { token, person: { id: row!.id, name: row!.name, nickname: row!.nickname, hasPin: !!row!.pin_hash, hasEmail: !!row!.email, account: true } };
 }
 const notHere = (con: ConRow) => (boardGone(con) ? GONE_MSG : NOT_HERE);
-const NOT_HERE = 'Für diese Con ist dein Zugang noch nicht freigeschaltet – das passiert, sobald deine Anmeldung bestätigt und bezahlt ist.';
+const NOT_HERE = 'Dein Zugang für diese Con ist noch nicht freigeschaltet. Das passiert, sobald deine Anmeldung bestätigt und bezahlt ist.';
 async function loginAnswer(env: Env, con: ConRow, a: AccountRow, pending: boolean) {
   const accountToken = await newAccountSession(env, a, pending);
   await env.DB.prepare('UPDATE accounts SET last_login_ms = ?1, last_active_ms = ?1, purge_warned_ms = 0 WHERE id = ?2').bind(Date.now(), a.id).run();
@@ -620,7 +620,7 @@ export async function accountLinkAgain(req: Request, env: Env, con: ConRow) {
   const a = await setupRow(env, (await readBody(req)).token, true);
   if (!a) return fail(404, LINK_GONE);
   await giveBack(env, lk, LINKS_IP); // echter Link: zählt nicht (je Adresse gilt die Grenze darunter)
-  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet. Bitte frag die Orga, sie kann deinen Zugang zurücksetzen.');
   if (!(await linkTry(env, a.email))) fail(429, 'Zu viele Anfragen. Bitte später noch einmal.');
   if ((await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
   try { await sendLinks(req, env, con, [a]); }
@@ -637,7 +637,7 @@ export async function accountForgot(req: Request, env: Env, con: ConRow) {
   await attempt(env, lk, LINKS_IP, 60 * 60e3, 'Zu viele Anfragen. Bitte später noch einmal.');
   const user = String((await readBody(req)).username ?? '').trim().toLowerCase();
   const msg = mailMsg(env, 'Wenn es dazu ein Konto gibt, ist ein Link an die hinterlegte E-Mail-Adresse unterwegs.');
-  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet – bitte die Orga fragen, sie kann deinen Zugang zurücksetzen.');
+  if (!(await mailCfg(env))) fail(503, 'Der E-Mail-Versand ist nicht eingerichtet. Bitte frag die Orga, sie kann deinen Zugang zurücksetzen.');
   // Eine Adresse kann zu mehreren Konten gehören (Familie): alle Links in einer Mail
   const list = user ? (await env.DB.prepare('SELECT * FROM accounts WHERE ' + (user.includes('@') ? 'email' : 'username') + ' = ? ORDER BY created_ms LIMIT 8').bind(user).all<AccountRow>()).results : [];
   // Je Adresse nur wenige Mails; die Antwort bleibt gleich, damit niemand daran ein Konto erkennt

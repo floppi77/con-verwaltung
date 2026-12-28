@@ -155,9 +155,9 @@ export async function requestReset(req: Request, env: Env, con: ConRow, url: URL
   const token = randomToken();
   await env.DB.prepare('INSERT INTO pin_resets (token_hash, person_id, expires_ms) VALUES (?, ?, ?)').bind(await sha256Hex(token), p.id, Date.now() + RESET_MS).run();
   const link = url.origin + '/c/' + con.slug + '#reset=' + token; // im Fragment: landet nicht in Server-Protokollen
-  const job = sendMail(env, { kind: 'zugang', con: con.id }, p.email, 'PIN zurücksetzen – ' + keep(con.name),
+  const job = sendMail(env, { kind: 'zugang', con: con.id }, p.email, 'PIN zurücksetzen · ' + keep(con.name),
     'Hallo ' + keep(p.name) + ',\n\nfür die Spieltisch-Pinnwand „' + keep(con.name) + '“ wurde eine neue PIN angefordert.\n\nMit diesem Link legst du eine neue PIN fest (30 Minuten gültig, nur einmal):\n' + link +
-    '\n\nWarst du das nicht? Dann einfach ignorieren – deine bisherige PIN bleibt gültig.', await langOf(req, env)).catch(e => console.error('mail', e));
+    '\n\nWarst du das nicht? Dann ignoriere die Mail einfach. Deine bisherige PIN bleibt gültig.', await langOf(req, env)).catch(e => console.error('mail', e));
   if (env.CTX) env.CTX.waitUntil(job); else await job;
   return done;
 }

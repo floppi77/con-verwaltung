@@ -102,7 +102,7 @@ function conFields(prefix, tz) {
     f('place', ['Ort ', el('span', { class: 'opt', text: '(optional)' })], place, 'Wird in Texten und E-Mails für {Con-Ort} eingesetzt. Mit Enter beginnt eine neue Zeile.'),
     el('div', { class: 'grid2' }, f('from', ['Erster Tag'], from), f('start', ['Beginn'], start)),
     el('div', { class: 'grid2' }, f('to', ['Letzter Tag'], to), f('end', ['Ende'], end)),
-    f('zone', ['Zeitzone'], zone, 'Alle Uhrzeiten dieser Con gelten in dieser Zeitzone – auch auf Handys, die woanders eingestellt sind.'),
+    f('zone', ['Zeitzone'], zone, 'Alle Uhrzeiten dieser Con gelten in dieser Zeitzone, auch auf Handys, die woanders eingestellt sind.'),
   ];
   const values = () => ({ name: name.value, slug: slug.value, subtitle: sub.value, place: place.value, firstDay: from.value, lastDay: to.value, startTime: start.value, endTime: end.value, timeZone: zone.value });
   // Zeitraum und Ort gleich beim Eingeben prüfen; die Meldung steht unter dem Feld
@@ -146,7 +146,7 @@ function renderSetup(main) {
     el('div', { class: 'f' }, el('label', { for: 's-inst', text: 'Name eurer Seite' }), inst, el('p', { class: 'help', text: 'Steht oben auf der Startseite, über allen Cons.' })));
   const s2 = el('div', { class: 'f' },
     el('div', { class: 'f' }, el('label', { for: 's-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Du bist der Haupt-Admin: Du kannst später weitere Admins einladen. 3–32 Zeichen, ohne Leerzeichen.' })),
-    el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren. Vergessen? Dann setzt du es mit dem Einrichtungscode neu – den also auch aufheben.' })),
+    el('div', { class: 'f' }, el('label', { for: 's-pw', text: 'Admin-Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen. Damit legst du später Cons an. Gut aufbewahren. Vergessen? Dann setzt du es mit dem Einrichtungscode neu. Den also auch aufheben.' })),
     el('div', { class: 'f' }, el('label', { for: 's-pw2', text: 'Passwort wiederholen' }), pw2));
   const back = el('button', { class: 'btn btn-ghost', type: 'button', text: 'Zurück' });
   const next = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Weiter' });
@@ -160,7 +160,7 @@ function renderSetup(main) {
   };
   back.addEventListener('click', () => { step--; show(); });
   const form = el('form', { class: 'card narrow', novalidate: true }, bar, h, err, s1, s2,
-    el('p', { class: 'help', text: 'Danach führt dich ein kurzer Assistent durch die Grundeinstellungen und die erste Con – jeder Schritt lässt sich überspringen.' }),
+    el('p', { class: 'help', text: 'Danach führt dich ein kurzer Assistent durch die Grundeinstellungen und die erste Con. Jeden Schritt kannst du überspringen.' }),
     el('div', { class: 'row' }, back, next));
   form.addEventListener('submit', async ev => {
     ev.preventDefault(); err.textContent = '';
@@ -214,7 +214,7 @@ function conCard(c) {
     el('span', { class: 'badge ' + st[0], text: st[1] }), el('h2', null, el('a', { href: main, text: c.name })),
     c.subtitle ? el('p', { class: 'help', text: c.subtitle }) : null,
     when,
-    adminToken && c.archiveAtMs && over ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert – danach sieht sie nur noch der Admin.' }) : null,
+    adminToken && c.archiveAtMs && over ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.archiveAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' archiviert. Danach sieht sie nur noch der Admin.' }) : null,
     adminToken && c.deleteAtMs ? el('span', { class: 'help', text: 'Wird am ' + new Date(c.deleteAtMs).toLocaleDateString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'numeric', year: 'numeric' }) + ' endgültig gelöscht.' }) : null,
     el('div', { class: 'row con-acts' }, acts, adminToken ? adminActions(c) : null));
 }
@@ -224,7 +224,7 @@ function archiveDeleteCard() {
   const on = archiveMonths > 0;
   const set = async months => {
     if (months && !confirm('Archivierte Cons ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren automatisch löschen?\n\nGelöscht wird jeweils die ganze Con: Anmeldungen, Tische, Pinnwand. Wer Einladungen zu künftigen Cons zugestimmt hat, bleibt mit Name und E-Mail in der Einladungsliste. Teilnehmer-Konten und Finanzunterlagen einschließlich Ausgaben und Belegen bleiben. Das lässt sich nicht rückgängig machen.')) return;
-    try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet – archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
+    try { await api('admin/archiv-loeschen', { months }); toast(months ? 'Eingeschaltet.' : 'Ausgeschaltet. Archivierte Cons bleiben.'); await load(); } catch (e) { toast(e.message); }
   };
   return el('div', { class: 'note', style: 'display:grid;gap:8px;margin:14px 0' },
     el('div', null, el('b', { text: 'Archivierte Cons automatisch löschen: ' + (on ? 'an (nach ' + archiveMonths + ' Monaten)' : 'aus') })),
@@ -256,11 +256,11 @@ function adminActions(c) {
     const now = today(c), running = c.firstDay <= now && now <= c.lastDay;
     if (now <= c.lastDay && !confirm(running ? '„' + c.name + '“ läuft gerade. Trotzdem archivieren? Teilnehmende und Orga kommen dann nicht mehr auf Pinnwand und Anmeldung.'
       : '„' + c.name + '“ hat noch nicht stattgefunden. Trotzdem archivieren? Pinnwand und Anmeldung sind dann nur noch für Admins sichtbar.')) return;
-    setStatus('archived', 'Archiviert – nur noch für Admins sichtbar.');
+    setStatus('archived', 'Archiviert, nur noch für Admins sichtbar.');
   }); }
-  if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today(c) && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert – das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv – für alle sichtbar.'); });
+  if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today(c) && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert. Das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv und für alle sichtbar.'); });
   item('Löschen …', async () => {
-    const typed = prompt('„' + c.name + '“ endgültig löschen – mit allen Anmeldungen, Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
+    const typed = prompt('„' + c.name + '“ endgültig löschen, mit allen Anmeldungen, Tischen, Personen, Nachrichten, Spielen und Flohmarkt-Angeboten? Wer Einladungen zugestimmt hat, bleibt in der Einladungsliste. Das lässt sich nicht rückgängig machen.\n\nZur Bestätigung das Kürzel eintippen: ' + c.slug);
     if (typed == null) return;
     try { await api('cons/delete', { slug: c.slug, confirm: typed }); toast('„' + c.name + '“ gelöscht.'); await load(); } catch (e) { toast(e.message); }
   }, 'btn-ghost danger-link');
@@ -329,8 +329,8 @@ function updateCard(quiet, full) {
       : isNew
       ? el('div', null, el('b', { text: 'Neue Version ' + p.version + ' verfügbar' }), ' (installiert: ' + status.version + '). ', news(), '. ',
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', style: 'min-height:0;padding:2px 8px', text: 'Nicht mehr anzeigen', title: 'Bis zur nächsten neuen Version ausblenden (für alle Admins)',
-            onclick: async () => { try { await api('admin/update-ausblenden', { version: p.version }); window.cvLeiste?.update(''); box.hidden = true; toast('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.'); } catch (e) { toast(e.message); } } }))
-      : el('div', null, el('b', { text: 'Updates vorbereiten (einmalig)' }), ' – damit du spätere Versionen mit einem Klick holst. Dauert eine Minute.');
+            onclick: async () => { try { await api('admin/update-ausblenden', { version: p.version }); window.cvLeiste?.update(''); box.hidden = true; toast('Ausgeblendet. Der Hinweis kommt bei der nächsten neuen Version wieder.'); } catch (e) { toast(e.message); } } }))
+      : el('div', null, el('b', { text: 'Updates vorbereiten (einmalig)' }), '. Danach holst du neue Versionen mit einem Klick. Das dauert eine Minute.');
     const body = el('div', { style: 'display:grid;gap:10px' });
     const change = () => el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'ändern', style: 'min-height:0;padding:2px 8px', onclick: () => { repo = ''; box.hidden = false; draw(); } });
     const draw = () => {
@@ -365,7 +365,7 @@ function updateCard(quiet, full) {
         el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' },
           a(base + '/actions/workflows/update-holen.yml', 'Update holen (GitHub)', 'btn btn-primary btn-sm')),
         el('div', { class: 'help', style: 'margin:0' }, 'Dort rechts ', el('b', { text: '„Run workflow“' }), ' und den grünen Knopf ', el('b', { text: '„Run workflow“' }),
-          ' klicken. Cloudflare veröffentlicht danach in ein paar Minuten von selbst – deine Daten und Einstellungen bleiben. Am besten nicht während einer Con. GitHub fragt vorher nach deiner Anmeldung, falls nötig.'),
+          ' klicken. Cloudflare veröffentlicht danach in ein paar Minuten von selbst. Deine Daten und Einstellungen bleiben. Am besten nicht während einer Con. GitHub fragt vorher nach deiner Anmeldung, falls nötig.'),
         setup);
       // Fehlt der Workflow (Kopien vom Deploy-Knopf haben ihn anfangs nicht)? Bei öffentlichen Projekten prüfbar.
       fetch('https://api.github.com/repos/' + repo + '/contents/' + WF, { headers: { accept: 'application/vnd.github+json' } }).then(r => {
@@ -376,10 +376,10 @@ function updateCard(quiet, full) {
           const newFile = base + '/new/main?filename=' + encodeURIComponent(WF) + '&value=' + encodeURIComponent(yml);
           setup.replaceChildren(
             el('div', null, el('b', { text: 'Kein „Update holen“ in deinem Projekt? ' }), r.status === 404 ? 'GitHub findet die Update-Funktion bei dir nicht (oder dein Projekt ist privat). ' : '',
-              'Kopien über den Deploy-Knopf bekommen sie anfangs nicht mit. Einmalig einrichten – GitHub öffnet eine neue Datei mit fertigem Inhalt:'),
+              'Kopien über den Deploy-Knopf bekommen sie anfangs nicht mit. Richte sie einmal ein. GitHub öffnet eine neue Datei mit fertigem Inhalt:'),
             el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px;flex-wrap:wrap' }, a(newFile, 'Update-Funktion einrichten (GitHub)', 'btn btn-soft btn-sm'),
               el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Inhalt kopieren', onclick: async () => {
-                if (await window.CV.copy(yml)) { toast('Kopiert – auf GitHub ins leere Textfeld einfügen.'); } else { toast('Kopieren ging nicht – bitte die Anleitung nutzen.'); }
+                if (await window.CV.copy(yml)) { toast('Kopiert. Füge es auf GitHub ins leere Textfeld ein.'); } else { toast('Kopieren ging nicht. Bitte nutze die Anleitung.'); }
               } })),
             el('div', { class: 'help', style: 'margin:0' }, 'Dort oben rechts ', el('b', { text: '„Commit changes …“' }), ' und im Fenster noch einmal ', el('b', { text: '„Commit changes“' }),
               '. Ist das Textfeld leer, vorher „Inhalt kopieren“ und dort einfügen. Danach den Knopf „Update holen“ oben benutzen. Steht bei Actions ein Hinweis, dass Workflows aus sind: „I understand my workflows, go ahead and enable them“.'));
@@ -396,7 +396,7 @@ function mailCard() {
   const st = el('div', { class: 'help', text: 'Lädt …' });
   const go = el('a', { class: 'btn btn-primary btn-sm', href: '#/e-mail-versand', text: 'E-Mail-Versand einrichten' });
   const box = el('div', { class: 'card', style: 'display:grid;gap:10px' },
-    el('p', { class: 'help', text: 'Für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen und „PIN vergessen“ – über ein eigenes Postfach (z. B. GMX, WEB.DE), einen Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto.' }),
+    el('p', { class: 'help', text: 'Für Anmeldebestätigungen, Zusagen, Rundmails, Einladungen und „PIN vergessen“, über ein eigenes Postfach (z. B. GMX, WEB.DE), einen Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto.' }),
     st, el('div', { class: 'row', style: 'justify-content:flex-start' }, go));
   api('admin/mail').then(r => {
     if (r.configured) {
@@ -410,7 +410,7 @@ function mailCard() {
 /** Startseite: nur ein Hinweis, solange der E-Mail-Versand fehlt (eingerichtet wird er in den Einstellungen). */
 function mailHint() {
   const box = el('div', { class: 'note', style: 'margin-top:20px;display:flex;flex-wrap:wrap;gap:10px;align-items:center', hidden: true },
-    el('span', { class: 'grow', text: 'E-Mail-Versand ist noch nicht eingerichtet – ohne ihn gehen keine Anmeldebestätigungen, Zusagen oder Rundmails raus.' }),
+    el('span', { class: 'grow', text: 'E-Mail-Versand ist noch nicht eingerichtet. Ohne ihn gehen keine Anmeldebestätigungen, Zusagen oder Rundmails raus.' }),
     el('a', { class: 'btn btn-primary btn-sm', href: '#/e-mail-versand', text: 'Einrichten' }));
   api('admin/mail').then(r => { box.hidden = !!r.configured; }).catch(() => {});
   return box;
@@ -459,7 +459,7 @@ function settingsSections() {
     { id: 'updates', ic: '🔄', title: 'Updates', sub: 'Installierte Version und wie neue Versionen zu dir kommen', render: () => updateCard(false, true), real: true },
     { id: 'leistung', ic: '⚡', title: 'Leistung', sub: 'Wie schnell Änderungen und Mails ankommen (Turbo)', render: performanceCard, real: true },
     { id: 'archiv', ic: '🗄️', title: 'Archiv', sub: 'Archivierte Cons automatisch löschen', render: archiveDeleteCard, real: true },
-    { ...proto, sub: 'Wer hat wann was geändert – alle Cons und die Instanz' },
+    { ...proto, sub: 'Wer hat wann was geändert: alle Cons und die Instanz' },
   ].map(x => [x.id, x]));
   SETTINGS = SETTINGS_GROUPS.flatMap(([title, ids]) => ids.map(id => ({ ...byId[id], area: title })));
   return SETTINGS;
@@ -488,7 +488,7 @@ function settingsNav(nav, list, cur) {
 /** Einstellungen: Bereiche links in Gruppen, Inhalt rechts – wie in der Verwaltung einer Con. Am Handy erst die Liste, dann der Bereich. */
 function renderSettings(main, id) {
   if (!adminToken) { location.hash = '#/'; return; }
-  // Alte Adresse „kennzahlen“ → Reiter „Gesichert“; „statistik/<Kürzel>“ → Statistiken mit dieser Con
+  // Alte Adresse „kennzahlen“ → Reiter „Frühere Cons“ (intern „gesichert“); „statistik/<Kürzel>“ → Statistiken mit dieser Con
   if (id === 'kennzahlen' || id.startsWith('statistik/')) {
     const st = settingsSections().find(x => x.id === 'statistik'); st.open(id); history.replaceState(null, '', st.home); id = 'statistik';
   }
@@ -558,14 +558,15 @@ function performanceCard() {
     help('Was dahintersteckt: Jedes Handy mit offener Pinnwand fragt immer wieder beim Server nach, ob es etwas Neues gibt. Mit dem Turbo fragt es öfter.'),
     el('div', { role: 'note', style: 'background:var(--warn-soft);border-radius:12px;padding:12px' },
       el('strong', { text: 'Höherer Verbrauch für alle Cons' }),
-      help('Jede Nachfrage zählt. Im kostenlosen Cloudflare-Tarif sind 100.000 am Tag enthalten, für alle eure Cons zusammen – ähnlich wie das Datenvolumen beim Handy. Mit dem Turbo ist das schneller aufgebraucht, und dann kann die App bis zum nächsten Tag ausfallen.'),
+      help('Jede Nachfrage zählt. Im kostenlosen Cloudflare-Tarif sind 100.000 am Tag enthalten, für alle eure Cons zusammen. Mit dem Turbo ist das schneller aufgebraucht. Dann kann die App bis zum nächsten Tag ausfallen. Den Stand von heute siehst du unter Einstellungen › System › Verbrauch.'),
       help('Tipp: Nur für die Con-Tage einschalten. Bei großen Cons vorher den bezahlten Cloudflare-Tarif buchen; der Schalter selbst ändert keinen Tarif und kostet nichts.')),
     el('details', { class: 'more' }, el('summary', { text: 'Genaue Zahlen' }),
       el('ul', { class: 'help', style: 'margin:8px 0 0;padding-left:20px;display:grid;gap:4px' },
         ['Nachfrage bei gutem Empfang (zur Sicherheit): alle 5 Minuten, mit Turbo jede Minute.',
           'Nachfrage bei schlechtem Empfang: jede Minute, mit Turbo alle 10 Sekunden.',
-          'Änderungen, die sofort verschickt werden: höchstens eine pro Sekunde, mit Turbo bis zu vier (über 150 Geräte: eine).',
+          'Änderungen gehen höchstens einmal pro Sekunde an alle raus, mit Turbo bis zu viermal. Ab 151 verbundenen Geräten bleibt es auch mit Turbo bei einmal.',
           'Beispiel: 150 Handys mit schlechtem Empfang fragen in 10 Stunden etwa 90.000-mal nach, mit Turbo 540.000-mal.',
+          'Der Server stellt die Pinnwand nach einer Änderung einmal zusammen und schickt sie dann allen. Hat sich nichts geändert, liest eine Nachfrage fast nichts aus der Datenbank.',
           'Wie viele Mails am Tag möglich sind, bleibt gleich.'].map(t => el('li', { text: t })))),
     demo ? help('In der Demo lässt sich der Datenbank-Turbo nicht einschalten.') : choices,
     el('div', { class: 'row' }, action, retry), error,
@@ -579,7 +580,7 @@ function offerTfa(main, instance) {
   const done = async () => { location.hash = '#/'; await load(); };
   main.replaceChildren(el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang absichern' }),
-    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten – oder später auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang.' }),
+    el('p', { class: 'help', style: 'margin:0', text: 'Empfohlen: Zusätzlich zum Passwort fragt die Anmeldung nach einem Code aus einer Authenticator-App auf deinem Handy. Wer nur dein Passwort kennt, kommt so nicht hinein. Dauert etwa 2 Minuten. Du kannst das auch später machen: auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang.' }),
     tfaSetup({ post: (path, body) => api(path, body), toast, instance, onDone: done, onCancel: done, cancelText: 'Später' })));
 }
 
@@ -597,7 +598,7 @@ async function applyStartTheme(t) {
 }
 function nameCard() {
   const box = el('div', { class: 'card', style: 'margin-top:14px;display:grid;gap:10px' });
-  const inp = el('input', { type: 'text', maxlength: 60, value: status.instanceName || '', 'aria-label': 'Name der Seite', placeholder: 'z. B. Spieleverein Musterstadt – Cons',
+  const inp = el('input', { type: 'text', maxlength: 60, value: status.instanceName || '', 'aria-label': 'Name der Seite', placeholder: 'z. B. Spieleverein Musterstadt · Cons',
     style: 'flex:1;min-width:200px;min-height:44px;border-radius:12px;border:1px solid var(--border-strong);background:var(--field);color:var(--text);padding:8px 12px;font-size:16px' });
   const save = el('button', { class: 'btn btn-soft', type: 'button', text: 'Speichern' });
   const sync = () => { save.disabled = !inp.value.trim() || inp.value.trim() === (status.instanceName || ''); };
@@ -659,10 +660,13 @@ function themeCard() {
   };
   const radio = (value, on, onchange) => el('input', { type: 'radio', name: 'start-theme', value, checked: on ? true : null, onchange });
   const picker = schemePicker({ el, T: x => x, name: 'start-theme', value: status.auto ? '' : status.theme, shown: status.theme, pick: save, late: true,
-    first: el('div', { class: 'swatches' }, el('label', { class: 'swatch' }, radio('', status.auto, () => save(null)), el('span', { text: 'Automatisch – wie die aktuelle Con' }))) });
-  box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Farbschema der Startseite' }),
-    el('p', { class: 'help', text: 'Automatisch übernimmt die Startseite das Farbschema der laufenden oder nächsten Con. Die Farben der einzelnen Cons stellst du in deren Verwaltung unter Con › „Name & Aussehen“ ein.' }),
-    el('p', { class: 'help', text: 'Was du hier auswählst, gilt sofort für alle Besucher.' }),
+    first: el('label', { class: 'radio-card' }, radio('', status.auto, () => save(null)), el('span', { style: 'display:grid;gap:2px' }, el('b', { text: 'Wie die aktuelle Con' }),
+      el('small', { class: 'muted', text: 'Die Startseite nimmt die Farben der laufenden Con. Läuft keine, nimmt sie die der nächsten.' }))),
+    heading: el('h3', { style: 'margin:0;font-size:16px', text: 'Eigene Farben für die Startseite' }) });
+  box.append(el('h2', { style: 'margin:0;font-size:18px', text: 'Farben der Startseite' }),
+    el('p', { class: 'help', text: 'Diese Farben gelten für die Startseite mit der Liste aller Cons und für die Einstellungen.' }),
+    el('p', { class: 'help', text: 'Jede Con behält ihre eigenen Farben. Die wählst du in der Verwaltung der Con unter Con › „Name & Aussehen“.' }),
+    el('p', { class: 'help', text: 'Deine Auswahl wird sofort gespeichert und gilt für alle, die die Startseite öffnen. Die Cons ändert sie nicht.' }),
     ...(demoAdmin ? [help('Probier es ruhig aus: Die Startseite ändert sich für alle Besucher der Demo. Beim nächtlichen Zurücksetzen kommen die ursprünglichen Farben wieder.')] : []),
     picker);
   return box;
@@ -685,9 +689,9 @@ function langCard() {
   };
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0;font-size:18px', text: 'Sprache für alle (Voreinstellung)' }),
-    el('p', { class: 'help', text: 'In dieser Sprache sehen alle die Startseite, Pinnwand, Anmeldung und Verwaltung – Teilnehmende, Orga und Admins –, solange sie nicht selbst umschalten. Umschalten geht für jede Person mit der Flagge oben rechts; das gilt nur auf ihrem Gerät.' }),
+    el('p', { class: 'help', text: 'In dieser Sprache sehen alle (Teilnehmende, Orga und Admins) die Startseite, Pinnwand, Anmeldung und Verwaltung, solange sie nicht selbst umschalten. Umschalten geht für jede Person mit der Flagge oben rechts; das gilt nur auf ihrem Gerät.' }),
     el('div', { role: 'radiogroup', 'aria-label': 'Sprache für alle · Language for everyone', style: 'display:flex;gap:10px;flex-wrap:wrap' }, opt('de', 'Deutsch'), opt('en', 'English')),
-    el('p', { class: 'help', text: 'Was ihr selbst schreibt (Infotexte, Mitteilungen, Mailtexte, Datenschutzhinweise), übersetzt die App nicht – das schreibt ihr in der Sprache, die ihr möchtet.' }));
+    el('p', { class: 'help', text: 'Die App übersetzt nicht, was ihr selbst schreibt (Infotexte, Mitteilungen, Mailtexte, Datenschutzhinweise). Schreibt das in der Sprache, die ihr möchtet.' }));
 }
 
 /* ---------- Zeitformat für alle: 24 Stunden (Standard) oder 12 Stunden mit AM/PM ---------- */
@@ -721,13 +725,13 @@ function paymentsCard() {
     catch (e) { toast(e.message, 6000); }
   };
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
-    el('p', { class: 'help', text: 'Werden Anmeldedaten oder eine ganze Con gelöscht, bleiben von bezahlten Anmeldungen Name, Betrag, Verwendungszweck und Zahlungsdatum hier stehen – so wie es die Datenschutz-Vorlage zusagt. Ladet die Liste für eure Kasse herunter und löscht sie, wenn die Aufbewahrungsfrist vorbei ist.' }),
+    el('p', { class: 'help', text: 'Löscht jemand Anmeldedaten oder eine ganze Con, bleiben von bezahlten Anmeldungen Name, Betrag, Verwendungszweck und Zahlungsdatum hier stehen, so wie es die Datenschutz-Vorlage zusagt. Ladet die Liste für eure Kasse herunter und löscht sie, wenn die Aufbewahrungsfrist vorbei ist.' }),
     payErr ? el('div', { class: 'err', text: payErr }) : null,
     payGroups.length ? payGroups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
       el('div', { style: 'flex:1 1 220px' }, el('b', { translate: 'no', text: g.conName }), el('div', { class: 'help', text: (g.count === 1 ? '1 Zahlung' : g.count + ' Zahlungen') + ' · ' + euroOf(g.sum) })),
       el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => csv(g) }, 'CSV herunterladen'),
       el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => remove(g) }, 'Löschen')))
-      : el('p', { class: 'help', text: 'Noch keine – sie erscheinen, sobald Anmeldedaten mit Zahlungen gelöscht wurden.' }));
+      : el('p', { class: 'help', text: 'Noch keine. Sie erscheinen, sobald Anmeldedaten mit Zahlungen gelöscht wurden.' }));
 }
 function impressumCard() {
   if (impText === null) {
@@ -743,13 +747,13 @@ function impressumCard() {
   const dirty = () => ta.value.trim() !== impText.trim();
   const save = el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
     save.disabled = true;
-    try { const r = await api('admin/impressum', { text: ta.value }); impText = r.text; impDraft = r.text; status.impressum = !!r.text; renderFoot(); toast(r.text ? 'Impressum gespeichert – der Link steht jetzt unten auf den Seiten.' : 'Impressum entfernt.'); rerenderSettings(); }
+    try { const r = await api('admin/impressum', { text: ta.value }); impText = r.text; impDraft = r.text; status.impressum = !!r.text; renderFoot(); toast(r.text ? 'Impressum gespeichert. Der Link steht jetzt unten auf den Seiten.' : 'Impressum entfernt.'); rerenderSettings(); }
     catch (e) { toast(e.message, 6000); save.disabled = false; }
   } }, 'Speichern');
   const upd = () => {
     impDraft = ta.value;
     const n = open();
-    state.textContent = !ta.value.trim() ? 'Noch kein Impressum – ohne Text erscheint kein Link.'
+    state.textContent = !ta.value.trim() ? 'Noch kein Impressum. Ohne Text erscheint kein Link.'
       : n === 1 ? 'Noch eine Stelle in [eckigen Klammern] offen.' : n > 1 ? 'Noch ' + n + ' Stellen in [eckigen Klammern] offen.' : '✓ Keine offenen Stellen in [eckigen Klammern].';
     state.classList.toggle('imp-open', n > 0);
     save.disabled = !dirty();
@@ -767,7 +771,7 @@ function impressumCard() {
   const offBox = el('label', { class: 'checks' }, el('input', { type: 'checkbox', checked: impOff ? true : null, onchange: async e => {
     try { const r = await api('admin/impressum', { text: impText, off: e.target.checked }); impOff = r.off; status.impressum = !r.off && !!r.text; renderFoot(); toast(r.off ? 'Impressum abgeschaltet.' : 'Impressum wieder eingeschaltet.'); rerenderSettings(); }
     catch (err) { toast(err.message, 6000); e.target.checked = impOff; }
-  } }), 'Kein Impressum – nur private Veranstaltungen');
+  } }), 'Kein Impressum (nur private Veranstaltungen)');
   if (impOff) return el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0;font-size:18px', text: LAW.page }), offBox,
     el('p', { class: 'help', text: 'Abgeschaltet: Es gibt keinen Impressum-Link und keinen Hinweis in der Vorabprüfung; /impressum zeigt „kein Impressum“. Das passt nur, wenn alle Cons dieser Instanz privat sind (Freunde, Familie, keine öffentliche Einladung, kein Verein). Ein schon eingegebener Text bleibt gespeichert. Keine Rechtsberatung.' }));
@@ -778,10 +782,34 @@ function impressumCard() {
     el('p', { class: 'help', text: 'Die Seite gilt für alle Cons dieser Instanz und steht unter /impressum. Der Link dorthin erscheint unten auf Startseite, Pinnwand und Anmeldeseite.' }),
     templateNote(),
     impErr ? el('div', { class: 'err', text: impErr }) : null,
-    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, insert, el('a', { class: 'btn btn-ghost btn-sm', href: '/impressum', target: '_blank', rel: 'noopener', text: 'Seite ansehen' })),
+    el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, insert, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'imp-preview', onclick: () => impressumPreview(ta.value, ta.value.trim() !== impText.trim(), !!(impContact && impMail)) }, 'Vorschau')),
     ta, state,
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap' }, save),
     contactBox());
+}
+/** Vorschau des Impressums im Fenster, so wie die Seite /impressum es zeigt (src/impressum.ts): Zeilenumbrüche bleiben,
+ *  Links und E-Mail-Adressen sind anklickbar. Der Text kommt nur als Textknoten in die Seite. */
+function impressumPreview(value, unsaved, form) {
+  const text = value.replace(/\r\n?/g, '\n').trim(), parts = [];
+  let at = 0;
+  for (const m of text.matchAll(/\bhttps?:\/\/\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g)) {
+    parts.push(text.slice(at, m.index), el('a', { href: /^https?:/.test(m[0]) ? m[0] : 'mailto:' + m[0], target: '_blank', rel: 'noopener', text: m[0] }));
+    at = m.index + m[0].length;
+  }
+  parts.push(text.slice(at));
+  const d = el('dialog', { class: 'imp-dlg', 'aria-labelledby': 'imp-dlg-h' },
+    el('div', { style: 'display:grid;gap:14px;padding:18px 16px' },
+      el('div', { style: 'display:flex;gap:10px;align-items:center;justify-content:space-between' }, el('h2', { id: 'imp-dlg-h', style: 'margin:0;font-size:22px', text: LAW.page }),
+        el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => d.close() }, 'Schließen')),
+      unsaved ? el('p', { class: 'warn', role: 'status', style: 'margin:0', text: 'Noch nicht gespeichert. Auf der Seite steht noch der bisherige Stand.' }) : null,
+      text ? el('div', { class: 'card imp-text', translate: 'no', style: 'white-space:pre-line;line-height:1.55;overflow-wrap:anywhere;margin:0' }, ...parts)
+        : el('p', { class: 'help', text: LAW.page === 'Impressum' ? 'Für diese Seiten ist noch kein Impressum hinterlegt.' : 'Für diese Seiten sind noch keine Kontaktangaben hinterlegt.' }),
+      text && form ? el('p', { class: 'help', text: 'Darunter steht auf der Seite das Kontaktformular.' }) : null));
+  const y = scrollY;
+  d.addEventListener('click', e => { if (e.target === d) d.close(); }); // Klick neben das Fenster
+  addEventListener('hashchange', () => d.close(), { once: true });
+  d.addEventListener('close', () => { d.remove(); $('imp-preview')?.focus({ preventScroll: true }); if (/^#\/einstellungen\/impressum/.test(location.hash)) scrollTo(0, y); });
+  document.body.append(d); d.showModal();
 }
 /** Kontaktformular unter dem Impressum: Empfangsadresse (Versand über den eingerichteten E-Mail-Versand). */
 function contactBox() {
@@ -790,7 +818,7 @@ function contactBox() {
   const btn = el('button', { class: 'btn btn-soft', type: 'button', disabled: true, onclick: async () => {
     btn.disabled = true;
     try { const r = await api('admin/impressum', { contact: inp.value.trim() }); impContact = r.contact || ''; impMail = !!r.mail;
-      toast(!impContact ? 'Empfangsadresse entfernt – kein Kontaktformular mehr.' : impMail ? 'Gespeichert – das Kontaktformular steht jetzt unter dem Impressum.' : 'Gespeichert. Das Formular erscheint, sobald der E-Mail-Versand eingerichtet ist.', 7000); rerenderSettings(); }
+      toast(!impContact ? 'Empfangsadresse entfernt. Es gibt kein Kontaktformular mehr.' : impMail ? 'Gespeichert. Das Kontaktformular steht jetzt unter dem Impressum.' : 'Gespeichert. Das Formular erscheint, sobald der E-Mail-Versand eingerichtet ist.', 7000); rerenderSettings(); }
     catch (e) { btn.disabled = false; needField(inp, e.message); }
   } }, 'Speichern');
   inp.addEventListener('input', () => { btn.disabled = inp.value.trim() === impContact; });
@@ -799,9 +827,9 @@ function contactBox() {
     el('h3', { style: 'margin:0;font-size:16px', text: 'Kontaktformular' }),
     el('p', { class: 'help', text: 'Steht hier eine Empfangsadresse, erscheint unter dem Impressum ein Kontaktformular. Nachrichten gehen über den eingerichteten E-Mail-Versand an diese Adresse; „Antworten“ geht direkt an die Person, die geschrieben hat. Gespeichert wird nichts. Das Formular zählt als zweiter schneller Kontaktweg neben der E-Mail-Adresse im Impressum.' }),
     el('div', { style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' }, el('div', { style: 'flex:1 1 260px' }, inp), btn),
-    !impMail ? el('div', { role: 'note', style: 'background:var(--warn-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (⚙️ Einstellungen › System › E-Mail-Versand) – bis dahin gibt es kein Kontaktformular. Dann gehören eine E-Mail-Adresse und ein zweiter schneller Kontaktweg, z. B. eine Telefonnummer, direkt ins Impressum.' })
+    !impMail ? el('div', { role: 'note', style: 'background:var(--warn-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Der E-Mail-Versand ist noch nicht eingerichtet (Einstellungen › System › E-Mail-Versand). Bis dahin gibt es kein Kontaktformular. Dann gehören eine E-Mail-Adresse und ein zweiter schneller Kontaktweg, z. B. eine Telefonnummer, direkt ins Impressum.' })
       : live ? el('p', { class: 'help', text: '✓ Das Kontaktformular steht unter dem Impressum.' })
-      : !impContact ? el('p', { class: 'help', text: 'Ohne Empfangsadresse gibt es kein Formular – dann gehört ein zweiter schneller Kontaktweg (z. B. Telefonnummer) direkt ins Impressum.' }) : null);
+      : !impContact ? el('p', { class: 'help', text: 'Ohne Empfangsadresse gibt es kein Formular. Dann gehört ein zweiter schneller Kontaktweg (z. B. Telefonnummer) direkt ins Impressum.' }) : null);
 }
 function timeCard() {
   const cur = (status && status.timeFormat) === '12h' ? '12h' : '24h';
@@ -813,7 +841,7 @@ function timeCard() {
   };
   return el('div', { class: 'card', style: 'display:grid;gap:12px' },
     el('h2', { style: 'margin:0;font-size:18px', text: 'Zeitformat' }),
-    el('p', { class: 'help', text: 'So stehen Uhrzeiten auf allen Seiten und in den Mails – für alle, in beiden Sprachen.' }),
+    el('p', { class: 'help', text: 'So stehen Uhrzeiten für alle auf allen Seiten und in den Mails, in beiden Sprachen.' }),
     el('div', { role: 'radiogroup', 'aria-label': 'Zeitformat', style: 'display:flex;gap:10px;flex-wrap:wrap' },
       opt('24h', '24 Stunden', '21:00'), opt('12h', '12 Stunden (AM/PM)', '9:00 PM')),
     el('p', { class: 'help', text: 'Eingabefelder für Uhrzeiten bleiben bei 24 Stunden. Texte, die ihr selbst schreibt, ändert die App nicht.' }));
@@ -824,7 +852,7 @@ const MAIL_WAYS = [
   { kind: 'smtp', title: 'Eigenes Postfach (SMTP)', sub: 'Ein vorhandenes Postfach, auch das eures Vereins oder Webhosters. Die Mails kommen von dieser Adresse. Etwa 5 Minuten.' },
   { kind: 'brevo', title: 'Brevo', sub: 'Versanddienst mit Servern in der EU. Gratis bis 300 Mails am Tag, gute Zustellung. Konto anlegen und Absender bestätigen, etwa 10 Minuten.' },
   { kind: 'mailjet', title: 'Mailjet', sub: 'Versanddienst aus Frankreich. Gratis bis 200 Mails am Tag (6.000 im Monat). Konto anlegen und Absender bestätigen, etwa 10 Minuten.' },
-  { kind: 'mailgun', title: 'Mailgun', sub: 'Versanddienst mit EU-Region. Gratis bis 100 Mails am Tag. Braucht eine eigene Domain mit DNS-Einträgen – eher für Erfahrene.' },
+  { kind: 'mailgun', title: 'Mailgun', sub: 'Versanddienst mit EU-Region. Gratis bis 100 Mails am Tag. Braucht eine eigene Domain mit DNS-Einträgen, eher für Erfahrene.' },
   { kind: 'appsscript', title: 'Google-Konto (Apps Script)', sub: 'Ein kleines Skript in eurem Google-Konto. Kostenlos, etwa 100 Mails am Tag. Die Mails kommen von dieser Gmail-Adresse. Etwa 10 Minuten.' },
 ];
 /** Postfächer mit bekannten Servern (Angaben aus den Hilfeseiten der Anbieter). lock: Absender = Benutzername. */
@@ -836,7 +864,7 @@ const SMTP_PRESETS = {
     steps: ['Bei WEB.DE einloggen › E-Mail › Einstellungen › „POP3/IMAP Abruf“ › Haken bei „POP3 und IMAP Zugriff erlauben“ setzen und speichern. Ohne diesen Haken lehnt WEB.DE die Anmeldung ab.'],
     links: [['WEB.DE-Hilfe: POP3/IMAP freischalten', 'https://hilfe.web.de/pop-imap/index.html']] },
   tonline: { name: 'T-Online (Telekom)', host: 'securesmtp.t-online.de', port: 465, security: 'tls', lock: true, user: 'deine T-Online-Adresse', pass: 'das „Passwort für E-Mail-Programme“',
-    steps: ['Im Telekom-Kundencenter ein „Passwort für E-Mail-Programme“ anlegen – das ist ein eigenes Passwort, nicht das normale Login-Passwort.'],
+    steps: ['Lege im Telekom-Kundencenter ein „Passwort für E-Mail-Programme“ an. Das ist ein eigenes Passwort, nicht das normale Login-Passwort.'],
     links: [['Telekom-Hilfe: E-Mail-Server', 'https://www.telekom.de/hilfe/festnetz-internet-tv/e-mail/e-mail-server-e-mail-protokolle-und-e-mail-einrichtung/wichtige-server-der-telekom']] },
   gmail: { name: 'Gmail', host: 'smtp.gmail.com', port: 465, security: 'tls', lock: true, perDay: 400, user: 'deine Gmail-Adresse', pass: 'ein App-Passwort (16 Zeichen)',
     steps: ['Im Google-Konto die „Bestätigung in zwei Schritten“ einschalten (ohne sie gibt es keine App-Passwörter).', 'Unter myaccount.google.com/apppasswords ein App-Passwort anlegen (Name z. B. „Con-Verwaltung“) und die 16 Zeichen kopieren. Das normale Gmail-Passwort funktioniert hier nicht.'],
@@ -850,14 +878,14 @@ const SMTP_PRESETS = {
       'Proton ist nicht für Massenmails gedacht und begrenzt sie je nach Konto. Für viele Einladungen und Rundmails ist ein Versanddienst wie Brevo die bessere Wahl.'],
     links: [['Proton-Hilfe: SMTP-Token anlegen', 'https://proton.me/de/support/smtp-submission'], ['Proton-Hilfe: Versandgrenzen', 'https://proton.me/de/support/email-sending-limits']] },
   other: { name: 'Anderer Anbieter', host: '', port: 465, security: 'tls', lock: false, user: 'Benutzername (meist die E-Mail-Adresse)', pass: 'Passwort des Postfachs',
-    steps: ['Die Daten stehen in der Hilfe deines Anbieters unter „SMTP“, „Postausgangsserver“ oder „E-Mail-Programm einrichten“ – z. B. IONOS: smtp.ionos.de, STRATO: smtp.strato.de, mailbox.org: smtp.mailbox.org. Port 465 heißt „SSL/TLS“, Port 587 heißt „STARTTLS“.'],
+    steps: ['Die Daten stehen in der Hilfe deines Anbieters unter „SMTP“, „Postausgangsserver“ oder „E-Mail-Programm einrichten“, z. B. IONOS: smtp.ionos.de, STRATO: smtp.strato.de, mailbox.org: smtp.mailbox.org. Port 465 heißt „SSL/TLS“, Port 587 heißt „STARTTLS“.'],
     links: [] },
 };
 const SERVICE_GUIDES = {
   brevo: { name: 'Brevo', steps: [
     ['Konto anlegen', 'Unter ', ['brevo.com', 'https://www.brevo.com/de/'], ' kostenlos registrieren (Gratis-Tarif reicht). Brevo prüft neue Konten kurz, bevor sie versenden dürfen.'],
-    ['Absender bestätigen', 'In Brevo oben rechts beim Konto › „Absender, Domains & dedizierte IPs“ › „Absender“ › „Absender hinzufügen“: Name und Adresse eintragen (z. B. orga@eure-con.de) und den Link in der Bestätigungsmail anklicken. Mit eigener Domain dort zusätzlich die Domain „authentifizieren“ – dann landen weniger Mails im Spam.'],
-    ['API-Schlüssel erzeugen', 'In Brevo unter ', ['SMTP & API › API-Schlüssel', 'https://app.brevo.com/settings/keys/api'], ' (nach der Anmeldung) › „Einen neuen API-Schlüssel generieren“, Name z. B. „Con-Verwaltung“, den Schlüssel (beginnt mit xkeysib-) gleich kopieren – er wird nur einmal angezeigt.'],
+    ['Absender bestätigen', 'In Brevo oben rechts beim Konto › „Absender, Domains & dedizierte IPs“ › „Absender“ › „Absender hinzufügen“: Name und Adresse eintragen (z. B. orga@eure-con.de) und den Link in der Bestätigungsmail anklicken. Mit eigener Domain dort zusätzlich die Domain „authentifizieren“. Dann landen weniger Mails im Spam.'],
+    ['API-Schlüssel erzeugen', 'In Brevo unter ', ['SMTP & API › API-Schlüssel', 'https://app.brevo.com/settings/keys/api'], ' (nach der Anmeldung) › „Einen neuen API-Schlüssel generieren“, Name z. B. „Con-Verwaltung“, den Schlüssel (beginnt mit xkeysib-) gleich kopieren. Er wird nur einmal angezeigt.'],
   ], help: ['Brevo-Hilfe', 'https://help.brevo.com/hc/de'] },
   mailjet: { name: 'Mailjet', steps: [
     ['Konto anlegen', 'Unter ', ['mailjet.com', 'https://www.mailjet.com/de/'], ' kostenlos registrieren (Gratis-Tarif). Die Adresse, mit der du dich registrierst, ist meist gleich als Absender bestätigt.'],
@@ -908,7 +936,9 @@ async function renderMailSetup(main) {
   const checkRelay = async () => {
     if (!hasRelay() || relay === 'laeuft') return; // i18n-ok: Zustand
     relay = 'laeuft'; drawRelay(); // i18n-ok: Zustand
+    const shortest = new Promise(done => setTimeout(done, 500));
     try { relay = await api('admin/mail/pruefen', {}); } catch (x) { relay = { checked: true, ok: false, error: x.message }; }
+    await shortest;
     if (relay.ok && appsSecretNew) { appsSecretNew = false; sessionStorage.removeItem(PENDING); appsSecret = gen(); draw(); }
     drawRelay();
   };
@@ -963,23 +993,23 @@ async function renderMailSetup(main) {
     const nameAndFrom = (lockFrom) => [
       lbl('Absendername', bind('fromName', inp('z. B. Orga Würfelcon', 'text', f.fromName)), 'So steht es im Posteingang der Empfänger.'),
       lbl('Absenderadresse', (() => { const i = bind('from', inp('orga@eure-con.de', 'email', f.from)); i.id = 'mail-from'; if (lockFrom) { i.readOnly = true; i.style.opacity = '.75'; } return i; })(),
-        lockFrom ? 'Gleich deiner Adresse beim Anbieter – eine andere Absenderadresse lehnt der Anbieter ab.' : f.kind === 'smtp' ? 'Muss zum Postfach passen, sonst lehnt der Server ab.' : 'Diese Adresse muss beim Anbieter bestätigt sein.'),
+        lockFrom ? 'Gleich deiner Adresse beim Anbieter. Eine andere Absenderadresse lehnt der Anbieter ab.' : f.kind === 'smtp' ? 'Muss zum Postfach passen, sonst lehnt der Server ab.' : 'Diese Adresse muss beim Anbieter bestätigt sein.'),
     ];
     // „gespeichert“ nur, solange Server/Benutzer bzw. Schlüssel/Domain wie gespeichert sind (sonst neu eingeben)
     const sameTarget = cur.configured && cur.kind === f.kind && cur.hasSecret && (f.kind === 'smtp' ? cur.host === f.host && Number(cur.port) === Number(f.port) && cur.user === f.user
       : f.kind === 'mailjet' ? cur.apiKey === f.apiKey : f.kind === 'mailgun' ? cur.domain === f.domain : true);
-    const secretInput = (label, ph) => lbl(label, bind('secret', inp(sameTarget ? '•••••••• (gespeichert – leer lassen, um es zu behalten)' : ph, 'password', f.secret)),
-      cur.configured && cur.kind === f.kind && cur.hasSecret && !sameTarget ? 'Server, Benutzer oder Schlüssel geändert – bitte neu eingeben.' : null);
+    const secretInput = (label, ph) => lbl(label, bind('secret', inp(sameTarget ? '•••••••• (gespeichert, leer lassen, um es zu behalten)' : ph, 'password', f.secret)),
+      cur.configured && cur.kind === f.kind && cur.hasSecret && !sameTarget ? 'Server, Benutzer oder Schlüssel geändert. Bitte gib es neu ein.' : null);
     if (f.kind === 'appsscript') return appsScriptSteps(err);
     if (f.kind === 'smtp') {
       const pr = SMTP_PRESETS[f.preset] || SMTP_PRESETS.other;
       const sel = el('select', { style: field, onchange: e => { pickPreset(e.target.value); draw(); } }, Object.entries(SMTP_PRESETS).map(([k, q]) => el('option', { value: k, selected: f.preset === k ? true : null, text: q.name })));
       if (!f.host && pr.host) { f.host = pr.host; f.port = pr.port; f.security = pr.security; }
       const port = el('select', { style: field, onchange: e => { f.port = Number(e.target.value); f.security = f.port === 465 ? 'tls' : 'starttls'; } },
-        [[465, '465 – SSL/TLS'], [587, '587 – STARTTLS']].map(([v, t]) => el('option', { value: v, selected: Number(f.port) === v ? true : null, text: t })));
+        [[465, '465 · SSL/TLS'], [587, '587 · STARTTLS']].map(([v, t]) => el('option', { value: v, selected: Number(f.port) === v ? true : null, text: t })));
       return [
         step(2, 'Postfach vorbereiten', lbl('Anbieter', sel), ...pr.steps.map(t => p(t)), pr.links.length ? p(...pr.links.flatMap((l, i) => [i ? ' · ' : '', l])) : null,
-          pr.steps.length ? null : p('Hier ist nichts vorzubereiten – weiter mit Schritt 3.')),
+          pr.steps.length ? null : p('Hier ist nichts vorzubereiten. Weiter mit Schritt 3.')),
         step(3, 'Zugangsdaten eintragen',
           f.preset === 'other' ? lbl('Name des Anbieters', (() => { const i = bind('label', inp('z. B. IONOS', 'text', f.label)); i.maxLength = 40; return i; })(), 'Freiwillig, nur zur Übersicht: So siehst du später, über wen die Mails laufen.') : null,
           lbl('Postausgangsserver (SMTP)', bind('host', inp('z. B. smtp.example.de', 'text', f.host)), f.preset === 'other' ? null : 'Für ' + pr.name + ' schon eingetragen.'),
@@ -1011,18 +1041,18 @@ async function renderMailSetup(main) {
     return [
       step(2, 'Code kopieren',
         hasRelay() ? el('div', { role: 'note', style: 'background:var(--gold-soft);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45', text: 'Schon eingerichtet. Zum Aktualisieren: Code kopieren, im Skript ersetzen und dort als neue Version bereitstellen. Danach in Schritt 3 auf „Verbindung prüfen“ tippen. Speichern musst du nichts.' })
-          : p('Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster – nicht weitergeben.'),
+          : p('Dieser Code enthält deinen persönlichen Schlüssel. Er bleibt nur in diesem Fenster. Gib ihn nicht weiter.'),
         template ? code : p('Der Code ließ sich nicht laden. Bitte die Seite neu laden.'),
         el('div', { class: 'row', style: 'justify-content:flex-start' },
           b('Code kopieren', 'btn-primary', async () => { const text = code.value; if (await window.CV.copy(text)) { toast('Code kopiert.'); } else { code.select(); toast('Bitte markierten Code kopieren.'); } await useNewSecret(); }),
-          b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); useNewSecret(); fill(); toast('Neuer Schlüssel – bitte den Code erneut kopieren.'); }))),
+          b('Neuen Schlüssel erzeugen', 'btn-ghost', () => { appsSecret = gen(); useNewSecret(); fill(); toast('Neuer Schlüssel. Bitte kopiere den Code erneut.'); }))),
       step(3, 'In Google Apps Script einfügen und bereitstellen',
-        p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen – das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.'),
+        p('Mit dem Google-Konto ', ['script.google.com/create', 'https://script.google.com/create'], ' öffnen. Das legt ein neues Projekt an. Oben links den Namen anklicken und z. B. „Con-Verwaltung Mail“ nennen.'),
         p('Im Editor alles markieren und löschen, den kopierten Code einfügen und speichern (Disketten-Symbol oder Strg+S).'),
-        hasRelay() ? p('Gibt es das Skript schon: „Bereitstellen“ › „Bereitstellungen verwalten“ › Stift-Symbol › Version „Neue Version“ – dann bleibt die Web-App-URL gleich.') : null,
+        hasRelay() ? p('Gibt es das Skript schon: „Bereitstellen“ › „Bereitstellungen verwalten“ › Stift-Symbol › Version „Neue Version“. Dann bleibt die Web-App-URL gleich.') : null,
         hasRelay() ? el('div', { class: 'row', style: 'justify-content:flex-start' }, b('Verbindung prüfen', 'btn-soft', () => { checkRelay().then(() => relayBox.scrollIntoView({ block: 'center' })); })) : null,
         p('Oben rechts „Bereitstellen“ › „Neue Bereitstellung“. Beim Zahnrad neben „Typ auswählen“ „Web-App“ wählen. „Ausführen als: Ich“ und „Wer hat Zugriff: Jeder“ einstellen › „Bereitstellen“.'),
-        p('Google fragt einmal nach Berechtigungen: „Zugriff autorisieren“, Konto wählen. Erscheint „Google hat diese App nicht überprüft“: „Erweitert“ › „Zu Con-Verwaltung Mail wechseln (unsicher)“ – das ist dein eigenes Skript – und „Zulassen“.'),
+        p('Google fragt einmal nach Berechtigungen: „Zugriff autorisieren“, Konto wählen. Erscheint „Google hat diese App nicht überprüft“: „Erweitert“ › „Zu Con-Verwaltung Mail wechseln (unsicher)“ (das ist dein eigenes Skript) und „Zulassen“.'),
         p('Zum Schluss die Web-App-URL kopieren (sie endet auf /exec).')),
       step(4, 'Web-App-URL eintragen', lbl('Web-App-URL', url), p('Nach jeder Änderung am Skript braucht es eine neue Bereitstellung („Bereitstellungen verwalten“ › Version „Neu“).')),
     ];
@@ -1032,17 +1062,17 @@ async function renderMailSetup(main) {
     per.min = 1; per.max = 5000; per.addEventListener('input', () => { f.perDay = per.value; perDayTouched = true; });
     const preset = f.kind === 'smtp' ? (f.preset !== 'other' && SMTP_PRESETS[f.preset]?.name || f.label.trim() || 'dein Postfach') : KIND_NAME[f.kind];
     return step(n, 'Wie viele Mails am Tag?', lbl('Höchstens so viele Mails am Tag', per,
-      'Vorschlag für ' + preset + ': ' + defaultPerDay() + (f.kind === 'smtp' ? ' (die Grenzen der Postfach-Anbieter sind meist nicht veröffentlicht – lieber vorsichtig)' : f.kind === 'appsscript' ? ' (Google erlaubt mit einem normalen Konto etwa 100 Mails am Tag)' : ' (Gratis-Tarif laut Anbieter, Stand Dezember 2026 – bitte beim Anbieter prüfen)') + '. Darüber warten Rundmails und Einladungen bis zum nächsten Tag; ein Teil bleibt immer für Bestätigungen und Zusagen frei.'),
+      'Vorschlag für ' + preset + ': ' + defaultPerDay() + (f.kind === 'smtp' ? ' (die Grenzen der Postfach-Anbieter sind meist nicht veröffentlicht, also lieber vorsichtig)' : f.kind === 'appsscript' ? ' (Google erlaubt mit einem normalen Konto etwa 100 Mails am Tag)' : ' (Gratis-Tarif laut Anbieter, Stand Dezember 2026; bitte beim Anbieter prüfen)') + '. Darüber warten Rundmails und Einladungen bis zum nächsten Tag; ein Teil bleibt immer für Bestätigungen und Zusagen frei.'),
       b('Vorschlag übernehmen', 'btn-ghost', () => { f.perDay = defaultPerDay(); perDayTouched = false; per.value = f.perDay; }));
   }
   function testStep(err) {
     const n = f.kind === 'appsscript' ? 6 : 5, to = inp('Deine E-Mail-Adresse für den Test', 'email');
     return step(n, 'Testen und speichern',
-      p('Erst eine Testmail schicken – wenn sie ankommt, speichern. Bis dahin bleibt der bisherige Versand, wie er ist.'),
+      p('Schicke erst eine Testmail. Wenn sie ankommt, speichere. Bis dahin bleibt der bisherige Versand, wie er ist.'),
       err,
       el('div', { class: 'row', style: 'justify-content:flex-start' }, to, b('Testmail senden', 'btn-soft', async e => {
         err.textContent = ''; e.target.disabled = true;
-        try { const body = payload(); await api('admin/mail/test', { to: to.value.trim(), candidate: body }); lastTested = tested(body); toast('Testmail verschickt – bitte Posteingang (und Spam-Ordner) prüfen. Kommt sie an: Speichern.', 7000); }
+        try { const body = payload(); await api('admin/mail/test', { to: to.value.trim(), candidate: body }); lastTested = tested(body); toast('Testmail verschickt. Bitte prüfe Posteingang (und Spam-Ordner). Kommt sie an: Speichern.', 7000); }
         catch (x) { err.textContent = x.message; } finally { e.target.disabled = false; }
       })),
       el('div', { class: 'row', style: 'justify-content:flex-start' },
@@ -1050,7 +1080,7 @@ async function renderMailSetup(main) {
           err.textContent = '';
           const body = payload();
           if (tested(body) !== lastTested && !confirm('Mit diesen Angaben wurde noch keine Testmail verschickt. Trotzdem speichern?\n\nKlappt der Versand nicht, gehen Anmeldebestätigungen und Zusagen nicht raus.')) return;
-          try { const r = await api('admin/mail', body); toast(r.perDay === 1 ? 'Gespeichert – Versand über ' + mailName(body) + ', höchstens eine Mail am Tag.' : 'Gespeichert – Versand über ' + mailName(body) + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; relay = null; drawRelay(); draw(); }
+          try { const r = await api('admin/mail', body); toast(r.perDay === 1 ? 'Gespeichert. Versand über ' + mailName(body) + ', höchstens eine Mail am Tag.' : 'Gespeichert. Versand über ' + mailName(body) + ', höchstens ' + r.perDay + ' Mails am Tag.', 6000); cur = await api('admin/mail'); perDayTouched = true; appsSecretNew = false; sessionStorage.removeItem(PENDING); f.secret = ''; relay = null; drawRelay(); draw(); }
           catch (x) { err.textContent = x.message; }
         }),
         cur.configured ? b('E-Mail-Versand ausschalten', 'btn-ghost', async () => {
@@ -1120,7 +1150,7 @@ $('login-form').addEventListener('submit', async ev => {
     const r = await api('admin/login', { username: $('login-user').value.trim() || undefined, password: $('login-pw').value, code: $('login-code').value.trim() || undefined });
     if (r.need2fa) { $('login-code-f').hidden = false; $('login-err').textContent = ''; $('login-code').focus(); return; }
     adminToken = r.token; store.set(KEY_ADMIN, adminToken); store.set(KEY_USER, r.username || ''); $('login-dlg').close();
-    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus – bitte auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang neu einrichten.' : 'Angemeldet.'); await load();
+    toast(r.recovered ? 'Angemeldet mit dem Wiederherstellungscode. Die Zwei-Faktor-Anmeldung ist jetzt aus. Bitte richte sie auf der Startseite unter Einstellungen › Zugang & Konten › Dein Admin-Zugang neu ein.' : 'Angemeldet.'); await load();
   } catch (e) { $('login-err').textContent = e.message; }
   finally { b.disabled = false; }
 });
@@ -1173,11 +1203,11 @@ async function renderInvite(main, token, gone) {
   const pw = el('input', { type: 'password', id: 'i-pw', autocomplete: 'new-password', required: true });
   const pw2 = el('input', { type: 'password', id: 'i-pw2', autocomplete: 'new-password', required: true });
   const go = el('button', { class: 'btn btn-primary', type: 'submit', text: 'Zugang anlegen' });
-  const other = adminToken ? el('div', { class: 'err', text: 'Auf diesem Gerät ist schon jemand als Admin angemeldet' + (store.get(KEY_USER) ? ' („' + store.get(KEY_USER) + '“)' : '') + '. Dieser Link ist für „' + info.username + '“ – wer ihn annimmt, ist danach hier als „' + info.username + '“ angemeldet.' }) : null;
+  const other = adminToken ? el('div', { class: 'err', text: 'Auf diesem Gerät ist schon jemand als Admin angemeldet' + (store.get(KEY_USER) ? ' („' + store.get(KEY_USER) + '“)' : '') + '. Dieser Link ist für „' + info.username + '“. Wer ihn annimmt, ist danach hier als „' + info.username + '“ angemeldet.' }) : null;
   const until = new Date(info.expiresMs).toLocaleString((window.CV?.locale || 'de-DE'), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   const form = el('form', { class: 'card', novalidate: true },
     el('h2', { style: 'margin:0', text: 'Admin-Zugang einrichten' }),
-    el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'Con-Verwaltung') + '“ eingeladen. Lege dein eigenes Passwort fest – danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),
+    el('p', { class: 'help', text: 'Du wurdest als Admin für „' + (info.instanceName || 'Con-Verwaltung') + '“ eingeladen. Lege dein eigenes Passwort fest, danach bist du angemeldet. Der Link gilt einmal, bis ' + until + ' Uhr.' }),
     other, err,
     el('div', { class: 'f' }, el('label', { for: 'i-user', text: 'Dein Benutzername' }), user, el('p', { class: 'help', text: 'Damit meldest du dich künftig an (später änderbar).' })),
     el('div', { class: 'f' }, el('label', { for: 'i-pw', text: 'Passwort' }), pw, el('p', { class: 'help', text: 'Mindestens 10 Zeichen.' })),
@@ -1218,7 +1248,7 @@ async function renderFeedback(main) {
   const field = (label, input, help) => el('div', { class: 'f' }, el('label', { text: label }), input, help ? el('p', { class: 'help', text: help }) : null);
   const style = 'width:100%;border-radius:12px;border:1px solid var(--border-strong);background:var(--field);color:var(--text);padding:10px 12px;font-size:16px;font-family:inherit';
   const text = el('textarea', { rows: 8, maxlength: 5000, style: style + ';min-height:180px;line-height:1.45', 'aria-label': 'Beschreibung' });
-  const sender = el('input', { type: 'text', maxlength: 120, value: store.get(KEY_SENDER) || (status && status.instanceName) || '', placeholder: 'z. B. Anna Schmidt, Spieleverein Musterstadt – Spiele-Con 2027', style: style + ';min-height:44px', 'aria-label': 'Absender und Con', autocomplete: 'off' });
+  const sender = el('input', { type: 'text', maxlength: 120, value: store.get(KEY_SENDER) || (status && status.instanceName) || '', placeholder: 'z. B. Anna Schmidt, Spieleverein Musterstadt · Spiele-Con 2027', style: style + ';min-height:44px', 'aria-label': 'Absender und Con', autocomplete: 'off' });
   const email = el('input', { type: 'email', maxlength: 200, value: store.get(KEY_FBMAIL) || '', placeholder: 'z. B. anna@example.org', style: style + ';min-height:44px', 'aria-label': 'E-Mail für Antworten (freiwillig)', autocomplete: 'email' });
   const device = el('input', { type: 'text', maxlength: 300, value: deviceGuess(), style: style + ';min-height:44px', 'aria-label': 'Gerät und Browser' });
   const hint = el('p', { class: 'help', style: 'margin:0' });
@@ -1227,7 +1257,7 @@ async function renderFeedback(main) {
     radios.replaceChildren(...[['bug', '🐞', 'Fehler melden'], ['feature', '💡', 'Wunsch / Idee']].map(([k, ic, t]) =>
       el('button', { type: 'button', class: 'btn btn-sm ' + (kind === k ? 'btn-primary' : 'btn-ghost'), 'aria-pressed': String(kind === k), onclick: () => { kind = k; sync(); } }, ico(ic), ' ', el('span', { text: t }))));
     hint.textContent = kind === 'bug'
-      ? 'Bitte möglichst genau: Was hast du gemacht (Schritt für Schritt), was ist passiert, was hättest du erwartet? Wo genau (Seite, Bereich)? Gibt es eine Fehlermeldung – dann gern wörtlich. Und unbedingt das Gerät mit Browser angeben (unten schon vorausgefüllt).'
+      ? 'Bitte möglichst genau: Was hast du gemacht (Schritt für Schritt), was ist passiert, was hättest du erwartet? Wo genau (Seite, Bereich)? Gibt es eine Fehlermeldung? Dann gern wörtlich. Und unbedingt das Gerät mit Browser angeben (unten schon vorausgefüllt).'
       : 'Was soll die Con-Verwaltung können, und wofür braucht ihr das? Ein kurzes Beispiel aus eurer Con hilft sehr.';
     text.placeholder = kind === 'bug' ? 'z. B. Verwaltung › Zimmerplan: Nach dem Zuweisen von Zimmer AH 101 springt die Liste nach oben und …' : 'z. B. Beim Essensplan wäre es praktisch, wenn …';
   };
@@ -1258,7 +1288,7 @@ async function renderFeedback(main) {
     field('Absender / Con', sender, 'Damit klar ist, von wem die Meldung kommt: dein Name bzw. Verein und um welche Con es geht. Vorausgefüllt mit dem Namen dieser Seite.'),
     field('E-Mail für Antworten (freiwillig)', email, 'Damit wir dir direkt antworten können, z. B. bei Rückfragen. Ohne Angabe bekommst du keine Antwort.'),
     field('Beschreibung', text),
-    field('Gerät und Browser', device, 'Vorausgefüllt aus deinem Browser – bitte ergänzen, z. B. „iPhone 13, iOS 18, Safari“ oder „Pinnwand als App auf dem Home-Bildschirm“.'),
+    field('Gerät und Browser', device, 'Vorausgefüllt aus deinem Browser. Bitte ergänzen, z. B. „iPhone 13, iOS 18, Safari“ oder „Pinnwand als App auf dem Home-Bildschirm“.'),
     el('div', { class: 'row', style: 'justify-content:flex-start' }, send)));
   try { const v = sessionStorage.getItem('cv.meldung'); if (v) { text.value = v + '\n\n'; sessionStorage.removeItem('cv.meldung'); } } catch { /* ohne Vorlage */ } // aus „Störungen“
   text.focus();

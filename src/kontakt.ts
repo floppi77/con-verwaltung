@@ -51,7 +51,7 @@ export async function sendContact(req: Request, env: Env) {
   const name = String(b.name ?? '').replace(/\s+/g, ' ').trim(), email = String(b.email ?? '').trim();
   const message = String(b.message ?? '').replace(/\r\n?/g, '\n').trim();
   if (!name || name.length > 80) fail(400, 'Bitte deinen Namen angeben (höchstens 80 Zeichen).');
-  if (!EMAIL_RE.test(email) || email.length > 200) fail(400, 'Bitte eine gültige E-Mail-Adresse angeben – sonst können wir nicht antworten.');
+  if (!EMAIL_RE.test(email) || email.length > 200) fail(400, 'Bitte gib eine gültige E-Mail-Adresse an, sonst können wir nicht antworten.');
   if (message.length < 5) fail(400, 'Bitte eine Nachricht schreiben.');
   if (message.length > KONTAKT_MAX) fail(400, 'Die Nachricht ist zu lang (höchstens ' + KONTAKT_MAX + ' Zeichen).');
   if (isDemo(env)) return json({ ok: true, demo: true }); // Demo: nichts verschicken, nichts speichern

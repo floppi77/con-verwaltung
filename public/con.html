@@ -1108,7 +1108,7 @@
   <section class="con-over" id="con-over" hidden>
     <div class="big" aria-hidden="true">🎉</div>
     <h2 id="con-over-h" translate="no">Die Con ist vorbei</h2>
-    <p>Danke fürs Mitspielen! In der Statistik siehst du, was an diesem Wochenende alles auf den Tisch kam – und wer mit wem gespielt hat.</p>
+    <p>Danke fürs Mitspielen! In der Statistik siehst du, was an diesem Wochenende alles auf den Tisch kam und wer mit wem gespielt hat.</p>
     <button type="button" class="btn btn-primary" id="over-stats"><svg class="i"><use href="#i-chart"/></svg>Statistik ansehen</button>
   </section>
   <div class="summary">
@@ -1155,7 +1155,7 @@
       <div class="f" id="multi-f" hidden>
         <label class="switch"><span><b>Dauerspiel über mehrere Tage</b><small>Z. B. Schnitzeljagd oder Kennenlern-Bingo: steht an jedem Tag oben auf der Pinnwand, bis es endet.</small></span><input type="checkbox" id="multi"></label>
         <div class="until" id="multi-until" hidden><span class="lbl" id="bis-l">Läuft bis</span>
-          <div class="until-row"><select id="bis-tag" aria-label="Läuft bis – Tag"></select><input type="text" id="bis-uhrzeit" value="18:00" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-label="Läuft bis – Uhrzeit"></div></div></div>
+          <div class="until-row"><select id="bis-tag" aria-label="Läuft bis: Tag"></select><input type="text" id="bis-uhrzeit" value="18:00" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="HH:MM" aria-label="Läuft bis: Uhrzeit"></div></div></div>
       <div class="f" id="dauer-f"><label for="dauer">Spieldauer <span class="dur-val" id="dauer-val" translate="no">ca. 2 Std.</span></label>
         <input type="range" id="dauer" class="dur" min="30" max="300" step="30" value="120" aria-describedby="dauer-help">
         <div class="dur-scale" aria-hidden="true"><span>½</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5+ Std.</span></div>
@@ -1181,7 +1181,7 @@
         <div class="name2"><div class="f"><label for="ersteller" id="ersteller-l">Dein Name</label><input type="text" id="ersteller" maxlength="12" placeholder="z. B. Chris S. (max. 12 Zeichen)" required autocomplete="off"></div>
           <div class="f" id="ersteller-last-f" hidden><label for="ersteller-last">Nachname</label><input type="text" id="ersteller-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
         <span class="help name-help" id="ersteller-help" hidden></span>
-        <div class="f" id="ersteller-pin-f"><label for="erstellernick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="erstellernick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="erstellerpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="erstellerpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
+        <div class="f" id="ersteller-pin-f"><label for="erstellernick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="erstellernick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="erstellerpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="erstellerpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder. Merk sie dir gut!</span></div>
         <label class="switch"><span><b>Ich spiele selbst mit</b><small>Du belegst dann einen der Plätze.</small></span><input type="checkbox" id="mitspielen" checked></label>
         <div class="f" id="creator-comment"><label for="kommentar">Dein Kommentar <span class="opt">(optional)</span></label><textarea id="kommentar" maxlength="200" rows="2" placeholder="z. B. Ich bringe das Spiel mit."></textarea></div>
       </div>
@@ -1201,7 +1201,7 @@
       <div class="name2"><div class="f"><label for="joinname" id="joinname-l">Dein Name</label><input type="text" id="joinname" maxlength="12" required placeholder="z. B. Chris S. (max. 12 Zeichen)" autocomplete="off"></div>
         <div class="f" id="joinname-last-f" hidden><label for="joinname-last">Nachname</label><input type="text" id="joinname-last" maxlength="30" autocomplete="off" placeholder="z. B. Albers"></div></div>
       <span class="help name-help" id="joinname-help" hidden></span>
-      <div class="f" id="join-pin-f"><label for="joinnick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder – gut merken!</span></div>
+      <div class="f" id="join-pin-f"><label for="joinnick" class="nick-l">Nickname <span class="opt">(optional, max. 8 Zeichen)</span></label><input type="text" id="joinnick" maxlength="8" autocomplete="off" placeholder="steht in Klammern hinter dem Namen"><label for="joinpin">Deine PIN <span class="opt">(4 Ziffern, selbst gewählt)</span></label><input type="text" id="joinpin" class="pin-input" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off" placeholder="····"><span class="help">Damit erkennt dich die Pinnwand auf jedem Gerät wieder. Merk sie dir gut!</span></div>
       <div class="f"><label for="joincomment" id="joincomment-l">Kommentar <span class="opt">(optional)</span></label><textarea id="joincomment" translate="no" maxlength="200" rows="2" placeholder="z. B. Kenne die Regeln, bringe das Spiel mit."></textarea></div>
     </div>
     <div class="dlg-f"><button type="button" class="btn btn-ghost" data-close>Abbrechen</button><button type="submit" class="btn btn-primary" id="join-save"><svg class="i"><use href="#i-check"/></svg><span id="join-save-txt" translate="no">Mitspielen</span></button></div>
@@ -1279,7 +1279,7 @@
     </section>
     <section class="dlg-sec" id="clash-sec">
       <h3>Überschneidungen</h3>
-      <label class="switch"><span><b>Auch Essen und Programm prüfen</b><small>Beim Mitspielen und Tisch eröffnen zeigt die Pinnwand, was sich zeitlich mit deinen Partien überschneidet – mit diesem Schalter auch die Mahlzeiten und das Programm der Orga. Gilt nur auf diesem Gerät.</small></span><input type="checkbox" id="clash-meals" checked></label>
+      <label class="switch"><span><b>Auch Essen und Programm prüfen</b><small>Beim Mitspielen und Tisch eröffnen zeigt die Pinnwand, was sich zeitlich mit deinen Partien überschneidet. Mit diesem Schalter zeigt sie auch Überschneidungen mit den Mahlzeiten und dem Programm der Orga. Gilt nur auf diesem Gerät.</small></span><input type="checkbox" id="clash-meals" checked></label>
     </section>
     <div class="tipbox"><b>Tipp:</b> Öffne die Pinnwand direkt in Safari oder Chrome (nicht im Browser von WhatsApp &amp; Co.) und füge sie zum Home-Bildschirm hinzu (Safari: Teilen › „Zum Home-Bildschirm“). Dann bleibst du angemeldet und kannst Benachrichtigungen einschalten.</div>
   </div>
@@ -1338,7 +1338,7 @@
     </div>
     <div class="err" id="games-error" translate="no" role="alert"></div>
     <section id="sec-market" hidden>
-      <p class="help">Spiele verkaufen oder kaufen: Wer etwas anbietet, wird von Interessenten hier angeschrieben. Bezahlt und übergeben wird direkt auf der Con – nicht über die App.</p>
+      <p class="help">Spiele verkaufen oder kaufen: Wer etwas anbietet, wird von Interessenten hier angeschrieben. Bezahlt und übergeben wird direkt auf der Con, nicht über die App.</p>
       <div class="gm-add" id="mk-add" translate="no"></div>
       <div class="gm-tools">
         <div class="search"><svg class="i"><use href="#i-search"/></svg><label class="sr" for="mk-q">Flohmarkt durchsuchen</label><input id="mk-q" type="search" placeholder="Spiel oder Verkäufer suchen" autocomplete="off"></div>
@@ -1349,7 +1349,7 @@
       <div class="gm-list" id="mk-list" translate="no"></div>
     </section>
     <section id="sec-wish" hidden>
-      <p class="help">Welches Spiel würdest du gern spielen, das noch niemand mitbringt? Andere stimmen mit „Will ich auch“ ab. Wer das Spiel hat, tippt „Bring ich mit“ – dann steht es bei den mitgebrachten Spielen, und alle, die es sich gewünscht haben, bekommen Bescheid.</p>
+      <p class="help">Welches Spiel würdest du gern spielen, das noch niemand mitbringt? Andere stimmen mit „Will ich auch“ ab. Wer das Spiel hat, tippt „Bring ich mit“. Dann steht es bei den mitgebrachten Spielen, und alle, die es sich gewünscht haben, bekommen Bescheid.</p>
       <div class="gm-add" id="wish-add" translate="no"></div>
       <div class="gm-list" id="wish-list" translate="no"></div>
     </section>
@@ -1393,7 +1393,7 @@
 </dialog>
 
 <dialog id="seekmodal" class="full" aria-labelledby="seek-h">
-  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="seek-h">Spielpartner finden</h2><p class="sub">Sag, wann du Zeit hast – die Pinnwand zeigt passende Tische.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
+  <div class="dlg-h"><div style="flex:1;min-width:0"><h2 id="seek-h">Spielpartner finden</h2><p class="sub">Sag, wann du Zeit hast. Die Pinnwand zeigt passende Tische.</p></div><button type="button" class="x" data-close aria-label="Schließen"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="dlg-b" id="seek-body"></div>
 </dialog>
 

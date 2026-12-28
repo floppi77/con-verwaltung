@@ -35,14 +35,14 @@ export function showChecks(checks, { action, title = T('Vorabprüfung') } = {}) 
     const item = c => el('li', null, el('span', { text: T(c.text) }), ' ',
       el('a', { href: c.link, class: 'pf-link', onclick: () => { result = false; d.close(); } }, '→ ', el('span', { text: T(c.label) }))); // eigener Textknoten: wird als Überschrift übersetzt
     const ok = action ? el('button', { class: 'btn btn-primary', type: 'button', disabled: crit.length > 0,
-      onclick: () => { result = true; d.close(); } }, crit.length ? tf('{*} – trotzdem', action) : action) : null;
+      onclick: () => { result = true; d.close(); } }, crit.length ? tf('{*} (trotzdem)', action) : action) : null;
     const confirmBox = action && crit.length ? el('label', { class: 'pf-confirm' },
       el('input', { type: 'checkbox', onchange: e => { ok.disabled = !e.target.checked; } }),
       el('span', { text: T('Ich habe die kritischen Punkte gesehen und will trotzdem weitermachen.') })) : null;
     const d = el('dialog', { class: 'pf-dlg', 'aria-label': title },
       el('div', { class: 'card' },
         el('h3', { text: title, style: 'margin:0 0 8px' }),
-        !checks.length ? el('p', { class: 'help', text: T('Alles in Ordnung – nichts gefunden.') }) : null,
+        !checks.length ? el('p', { class: 'help', text: T('Alles in Ordnung, nichts gefunden.') }) : null,
         crit.length ? el('div', { class: 'pf-box pf-crit', role: 'alert' }, el('b', { text: T('Kritisch') }), el('ul', { class: 'pf-list' }, crit.map(item))) : null,
         tips.length ? el('div', { class: 'pf-box pf-tip' }, el('b', { text: T('Empfehlungen') }), el('ul', { class: 'pf-list' }, tips.map(item))) : null,
         confirmBox,

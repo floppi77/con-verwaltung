@@ -11,7 +11,7 @@ export function scaleNote(note, base, n) {
   return note.replace(/(ergibt\s+(?:ca\.\s*|etwa\s+|rund\s+|circa\s+)?|makes\s+(?:approx\.\s*|about\s+)?)(\d+(?:[.,]\d+)?)(?:(\s*[–-]\s*)(\d+(?:[.,]\d+)?))?/giu,
     (_, pre, a, dash, b) => pre + f(a) + (b ? dash + f(b) : ''));
 }
-export const ALLERGEN_NOTE = T('Allergene sind aus den Zutaten abgeleitet – bei Fertigprodukten (Brühe, Gewürzmischungen, Würstchen, Brot …) immer die Packung prüfen.');
+export const ALLERGEN_NOTE = T('Allergene sind aus den Zutaten abgeleitet. Bei Fertigprodukten (Brühe, Gewürzmischungen, Würstchen, Brot …) immer die Packung prüfen.');
 
 export function recipeLibrary(h) {
   const { el, api, toast, help, field, btn, busy, input, failed, rerender, qtyTxt, conName } = h;
@@ -35,7 +35,7 @@ export function recipeLibrary(h) {
     return { allergens: keys.filter(k => a.has(k)), maybe: keys.filter(k => m.has(k) && !a.has(k)) };
   }
   const chips = (a = [], m = [], none = T('keine Allergene erkannt')) => el('div', { class: 'al-chips' },
-    a.length || m.length ? [...a.map(x => el('span', { class: 'al-chip', text: T(x) })), ...m.map(x => el('span', { class: 'al-chip maybe', title: T('kann enthalten sein – Packung prüfen'), text: T(x) + '?' }))]
+    a.length || m.length ? [...a.map(x => el('span', { class: 'al-chip', text: T(x) })), ...m.map(x => el('span', { class: 'al-chip maybe', title: T('kann enthalten sein, Packung prüfen'), text: T(x) + '?' }))]
       : el('span', { class: 'al-none', text: none }));
   const dietBadge = d => el('span', { class: 'rl-diet rl-' + d, text: DIET[d].ic + ' ' + T(DIET[d].t) });
   const scaled = (r, n) => r.items.map(it => ({ ...it, amount: it.amount === null ? null : it.amount * n / r.base }));
@@ -71,7 +71,7 @@ export function recipeLibrary(h) {
     const tabs = el('div', { class: 'rl-tabs', role: 'tablist' }, [['rezepte', T('📖 Rezepte')], ['anleitung', T('🧑‍🍳 Kochanleitung')], ['allergene', T('⚠️ Allergene')]].map(([k, t]) =>
       el('button', { type: 'button', role: 'tab', class: 'rl-tab', 'aria-selected': String(tab === k), onclick: () => { tab = k; openId = null; rerender(); } }, mitIco(t))));
     const body = tab === 'anleitung' ? guideView() : tab === 'allergene' ? allergenView() : openId ? detail() : list();
-    return el('div', { class: 'vw-sec' }, help(T('Rezepte für alle Cons dieser Seite: 20 Vorlagen (mit Fleisch, vegetarisch, vegan) und eure eigenen. Unter Kochen & Einkaufen übernimmst du ein Rezept in eine Mahlzeit – die Einkaufsliste rechnet es auf die Mitessenden hoch.')), tabs, body);
+    return el('div', { class: 'vw-sec' }, help(T('Rezepte für alle Cons dieser Seite: 20 Vorlagen (mit Fleisch, vegetarisch, vegan) und eure eigenen. Unter Kochen & Einkaufen übernimmst du ein Rezept in eine Mahlzeit. Die Einkaufsliste rechnet es auf die Mitessenden hoch.')), tabs, body);
   }
   function list() {
     const search = input({ type: 'search', ph: T('Suchen: Name, Zutat, Kategorie …'), label: T('Rezepte suchen'), value: q });
@@ -87,7 +87,7 @@ export function recipeLibrary(h) {
         el('span', { class: 'rl-meta' }, dietBadge(r.diet), meta(r.category, r.minutes ? tf('{*} Min.', r.minutes) : '')),
         chips(r.allergens, r.maybe, T('keine Allergene erkannt')),
         r.builtin && !r.modified ? null : el('small', { class: 'rl-src', text: r.builtin ? T('Vorlage, angepasst') : T('eigenes Rezept') })))
-        : [help(T('Nichts gefunden – Suche oder Filter ändern.'))]));
+        : [help(T('Nichts gefunden. Suche oder Filter ändern.'))]));
     }
     draw();
     return el('div', { class: 'vw-sec' },
@@ -195,7 +195,7 @@ export function recipeLibrary(h) {
       edit = null; openId = res.id; persons = Number(base.value); lib = null; load(); toast(T('Gespeichert.'));
     }));
     return el('div', { class: 'card vw-sec' },
-      el('h3', { text: r && !v.copy ? tf('Rezept bearbeiten{*}', r.builtin ? T(' (Vorlage – das Original lässt sich wiederherstellen)') : '') : T('Neues Rezept') }),
+      el('h3', { text: r && !v.copy ? tf('Rezept bearbeiten{*}', r.builtin ? T(' (Vorlage, das Original lässt sich wiederherstellen)') : '') : T('Neues Rezept') }),
       field(T('Name'), title),
       el('div', { class: 'cols' }, field(T('Kategorie'), category, null, 'optional'), field(T('Zeit in Minuten'), minutes, null, T('ungefähr')), field(T('Rezept für'), base, T('Die Mengen unten gelten für so viele Personen.'))),
       el('datalist', { id: 'rl-cats' }, cats.map(c => el('option', { value: c }))),
@@ -214,7 +214,7 @@ export function recipeLibrary(h) {
   }
   function allergenView() {
     return el('div', { class: 'vw-sec' },
-      el('div', { class: 'allergy-box' }, el('b', { text: T('Die 14 Hauptallergene (EU) ') }), el('span', { text: window.CV_LAND === 'US' ? tf('In den USA sind neun davon nach Bundesrecht kennzeichnungspflichtig: Milch, Eier, Fisch, Krebstiere, Schalenfrüchte, Erdnüsse, Weizen, Soja und Sesam. Die App prüft auf alle 14. {*} Fragt bei Allergien lieber einmal mehr nach – die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) : tf('müssen bei Essen für andere angegeben werden. {*} Fragt bei Allergien lieber einmal mehr nach – die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) })),
+      el('div', { class: 'allergy-box' }, el('b', { text: T('Die 14 Hauptallergene (EU) ') }), el('span', { text: window.CV_LAND === 'US' ? tf('In den USA sind neun davon nach Bundesrecht kennzeichnungspflichtig: Milch, Eier, Fisch, Krebstiere, Schalenfrüchte, Erdnüsse, Weizen, Soja und Sesam. Die App prüft auf alle 14. {*} Fragt bei Allergien lieber einmal mehr nach. Die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) : tf('müssen bei Essen für andere angegeben werden. {*} Fragt bei Allergien lieber einmal mehr nach. Die Liste „Küche“ zeigt alle Angaben aus der Anmeldung.', ALLERGEN_NOTE) })),
       el('div', { class: 'rl-guide' }, lib.allergens.map(a => {
         const inR = lib.recipes.filter(r => r.allergens.includes(a.key)), mayR = lib.recipes.filter(r => r.maybe.includes(a.key));
         return el('div', { class: 'card rl-gcard' }, el('h3', { text: T(a.label) }), el('p', { class: 'help', text: tf('Steckt z. B. in: {*}', T(a.info)) }),
@@ -234,7 +234,7 @@ export function recipeLibrary(h) {
     search.addEventListener('input', () => { pq = search.value; draw(); });
     draw();
     return el('div', { class: 'cook-team-form' }, el('b', { text: T('Aus der Rezeptsammlung') }), search, dietFilter(() => pdiet, v => { pdiet = v; }), box,
-      help(T('Nach der Auswahl legst du fest, für wen gekocht wird – Mengen, Zutaten und Zubereitung kannst du für diese Mahlzeit noch anpassen.')),
+      help(T('Nach der Auswahl legst du fest, für wen gekocht wird. Mengen, Zutaten und Zubereitung kannst du für diese Mahlzeit noch anpassen.')),
       el('div', { class: 'actions' }, btn(T('Abbrechen'), 'btn-ghost btn-sm', onCancel), el('a', { class: 'btn btn-ghost btn-sm', href: '#rezepte' }, T('Zur Rezeptsammlung'))));
   }
 

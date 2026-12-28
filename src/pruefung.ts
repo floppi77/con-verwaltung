@@ -69,7 +69,7 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
     // Fristen
     const ms = (v: string) => v ? zonedMs(v.slice(0, 10), v.slice(11, 16), r.tz) : 0;
     if (!s.closesAt) tip('Es ist kein Anmeldeschluss eingetragen.', 'anmeldung', 'Anmeldung');
-    else if (ms(s.closesAt) > r.startMs) tip('Die Anmeldung endet erst nach Beginn der Con – passt das (z. B. für Tagesgäste)?', 'anmeldung', 'Anmeldung');
+    else if (ms(s.closesAt) > r.startMs) tip('Die Anmeldung endet erst nach Beginn der Con. Passt das (z. B. für Tagesgäste)?', 'anmeldung', 'Anmeldung');
     if (s.closesAt && s.editUntil && ms(s.editUntil) > ms(s.closesAt)) tip('„Ändern bis“ liegt nach dem Anmeldeschluss.', 'anmeldung', 'Anmeldung');
 
     // Zimmer (Tarife ohne Betrag lässt schon das Speichern nicht zu)
@@ -84,7 +84,7 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
   if (mods.konten && st.boardClosed === true && !(s && s.enabled)) {
     const someone = await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ?1 AND status IN ('confirmed', 'waitlist', 'pending') UNION ALL SELECT 1 FROM people WHERE con_id = ?1 LIMIT 1")
       .bind(con.id).first();
-    if (!someone) tip('Die Pinnwand ist nur für Angemeldete, aber noch kann niemand hinein: Die Anmeldung ist zu und es gibt noch keine Teilnehmenden. Anmeldung öffnen – oder unter Pinnwand › Personen & PINs „Für alle offen“ wählen.', 'anmeldung', 'Anmeldung');
+    if (!someone) tip('Die Pinnwand ist nur für Angemeldete, aber noch kann niemand hinein: Die Anmeldung ist zu und es gibt noch keine Teilnehmenden. Öffne die Anmeldung oder wähle unter Pinnwand › Personen & PINs „Für alle offen“.', 'anmeldung', 'Anmeldung');
   }
 
   // Essen
@@ -111,7 +111,7 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
   else if (imp !== 'egal' && !/[\w.+-]+@[\w-]+(\.[\w-]+)+/.test(imp)) out.push({ level: 'empfehlung', text: L.page === 'Impressum' ? 'Im Impressum fehlt eine E-Mail-Adresse (Pflichtangabe).' : 'In euren Kontaktangaben fehlt eine E-Mail-Adresse.', ...page });
   // neben der E-Mail ein zweiter schneller Kontaktweg: Telefonnummer im Text oder das Kontaktformular unter dem Impressum
   else if (['DE', 'AT'].includes(land()) && imp !== 'egal' && !/(\+|\b0)\d[\d \/()-]{4,}\d/.test(imp) && !(await contactFormOn(env)))
-    out.push({ level: 'empfehlung', text: 'Im Impressum fehlt neben der E-Mail ein zweiter schneller Kontaktweg – z. B. eine Telefonnummer oder das Kontaktformular (Empfangsadresse unter Einstellungen › Impressum; braucht den E-Mail-Versand).', ...page });
+    out.push({ level: 'empfehlung', text: 'Im Impressum fehlt neben der E-Mail ein zweiter schneller Kontaktweg, z. B. eine Telefonnummer oder das Kontaktformular (Empfangsadresse unter Einstellungen › Impressum; braucht den E-Mail-Versand).', ...page });
 
   // Löschen nach der Con (Datenschutz): ohne Automatik muss es jemand von Hand erledigen
   if (mods.anmeldung || mods.pinnwand) {

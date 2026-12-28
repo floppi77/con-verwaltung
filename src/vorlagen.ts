@@ -181,7 +181,7 @@ export async function saveTemplate(req: Request, env: Env, slug: string) {
   const { results } = await env.DB.prepare("SELECT key, value FROM settings WHERE key LIKE 'con_template:%'").all<{ key: string; value: string }>();
   // gleicher Name: überschreiben (neuer Stand)
   const same = results.find(r => String(parse(r.value).name || '').toLowerCase() === name.toLowerCase());
-  if (!same && results.length >= 30) throw new ApiError(400, 'Höchstens 30 Vorlagen – bitte erst eine löschen.');
+  if (!same && results.length >= 30) throw new ApiError(400, 'Höchstens 30 Vorlagen. Bitte erst eine löschen.');
   const key = same ? same.key : TPL + crypto.randomUUID();
   const value = JSON.stringify({ name, from: con.name, savedMs: Date.now(), snap: await snapshotOf(env, slug) });
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(key, value).run();

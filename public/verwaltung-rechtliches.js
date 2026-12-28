@@ -16,7 +16,7 @@ export function rechtlichesSection(kit) {
   function withdrawCard() {
     const d = draft(), auto = law().withdraw;
     const now = d.withdraw === 'own' ? null : d.withdraw === 'off' ? T('Teilnehmende sehen keinen Hinweis.') : auto ? tf('Teilnehmende sehen: „{*}“', T(auto))
-      : T('Für dieses Land gibt es keinen vorbereiteten Hinweis – es erscheint nichts.');
+      : T('Für dieses Land gibt es keinen vorbereiteten Hinweis, es erscheint nichts.');
     return card(T('Widerrufsrecht'), false,
       el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Hinweis zum Widerrufsrecht') }),
         seg('withdraw', [['auto', T('Automatisch')], ['own', T('Eigener Text')], ['off', T('Kein Hinweis')]], () => d.withdraw || 'auto', v => { d.withdraw = v; }),
@@ -41,7 +41,7 @@ export function rechtlichesSection(kit) {
       both: T('Spricht für eine Pauschalreise: Übernachtung und Beförderung sind zwei verschiedene Reiseleistungen.') + then,
       major: T('Spricht für eine Pauschalreise: Zur Übernachtung oder Beförderung kommt ein Extra mit Gewicht dazu.') + then };
     const HINT = result === 'offen' ? (keys.some(k => a[k] !== undefined) ? ['', T('Beantworte noch die übrigen Fragen, dann bekommst du eine Einschätzung.')] : ['', ''])
-      : [result === 'ja' ? 'warn' : 'ok', WHY[why] + ' ' + T('Das ist nur eine Einschätzung – entscheiden müsst ihr.')];
+      : [result === 'ja' ? 'warn' : 'ok', WHY[why] + ' ' + T('Das ist nur eine Einschätzung. Entscheiden müsst ihr.')];
     const examples = () => el('details', { class: 'more' }, el('summary', { text: T('Beispiele') }), el('ul', null, [
       T('Wochenende in einer gemieteten Jugendherberge mit Vollverpflegung, alle reisen selbst an und bringen ihre Spiele mit, kein festes Programm außer der Begrüßung: spricht gegen eine Pauschalreise.'),
       T('Brettspielwochenende auf einem Kreuzfahrtschiff: spricht für eine Pauschalreise, denn Kabine und Fahrt zählen beide.'),

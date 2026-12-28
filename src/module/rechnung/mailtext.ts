@@ -18,13 +18,13 @@ export function invoiceMail(s: Snapshot, o: { host: string; code: string }): { s
   if (de) {
     lines.push('Guten Tag ' + who + ',', '', credit ? 'anbei die Stornorechnung ' + s.number + ' zu „' + s.conName + '“ als PDF (Gutschrift ' + eur(-s.gross, v) + ').'
       : 'anbei die ' + title + ' ' + s.number + ' zu „' + s.conName + '“ über ' + eur(s.gross, v) + ' als PDF.');
-    if (!credit) lines.push(paid ? 'Der Betrag ist bereits bei uns eingegangen – vielen Dank!' : (only ? 'Bitte zahle ' : 'Bitte überweise ') + balance + ' bis zum ' + dateText(s.dueDate || s.issueDate, v) + ' unter Angabe von „' + s.ref + '“.' + (acct && !only ? '\n' + acct : '') + extra);
+    if (!credit) lines.push(paid ? 'Der Betrag ist bereits bei uns eingegangen. Vielen Dank!' : (only ? 'Bitte zahle ' : 'Bitte überweise ') + balance + ' bis zum ' + dateText(s.dueDate || s.issueDate, v) + ' unter Angabe von „' + s.ref + '“.' + (acct && !only ? '\n' + acct : '') + extra);
     lines.push('', o.code ? 'Sicherheitshinweis: Prüfe Kontoverbindung und Betrag auf ' + o.host + '/rechnung-pruefen (Adresse selbst eintippen) mit der Rechnungsnummer und dem Kontrollcode ' + o.code + '.' : '',
       'Hat sich die Kontoverbindung gegenüber früher geändert, frage bitte immer telefonisch beim Aussteller nach.', '', 'Viele Grüße', s.issuer.name);
   } else {
     lines.push('Hello ' + who + ',', '', credit ? 'please find attached credit note ' + s.number + ' for “' + s.conName + '” (credit ' + eur(-s.gross, v) + ') as a PDF.'
       : 'please find attached ' + title.toLowerCase() + ' ' + s.number + ' for “' + s.conName + '” for ' + eur(s.gross, v) + ' as a PDF.');
-    if (!credit) lines.push(paid ? 'The amount has already been received – thank you!' : 'Please pay ' + balance + ' by ' + dateText(s.dueDate || s.issueDate, v) + ', quoting “' + s.ref + '”.' + (acct && !only ? '\n' + acct : '') + extra);
+    if (!credit) lines.push(paid ? 'The amount has already been received. Thank you!' : 'Please pay ' + balance + ' by ' + dateText(s.dueDate || s.issueDate, v) + ', quoting “' + s.ref + '”.' + (acct && !only ? '\n' + acct : '') + extra);
     lines.push('', o.code ? 'Security note: Please check the bank details and amount at ' + o.host + '/rechnung-pruefen (type the address yourself) using the invoice number and the check code ' + o.code + '.' : '',
       'If the bank details differ from before, please always confirm them with the issuer by phone.', '', 'Kind regards', s.issuer.name);
   }

@@ -22,7 +22,7 @@ export function meldungenSection(kit) {
     try {
       const x = await api('orga/meldungen', { id: r.id, action, statement: ta.value });
       drafts.delete(r.id); open = '';
-      toast(x.needsTalk ? tf('Entfernt. {*} hat keine E-Mail bekommen – bitte persönlich Bescheid geben.', x.authorName) : T('Erledigt.'), x.needsTalk ? 9000 : 3000);
+      toast(x.needsTalk ? tf('Entfernt. {*} hat keine E-Mail bekommen. Bitte gib persönlich Bescheid.', x.authorName) : T('Erledigt.'), x.needsTalk ? 9000 : 3000);
       await load();
     } catch (e) { toast(e.message, 7000); b.disabled = false; }
   }
@@ -44,7 +44,7 @@ export function meldungenSection(kit) {
         : isOpen ? el('div', { class: 'vw-sec' },
           field(free ? T('Antwort') : T('Begründung'), ta, free ? (r.email ? T('Geht per E-Mail an die meldende Person.') : T('Ohne E-Mail-Adresse bleibt die Antwort nur hier gespeichert.'))
             : T('Geht an die meldende Person und, wenn du den Beitrag entfernst, auch an die Person, die ihn geschrieben hat. Schreib, gegen welche Regel er verstößt.')),
-          data.mailReady ? null : el('p', { class: 'note', text: T('Der Mailversand ist nicht eingerichtet – bitte allen persönlich Bescheid geben.') }),
+          data.mailReady ? null : el('p', { class: 'note', text: T('Der Mailversand ist nicht eingerichtet. Bitte gib allen persönlich Bescheid.') }),
           el('div', { class: 'actions', style: 'justify-content:flex-start' }, free ? act(T('Antwort senden'), 'btn-primary', 'answer') : [act(T('Beitrag entfernen'), 'btn-danger', 'remove'), act(T('Beitrag bleibt'), 'btn-soft', 'keep')],
             el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { open = ''; render(); } }, T('Später'))))
         : el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => { open = r.id; render(); } }, free ? T('Antworten') : T('Entscheiden'))));
@@ -59,7 +59,7 @@ export function meldungenSection(kit) {
       const o = data.list.filter(r => r.open), d = data.list.filter(r => !r.open);
       return el('div', { class: 'vw-sec' },
         el('div', { class: 'card vw-sec' }, help(T('Teilnehmende können Tische, Nachrichten und Angebote melden. Bitte zügig ansehen: Verbotenes muss weg, sobald ihr davon wisst. Entschiedene Meldungen löscht die App nach einem halben Jahr.')),
-          el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { data = null; render(); } }, T('Neu laden')),
+          el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'rep-reload', onclick: async () => { await load(); if (!err) toast(T('Liste neu geladen.')); } }, T('Neu laden')),
             data.admin ? el('a', { class: 'btn btn-ghost btn-sm', href: '#rechtliches' }, data.rules ? T('Regeln ändern') : T('Regeln festlegen')) : null)),
         (push ||= pushCard({ ...kit, admin: () => data.admin }))(),
         o.length ? o.map(card) : el('div', { class: 'card' }, el('p', { class: 'help', style: 'margin:0', text: T('Keine offenen Meldungen.') })),

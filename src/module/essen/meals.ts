@@ -155,7 +155,7 @@ export async function saveMealPoll(req: Request, env: Env, con: ConRow) {
   if (!signup && b.active !== false) {
     const lastEnd = Math.max(...slots.map(s => s.deadline)), before = slots.filter(s => s.deadline <= Math.max(nowMs, openFrom));
     if (openFrom && lastEnd <= openFrom) fail(400, 'Die Abfrage öffnet erst, wenn der Schluss für alle Mahlzeiten schon vorbei ist. Bitte „Offen ab“ oder den Schluss ändern.');
-    if (before.length) warnings.push(before.length === slots.length ? tf('Der Schluss ist für alle Mahlzeiten schon vorbei – die Abfrage erscheint deshalb nicht auf der Pinnwand.', lang)
+    if (before.length) warnings.push(before.length === slots.length ? tf('Der Schluss ist für alle Mahlzeiten schon vorbei. Deshalb erscheint die Abfrage nicht auf der Pinnwand.', lang)
       : tf('Hier kann sich niemand mehr eintragen, weil der Schluss vorbei ist: {*}.', lang, before.map(s => tf(slotLabel(s), lang)).join(', ')));
   }
   let id = b.id ? String(b.id) : '';

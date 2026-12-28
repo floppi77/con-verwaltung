@@ -101,13 +101,13 @@ export async function boardClosed(env: Env, c: ConRow): Promise<boolean> {
 }
 /** „Daten nach der Con“: Schritt nach dem Ende der Con gelaufen? (Vor dem Ende gelöschte Testdaten zählen nicht – dann geht es normal weiter.) */
 const afterEnd = (c: ConRow, purgedMs?: number) => { const end = range(c).endMs; return !!purgedMs && purgedMs >= end && Date.now() >= end; };
-export const GONE_MSG = 'Diese Con ist vorbei und ihre Pinnwand-Daten sind gelöscht – neue Einträge gibt es hier nicht mehr.';
+export const GONE_MSG = 'Diese Con ist vorbei und ihre Pinnwand-Daten sind gelöscht. Neue Einträge gibt es hier nicht mehr.';
 /** Pinnwand-Daten nach der Con gelöscht: Es legt sich niemand mehr neu an (sonst käme Gelöschtes über Konto oder PIN zurück). */
 export const boardGone = (c: ConRow) => afterEnd(c, (settingsOf(c) as unknown as { boardPurgedMs?: number }).boardPurgedMs);
 export function needBoard(c: ConRow) { if (boardGone(c)) throw new ApiError(410, GONE_MSG); }
 /** Private Nachrichten nach der Con gelöscht: keine neuen mehr. */
 export function needMessages(c: ConRow) {
-  if (afterEnd(c, (settingsOf(c) as unknown as { messagesPurgedMs?: number }).messagesPurgedMs)) throw new ApiError(410, 'Diese Con ist vorbei und ihre privaten Nachrichten sind gelöscht – neue lassen sich hier nicht mehr schreiben.');
+  if (afterEnd(c, (settingsOf(c) as unknown as { messagesPurgedMs?: number }).messagesPurgedMs)) throw new ApiError(410, 'Diese Con ist vorbei und ihre privaten Nachrichten sind gelöscht. Neue kannst du hier nicht mehr schreiben.');
 }
 /**
  * Darf diese Anfrage die Pinnwand ansehen? Offene Pinnwand: alle. Geschlossene („nur für Angemeldete“): Orga und Admins
@@ -324,7 +324,7 @@ export const movesIntoPast = (oldEndMs: number, newEndMs: number, now = Date.now
  *  wenn sie dann in weniger als einer Woche endet (sonst ließe sich das Löschen über „Ende in einer Stunde“ auslösen). */
 export const endTooSoon = (oldEndMs: number, newEndMs: number, autoDelete: boolean, now = Date.now()) =>
   oldEndMs - newEndMs > 60e3 && newEndMs < now + (autoDelete ? 7 * 864e5 : 0);
-export const PAST_ADMIN_MSG = 'Das Ende so weit vorzuziehen, kann nur ein Admin: Die Con wäre vorbei oder – bei eingeschaltetem automatischen Löschen – in weniger als einer Woche zu Ende, und dann würden die Daten gelöscht.';
+export const PAST_ADMIN_MSG = 'Das Ende so weit vorziehen kann nur ein Admin: Die Con wäre vorbei oder (bei eingeschaltetem automatischen Löschen) in weniger als einer Woche zu Ende, und dann würden die Daten gelöscht.';
 
 /**
  * Prüfwert der Felder, die das Con-Formular der Verwaltung speichert (Name, Zeitraum, „Tische ab“, Felder, Aussehen).

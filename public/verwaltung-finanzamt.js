@@ -85,7 +85,7 @@ export function finanzamtSection(k) {
       el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save),
       el('p', { class: 'help', style: 'margin:0', text: T('Leer lassen = nie automatisch löschen.') + ' ' + T(landOf(window.CV_LAND).keepText) + ' ' + T('Bitte mit eurer Steuerberatung klären.') }),
         el('details', { class: 'mini' }, el('summary', { text: T('Was wird wann gelöscht?') }),
-          el('p', { class: 'help', text: T('Nach Ablauf löscht die App Rechnungen und Zahlungsunterlagen automatisch und endgültig – immer zum Jahresende, gezählt ab dem Jahr der Rechnung bzw. Zahlung. Lade die Daten vorher herunter.') }),
+          el('p', { class: 'help', text: T('Nach Ablauf löscht die App Rechnungen und Zahlungsunterlagen automatisch und endgültig, immer zum Jahresende, gezählt ab dem Jahr der Rechnung bzw. Zahlung. Lade die Daten vorher herunter.') }),
           el('p', { class: 'help', text: T('Die Frist gilt auch für bezahlte und stornierte Ausgaben mit Belegen, frühestens ab Jahresende der letzten Erfassung. Offene Ausgaben bleiben erhalten. Bei laufenden Verfahren die Löschsperre nutzen.') })),
         due ? el('p', { class: 'help', style: 'margin:0;font-weight:600', text: due }) : null);
   }
@@ -96,7 +96,7 @@ export function finanzamtSection(k) {
       err ? el('div', { class: 'err', role: 'alert', text: err }) : null,
       groups.length ? groups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
         el('div', { style: 'flex:1 1 240px' }, el('b', { translate: 'no', text: g.conName }),
-          g.sample ? el('div', { class: 'help', style: 'font-weight:600', text: T('MUSTER – Demodaten, alles erfunden') }) : null,
+          g.sample ? el('div', { class: 'help', style: 'font-weight:600', text: T('MUSTER: Demodaten, alles erfunden') }) : null,
           el('div', { class: 'help', text: [g.payments === 1 ? T('1 bezahlte Anmeldung') : tf('{*} bezahlte Anmeldungen', g.payments), euro(g.sum), g.invoices ? (g.invoices === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') }),
           g.expenses?el('div',{class:'help',text:tf('Ausgaben: {*} · davon bezahlt: {*}',g.expenses,euro(g.spent))}):null),
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {

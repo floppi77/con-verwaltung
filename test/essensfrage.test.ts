@@ -36,7 +36,7 @@ it('Essensfrage bei der Anmeldung: Pflicht für passende Tage, nicht auf der Pin
   const night = { firstName: 'Nora', lastName: 'Nacht', stay: 'night', gender: 'w', days: [day(30), day(31)] };
   const no = await call(C + 'anmeldung', { email: 'nora@example.org', inviteOk: false, persons: [night] });
   expect(no.status).toBe(400);
-  expect(no.data.error).toMatch(/„Mittag am Abreisetag“ ja oder nein wählen – für Nora\.$/);
+  expect(no.data.error).toMatch(/„Mittag am Abreisetag“ ja oder nein wählen, und zwar für Nora\.$/);
   const nora = await call(C + 'anmeldung', { email: 'nora@example.org', inviteOk: false, persons: [{ ...night, mealAnswers: { [slot]: true } }] });
   expect(nora.status).toBe(201);
   // Tagesgast nur am ersten Tag: nicht gefragt

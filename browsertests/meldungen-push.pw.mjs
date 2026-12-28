@@ -23,7 +23,7 @@ for (const lang of ['de', 'en']) test('Meldungen: Benachrichtigung ein- und auss
 });
 test('Meldungen: Benachrichtigung abgelehnt – sagt, wo man es erlaubt', async ({ open }) => {
   const p = await open('admin', '/impressum', { ...PC, vor: browser('denied') }), s = await server(p); await p.goto('/c/demo/verwaltung#meldungen');
-  await p.locator('#rep-push').click(); await expect(p.locator('#rep-push-card')).toContainText('in den Einstellungen des Browsers erlauben'); await expect(p.locator('#rep-push')).toHaveCount(0); expect(s.asked).toEqual([]);
+  await p.locator('#rep-push').click(); await expect(p.locator('#rep-push-card')).toContainText('Erlaube sie in den Einstellungen des Browsers'); await expect(p.locator('#rep-push')).toHaveCount(0); expect(s.asked).toEqual([]);
 });
 test('Meldungen: iPhone in Safari – Weg über den Home-Bildschirm', async ({ open }) => {
   const p = await open('admin', '/impressum', { ...IOS, vor: browser('granted') }); await p.goto('/c/demo/verwaltung#meldungen');

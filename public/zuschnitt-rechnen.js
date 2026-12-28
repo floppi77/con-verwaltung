@@ -47,11 +47,12 @@ export function isWhole(state, W, H) {
 }
 
 /* ---------- Erkennung: helles Papier auf dunklerem Grund ---------- */
-const MIN_AREA = .05, MAX_AREA = .92, MIN_FILL = .85, MIN_CONTRAST = 35, MIN_PAPER = 90, PAD = .015, STEP = .35;
+const MIN_AREA = .05, MAX_AREA = .92, MIN_FILL = .85, MIN_CONTRAST = 35, MIN_PAPER = 90, PAD = .015, STEP = .35, WARM = 1.08;
 
-function grayOf(data, n) {
+/** Schwächster Farbkanal: Papier bleibt hell, Haut, Holz und farbige Dinge werden dunkel. */
+function paleOf(data, n) {
   const g = new Uint8Array(n);
-  for (let i = 0; i < n; i++) g[i] = (data[4 * i] * 299 + data[4 * i + 1] * 587 + data[4 * i + 2] * 114) / 1000;
+  for (let i = 0; i < n; i++) g[i] = Math.min(data[4 * i], data[4 * i + 1], data[4 * i + 2]);
   return g;
 }
 /** Kleines Fenster über das Bild legen: pick wählt aus Summe und Anzahl der gültigen Nachbarn den neuen Wert (erst zeilen-, dann spaltenweise). */
@@ -59,10 +60,14 @@ function filter(src, W, H, radius, pick) {
   let a = src;
   for (const [step, len, lines, skip] of [[1, W, H, W], [W, H, W, 1]]) {
     const out = new Uint8Array(a.length);
-    for (let l = 0; l < lines; l++) for (let i = 0; i < len; i++) {
-      let sum = 0, n = 0;
-      for (let k = Math.max(0, i - radius); k <= Math.min(len - 1, i + radius); k++) { sum += a[l * skip + k * step]; n++; }
-      out[l * skip + i * step] = pick(sum, n);
+    for (let l = 0; l < lines; l++) {
+      const o = l * skip; let sum = 0, n = 0; // laufende Summe: vorn kommt ein Punkt dazu, hinten fällt einer weg
+      for (let k = 0; k < Math.min(radius, len); k++) { sum += a[o + k * step]; n++; }
+      for (let i = 0; i < len; i++) {
+        if (i + radius < len) { sum += a[o + (i + radius) * step]; n++; }
+        if (i > radius) { sum -= a[o + (i - radius - 1) * step]; n--; }
+        out[o + i * step] = pick(sum, n);
+      }
     }
     a = out;
   }
@@ -124,14 +129,26 @@ function hull(part, W, H) {
  */
 export function detectPaper({ data, width: W, height: H }) {
   if (W < 16 || H < 16) return null;
-  const gray = filter(grayOf(data, W * H), W, H, 1, mean), t = otsu(gray);
+  const gray = filter(paleOf(data, W * H), W, H, 1, mean), t = otsu(gray), at = v => paperAt(gray, data, W, H, v);
   // Liegt ein Schatten auf dem Bon, trennt die erste Schwelle Licht von Schatten statt Papier von Tisch: dann noch einmal nur unter den dunkleren Punkten
-  return paperAt(gray, W, H, t) || paperAt(gray, W, H, otsu(gray.filter(v => v <= t)));
+  const found = [at(t), at(otsu(gray.filter(v => v <= t)))].filter(Boolean);
+  // Vor unruhigem Hintergrund (Regal, heller Boden) hängt der Bon erst bei höheren Schwellen frei; es zählt nur, was zwei Schwellen nacheinander gleich sehen
+  for (let v = t + 8, last = null; v < 235; v += 8) {
+    const now = at(v);
+    if (now && last && Math.abs(now.area - last.area) < .1 * last.area) found.push(last);
+    last = now;
+  }
+  if (!found.length) return null;
+  // Im Zweifel der größere Rahmen: lieber etwas Tisch als ein fehlendes Stück Bon
+  const top = Math.max(...found.map(f => f.fill)), best = found.filter(f => f.fill > top - .06).reduce((m, f) => (f.area > m.area ? f : m));
+  return { tilt: best.tilt, rect: best.rect };
 }
-/** Geht das Papier hinter einer Kante weiter (im Schatten)? Dann ist es dort heller als der Tisch links und rechts daneben auf gleicher Höhe. */
-function goesOn(gray, W, H, { tilt, x0, x1, y0, y1 }, step) {
-  const at = (u, v) => { const [x, y] = rotatePoint(u, v, -tilt), i = Math.floor(x + W / 2), j = Math.floor(y + H / 2); return i < 0 || j < 0 || i >= W || j >= H ? -1 : gray[j * W + i]; };
-  const avg = list => { const l = list.filter(v => v >= 0); return l.length > 5 ? l.reduce((s, v) => s + v, 0) / l.length : -1; };
+/** Verhältnis Rot zu Blau über alle Punkte: bei Holz, Haut und Fliesen höher als bei weißem Papier, auch im Schatten. */
+const warmth = (data, list) => { let r = 1, b = 1; for (const i of list) { r += data[4 * i]; b += data[4 * i + 2]; } return r / b; };
+/** Geht das Papier hinter einer Kante weiter (im Schatten)? Dann ist es dort heller als der Tisch links und rechts daneben auf gleicher Höhe und so weiß wie der Bon. */
+function goesOn(gray, data, W, H, { tilt, x0, x1, y0, y1 }, step, white) {
+  const at = (u, v) => { const [x, y] = rotatePoint(u, v, -tilt), i = Math.floor(x + W / 2), j = Math.floor(y + H / 2); return i < 0 || j < 0 || i >= W || j >= H ? -1 : j * W + i; };
+  const avg = l => (l.length > 5 ? l.reduce((s, i) => s + gray[i], 0) / l.length : -1), valid = l => l.filter(i => i >= 0);
   /** Streifen knapp hinter der Kante, linke und rechte Hälfte getrennt, jeweils gegen den Tisch gleich daneben: Schatten laufen oft schräg. */
   const beyond = (a0, a1, edge, dir, point) => [[a0, 1], [a1, -1]].some(([a, inward]) => {
     const paper = [], table = [], span = (a1 - a0) * .5;
@@ -139,13 +156,14 @@ function goesOn(gray, W, H, { tilt, x0, x1, y0, y1 }, step) {
       for (let k = 3; k <= span; k += 2) paper.push(at(...point(a + inward * k, edge + dir * d)));
       for (let k = 5; k <= 14; k += 2) table.push(at(...point(a - inward * k, edge + dir * d)));
     }
-    const m = avg(paper), n = avg(table);
-    return m >= 0 && n >= 0 && m > n * step + 4;
+    const on = valid(paper), m = avg(on), n = avg(valid(table));
+    return m >= 0 && n >= 0 && m > n * step + 4 && warmth(data, on) < white * WARM;
   });
   const across = (a, e) => [a, e], along = (a, e) => [e, a];
   return beyond(x0, x1, y0, -1, across) || beyond(x0, x1, y1, 1, across) || beyond(y0, y1, x0, -1, along) || beyond(y0, y1, x1, 1, along);
 }
-function paperAt(gray, W, H, t) {
+/** Größte Fläche über der Schwelle t, wenn sie wie ein Blatt aussieht. */
+function paperAt(gray, data, W, H, t) {
   let mask = gray.map(v => (v > t ? 1 : 0));
   mask = filter(filter(mask, W, H, 2, grow), W, H, 2, shrink); // schließen: Trennlinien quer über den Bon überbrücken
   const part = largest(mask, W, H), area = part.reduce((s, v) => s + v, 0);
@@ -169,8 +187,9 @@ function paperAt(gray, W, H, t) {
     const size = (x1 - x0) * (y1 - y0);
     if (!best || size < best.size - 1e-6 || (size < best.size + 1e-6 && Math.abs(tilt) < Math.abs(best.tilt))) best = { size, tilt, x0, x1, y0, y1 };
   }
-  if (area / best.size < MIN_FILL || goesOn(gray, W, H, best, 1 + STEP * (inner / area / Math.max(1, ring / ringN) - 1))) return null;
+  const sheet = []; for (let i = 0; i < W * H; i++) if (part[i] && gray[i] > t) sheet.push(i);
+  if (area / best.size < MIN_FILL || goesOn(gray, data, W, H, best, 1 + STEP * (inner / area / Math.max(1, ring / ringN) - 1), warmth(data, sheet))) return null;
   const { tilt, x0, x1, y0, y1 } = best, pad = Math.max(2, PAD * Math.min(x1 - x0, y1 - y0)); // Sicherheitsrand: lieber etwas Tisch als ein fehlendes Stück Bon
   const rect = clampRect({ x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad }, rotatedSize(W, H, tilt), 1);
-  return { tilt, rect };
+  return { tilt, rect, area, fill: area / best.size };
 }

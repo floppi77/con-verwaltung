@@ -1,4 +1,4 @@
-// Kennzahlen einer Con: Anzeige der gesicherten Zahlen – in „Daten nach der Con“ und unter Einstellungen › Statistiken › Gesichert (statistik.js).
+// Kennzahlen einer Con: Anzeige der gesicherten Zahlen – in „Daten nach der Con“ und unter Einstellungen › Statistiken › Frühere Cons (statistik.js).
 // Nur Zahlen, keine Personen. „<3“ = eine oder zwei (könnte auf einzelne Personen schließen lassen).
 
 import { csvBlob } from './verwaltung-tabelle.js';
@@ -36,7 +36,7 @@ export function statsView(el, s) {
         el('tbody', null, ...B.games.slice(0, 10).map(g => el('tr', null, el('td', { text: g.game }), el('td', { text: String(g.tables) }), el('td', { text: num(g.players) }), el('td', { text: num(g.want) }))))) : null);
   }
   out.push(el('p', { class: 'help' }, ...[s.regsMs ? tf('Anmeldung gesichert am {*}.', msTxt(s.regsMs)) : '', s.boardMs ? tf('Pinnwand gesichert am {*}.', msTxt(s.boardMs)) : '']
-    .filter(Boolean).map(x => el('span', { text: x + ' ' })), el('span', { text: T('„< 3“ steht für eine oder zwei – damit niemand erkennbar wird.') })));
+    .filter(Boolean).map(x => el('span', { text: x + ' ' })), el('span', { text: T('„< 3“ steht für eine oder zwei, damit niemand erkennbar wird.') })));
   return el('div', { class: 'kz' }, ...out);
 }
 
@@ -85,7 +85,7 @@ export function compareView(el, list) {
     el('div', { class: 'kz-scroll' }, el('table', { class: 'kz-games kz-cmp' }, el('thead', null, head), el('tbody', null, ...rows))));
 }
 
-/** Einstellungen › Statistiken › Reiter „Gesichert“: alle gesicherten Kennzahlen (auch gelöschter Cons), einzeln löschen. */
+/** Einstellungen › Statistiken › Reiter „Frühere Cons“: alle gesicherten Kennzahlen (auch gelöschter Cons), einzeln löschen. */
 export function statsSection(k) {
   const { el, rootApi, toast, help } = k;
   let list = null, err = '', open = '';
@@ -93,7 +93,7 @@ export function statsSection(k) {
   function render() {
     if (!list) { if (!err) load(); return err ? el('div', { class: 'warn', role: 'alert', text: err }) : el('p', { class: 'help', text: T('Lädt …') }); }
     return el('div', { class: 'vw-sec' },
-      help(T('Beim Löschen der Anmelde- oder Pinnwand-Daten einer Con (und vor dem Löschen der ganzen Con) sichert die App zuerst Kennzahlen – nur Zahlen, keine Namen. Sie bleiben hier, bis du sie löschst.')),
+      help(T('Beim Löschen der Anmelde- oder Pinnwand-Daten einer Con (und vor dem Löschen der ganzen Con) sichert die App zuerst Kennzahlen: nur Zahlen, keine Namen. Sie bleiben hier, bis du sie löschst.')),
       !list.length ? el('p', { class: 'help', text: T('Noch keine Kennzahlen gesichert.') }) : null,
       list.length > 1 ? el('div', { class: 'card vw-sec' }, el('h3', { style: 'margin:0', text: T('Vergleich') }),
         el('p', { class: 'help', text: T('Die letzten sechs Cons nebeneinander (am Handy drei), älteste links. „–“: dieser Teil wurde nicht gesichert.') }), compareView(el, list),

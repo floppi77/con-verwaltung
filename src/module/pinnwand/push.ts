@@ -77,7 +77,7 @@ export async function subscribe(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!, b = await readBody(req);
   const endpoint = String(b.endpoint ?? ''), keys = (b.keys || {}) as { p256dh?: string; auth?: string };
   if (!/^https:\/\/[^\s]+$/.test(endpoint) || endpoint.length > 1000 || !keys.p256dh || !keys.auth) throw new ApiError(400, 'Ungültiges Push-Abo.');
-  if (!isPushService(endpoint)) throw new ApiError(400, 'Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst – bitte Chrome, Firefox, Safari oder Edge verwenden.');
+  if (!isPushService(endpoint)) throw new ApiError(400, 'Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst. Bitte verwende Chrome, Firefox, Safari oder Edge.');
   await env.DB.prepare(`INSERT INTO push_subs (endpoint, token_hash, person_id, con_id, p256dh, auth, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)
     ON CONFLICT(endpoint, token_hash) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth`)
     .bind(endpoint, p.tokenHash, p.id, con.id, String(keys.p256dh), String(keys.auth), Date.now()).run();

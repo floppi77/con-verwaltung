@@ -46,7 +46,7 @@ export function planEditor(k, room) {
   const intro = help(T('Für Fortgeschrittene: ein Bild des Raums (Foto, Skizze oder Grundriss), darauf die Tische dieses Raums. Die Pinnwand zeigt ihn in der Raumübersicht; ohne Plan bleiben die Kacheln.'));
   const sketchBtn = sketchButton(k, r, spots);
   if (!r.planRev) return el('div', { class: 'rp' }, el('h4', { class: 'sub-h', text: T('Raumplan') }), intro,
-    help(T('Kein Bild zur Hand? „Skizze zeichnen“ schlägt eine Skizze aus den Tischen des Raums vor – mit Stühlen, Türen und Fenstern zum Anpassen.')),
+    help(T('Kein Bild zur Hand? „Skizze zeichnen“ schlägt eine Skizze aus den Tischen des Raums vor, mit Stühlen, Türen und Fenstern zum Anpassen.')),
     el('div', { class: 'actions' }, sketchBtn, pick, file));
 
   openState = state;
@@ -96,7 +96,7 @@ export function planEditor(k, room) {
         onclick: () => { state.sel = state.sel === s.id ? '' : s.id; draw(); } }, (on ? '📍 ' : '') + label(s.name));
     }));
     const n = spots.filter(x => !pos.get(x.id)).length;
-    left.hidden = !n || !spots.length; left.textContent = n === 1 ? T('1 Tisch steht noch nicht auf dem Plan – er erscheint auf der Pinnwand unter dem Plan.') : tf('{*} Tische stehen noch nicht auf dem Plan – sie erscheinen auf der Pinnwand unter dem Plan.', n);
+    left.hidden = !n || !spots.length; left.textContent = n === 1 ? T('1 Tisch steht noch nicht auf dem Plan. Er erscheint auf der Pinnwand unter dem Plan.') : tf('{*} Tische stehen noch nicht auf dem Plan. Sie erscheinen auf der Pinnwand unter dem Plan.', n);
     const s = spots.find(x => x.id === state.sel);
     hint.textContent = s ? tf('Jetzt auf den Plan tippen, wo „{*}“ steht.', label(s.name)) : spots.length ? T('Tisch antippen, dann auf den Plan tippen. Gesetzte Tische lassen sich verschieben.') : '';
   }

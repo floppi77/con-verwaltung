@@ -42,9 +42,9 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
   const T = (k: string, ...a: (string | number)[]) => tf(k, L, ...a), inst = await instance(env), mods = modulesOf(con);
   // Übernachtung: Geschlecht (mit „divers“, falls angeboten) und Rauchen – nur, was wirklich abgefragt wird
   const gender = s.overnight && s.askGender !== false, smoker = s.overnight && s.askSmoker !== false;
-  const zimmer = gender && smoker ? T(s.genderDiverse ? 'bei Übernachtung: Geschlecht (weiblich, männlich, divers) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung' : 'bei Übernachtung: Geschlecht (weiblich, männlich) und – freiwillig – ob du rauchst; beides nur für die Zimmerverteilung')
-    : gender ? T(s.genderDiverse ? 'bei Übernachtung: Geschlecht (weiblich, männlich, divers) – nur für die Zimmerverteilung' : 'bei Übernachtung: Geschlecht (weiblich, männlich) – nur für die Zimmerverteilung')
-    : smoker ? T('bei Übernachtung – freiwillig –, ob du rauchst; nur für die Zimmerverteilung') : '';
+  const zimmer = gender && smoker ? T(s.genderDiverse ? 'bei Übernachtung: Geschlecht (weiblich, männlich, divers) und, freiwillig, ob du rauchst; beides nur für die Zimmerverteilung' : 'bei Übernachtung: Geschlecht (weiblich, männlich) und, freiwillig, ob du rauchst; beides nur für die Zimmerverteilung')
+    : gender ? T(s.genderDiverse ? 'bei Übernachtung: Geschlecht (weiblich, männlich, divers), nur für die Zimmerverteilung' : 'bei Übernachtung: Geschlecht (weiblich, männlich), nur für die Zimmerverteilung')
+    : smoker ? T('bei Übernachtung, freiwillig, ob du rauchst; nur für die Zimmerverteilung') : '';
   // Tarife: Namen wie eingetragen (Eingabe der Orga, nicht übersetzt)
   const tariffs = mods.zahlung && s.payment !== false ? (s.tariffs || []).map(t => t.label).filter(Boolean) : [];
   const cook = !!mods.selbstversorger && cookSettings(con).selfCater;
@@ -63,14 +63,14 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
   const stand = s.privacyStand && /^\d{4}-\d{2}$/.test(s.privacyStand) ? s.privacyStand : '';
   return {
     'Angaben Zimmer': zimmer,
-    'Angaben Tarif': tariffs.length ? T('den Tarif, den du wählst ({*}) – nur für den Preis', tariffs.join(', ')) : '',
+    'Angaben Tarif': tariffs.length ? T('den Tarif, den du wählst ({*}), nur für den Preis', tariffs.join(', ')) : '',
     'Tarif sensibel': tariffs.length ? T(' und der gewählte Tarif') : '',
     // Rechnungen (Modul „Rechnungen“ an): Rechnungsadresse und ausgestellte Rechnung; Aufbewahrung
     'Angaben Rechnung': invoicing ? T('auf Wunsch für eine Rechnung: Name, Firma oder Verein, Anschrift, USt-IdNr. und deine Referenz; dazu die ausgestellte Rechnung (Nummer, Datum, Positionen, Beträge, Empfänger)') : '',
     'Aufbewahrung Rechnungen': invoicing ? (inst.retention ? T('Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir {*} auf (gerechnet ab dem Ende des Kalenderjahres, in dem sie ausgestellt wurden) und löschen sie danach automatisch. Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.', inst.retention === 1 ? T('ein Jahr') : T('{*} Jahre', inst.retention)) : T('Rechnungen (Nummer, Datum, Beträge, Name und Anschrift des Empfängers) bewahren wir auf, solange das Gesetz es verlangt (in Deutschland meist 8 bis 10 Jahre). Die Rechnungsadresse in deiner Anmeldung löschen wir wie die übrigen Anmeldedaten nach der Con; die ausgestellte Rechnung bleibt für die Aufbewahrungsfrist erhalten und kann nicht geändert werden.')) : '',
     'Angaben Mitkochen': cook ? T(', ob du mitkochst und was bzw. was du mitbestellst') : '',
     'Hinweis Mitkochen': cook ? ' ' + T('Wer bei einer Mahlzeit mitkocht und was, steht für alle auf der Pinnwand; Bestellwünsche mit Namen sieht nur die Orga.') : '',
-    'Angaben Pinnwand-Name': nick ? T('ein Nickname – er ist dein Name auf der Pinnwand; Vor- und Nachname werden dort nicht abgefragt')
+    'Angaben Pinnwand-Name': nick ? T('ein Nickname (dein Name auf der Pinnwand; Vor- und Nachname werden dort nicht abgefragt)')
       : T('dein Vor- und Nachname (damit dich die Pinnwand wiedererkennt) und freiwillig ein Nickname; angezeigt werden nur dein Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“) und der Nickname'),
     'Anzeige Pinnwand-Name': nick ? T('auf der Pinnwand erscheinst du mit deinem Nickname') : T('auf der Pinnwand erscheinst du als Vorname mit den ersten Buchstaben des Nachnamens (z. B. „Anna Al.“), mit Nickname in Klammern'),
     'Einladungs-Erinnerungen': reminders === 1 ? T(' (je Con höchstens eine Erinnerung, solange die Anmeldung nur für Eingeladene offen ist)')

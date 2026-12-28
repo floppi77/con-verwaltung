@@ -576,8 +576,8 @@ const routes: Record<string, Handler> = {
     if (email && (email.length > 200 || !EMAIL_RE.test(email))) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eingeben (oder leer lassen).');
     if (!(await mailCfg(env))) throw new ApiError(409, 'Kein Mailversand eingerichtet.', { noMail: true });
     const lk = 'feedback:' + new Date().toISOString().slice(0, 10);
-    await checkLock(env, lk, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
-    await attempt(env, lk, 20, 864e5, 'Heute wurden schon viele Meldungen geschickt – bitte morgen weiter.');
+    await checkLock(env, lk, 'Heute wurden schon viele Meldungen geschickt. Bitte mach morgen weiter.');
+    await attempt(env, lk, 20, 864e5, 'Heute wurden schon viele Meldungen geschickt. Bitte mach morgen weiter.');
     if ((await mailBudget(env)) <= 0) throw new ApiError(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
     const origin = new URL(req.url).origin;
     await sendMail(env, { kind: 'sonstige' }, FEEDBACK_TO, 'Con-Verwaltung: ' + kind + ' – ' + sender, text + '\n\n—\nAbsender / Con: ' + sender + '\nE-Mail für Antworten: ' + (email || 'nicht angegeben') + '\nGerät / Browser: ' + (device || 'nicht angegeben') +

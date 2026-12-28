@@ -35,10 +35,10 @@ it('alles an: Angaben aus den Einstellungen stehen im Text', async () => {
   const v = await conVals(env, ON, S_ON, 'https://example.com');
   const out = fillText(DATENSCHUTZ_VORLAGE, v);
   clean(out);
-  expect(out).toContain('• bei Übernachtung: Geschlecht (weiblich, männlich, divers) und – freiwillig – ob du rauchst');
-  expect(out).toContain('• den Tarif, den du wählst (Vereinsmitglied, Kind) – nur für den Preis');
+  expect(out).toContain('• bei Übernachtung: Geschlecht (weiblich, männlich, divers) und, freiwillig, ob du rauchst');
+  expect(out).toContain('• den Tarif, den du wählst (Vereinsmitglied, Kind), nur für den Preis');
   expect(out).toContain('(z. B. Mittag am letzten Tag), ob du mitkochst und was bzw. was du mitbestellst und – freiwillig – Allergien');
-  expect(out).toContain('• ein Nickname – er ist dein Name auf der Pinnwand');
+  expect(out).toContain('• ein Nickname (dein Name auf der Pinnwand');
   expect(out).toContain('Einladungen zu künftigen Cons (je Con höchstens 2 Erinnerungen, solange');
   expect(out).toContain('Mails verschicken wir über Brevo (Sendinblue SAS, Frankreich). Er erhält');
   expect(out).toContain('Zimmerwunsch und der gewählte Tarif – löschen wir');
@@ -49,7 +49,7 @@ it('alles an: Angaben aus den Einstellungen stehen im Text', async () => {
   const en = fillText(DATENSCHUTZ_VORLAGE_EN, await conVals(env, ON, S_ON, 'https://example.com', 'en'));
   clean(en);
   expect(en).toContain('we send emails via Brevo (Sendinblue SAS, France). It receives');
-  expect(en).toContain('• for overnight stays: gender (female, male, diverse) and – optionally – whether you smoke');
+  expect(en).toContain('• for overnight stays: gender (female, male, diverse) and, optionally, whether you smoke');
   expect(en).toContain('room wish and the chosen rate – is deleted');
   expect(en.trimEnd().endsWith('Last updated: December 2026')).toBe(true);
   expect(en).not.toMatch(/[äöüß]/); // nichts Deutsches durchgerutscht (Tarifnamen hier ohne Umlaute)
@@ -74,7 +74,7 @@ it('alles aus: Stellen fallen weg, der Text bleibt sauber', async () => {
 
 it('nur Geschlecht ohne Rauchen, Mailgun in den USA, ohne Mailversand eine Warnung', async () => {
   let v = await conVals(env, OFF, reg({ overnight: true, askGender: true, askSmoker: false, genderDiverse: false }), 'https://example.com');
-  expect(v['Angaben Zimmer']).toBe('bei Übernachtung: Geschlecht (weiblich, männlich) – nur für die Zimmerverteilung');
+  expect(v['Angaben Zimmer']).toBe('bei Übernachtung: Geschlecht (weiblich, männlich), nur für die Zimmerverteilung');
   expect(v['Mail-Anbieter']).toBe('');
   expect(emptyUsed(DATENSCHUTZ_VORLAGE, v).map(x => x.key)).toEqual(['Mail-Anbieter']); // ohne Mailversand: selbst eintragen
   await set('mail', JSON.stringify({ kind: 'mailgun', perDay: 100, enc: 'x', region: 'us', domain: 'mg.example.org' }));

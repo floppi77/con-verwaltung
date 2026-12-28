@@ -103,7 +103,7 @@ it('Getrennt ohne zweites Zimmer: offen, mit Namen', async () => {
   expect(Object.keys(v.room)).toHaveLength(1);
   const [there] = Object.keys(v.room), [out] = Object.keys(v.open);
   expect(out).not.toBe(there);
-  expect(v.open[out]).toBe('möchte nicht mit ' + there + ' Test in ein Zimmer, sonst ist kein passendes Bett frei – bitte von Hand entscheiden');
+  expect(v.open[out]).toBe('möchte nicht mit ' + there + ' Test in ein Zimmer, sonst ist kein passendes Bett frei. Bitte von Hand entscheiden');
 });
 
 it('Zusammen, aber kein Zimmer groß genug: verteilt, mit Hinweis', async () => {
@@ -206,7 +206,7 @@ it('Änderungsmail: nennt, was neu ist (Persönliches ohne Inhalt); ohne Änderu
   expect(run([p('Tina', 0), p('Max', 0), p('Lea', 0)])).toEqual(['Zimmeraufteilung: egal']);
   expect(run([p('Tina', 0), p('Max', 0), p('Lea', 0)], false, 'en')).toEqual(['Room split: no preference']);
   const text = run([p('Tina', 1, { allergies: 'Nüsse', smoker: 'nein' }), p('Max', 1), p('Lea', 0)], true).join('\n');
-  expect(text).toBe('Tina Test – geändert: Allergien, Rauchen\nBemerkung an die Orga');
+  expect(text).toBe('Tina Test · geändert: Allergien, Rauchen\nBemerkung an die Orga');
   expect(text).not.toContain('Nüsse');
-  expect(run([p('Tina', 1, { allergies: 'Nüsse' }), p('Max', 1), p('Lea', 2)], true, 'en')).toEqual(['Room split: Room A: Tina, Max · Room B: Lea', 'Tina Test – changed: Allergies', 'Note to the organisers']);
+  expect(run([p('Tina', 1, { allergies: 'Nüsse' }), p('Max', 1), p('Lea', 2)], true, 'en')).toEqual(['Room split: Room A: Tina, Max · Room B: Lea', 'Tina Test · changed: Allergies', 'Note to the organisers']);
 });

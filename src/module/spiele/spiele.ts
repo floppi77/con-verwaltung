@@ -95,7 +95,7 @@ export async function setFavorite(req: Request, env: Env, con: ConRow) {
   const stmts = [env.DB.prepare('INSERT OR IGNORE INTO game_interest (con_id, title_key, person_id, created_ms) VALUES (?, ?, ?, ?)').bind(con.id, key, p.id, now), bump(env, con.id)];
   let wished = false;
   if (!known) {
-    if (!modulesOf(con).wunschspiele) fail(404, 'Dieses Spiel bringt niemand mit – merken geht nur bei mitgebrachten Spielen.');
+    if (!modulesOf(con).wunschspiele) fail(404, 'Dieses Spiel bringt niemand mit. Merken geht nur bei mitgebrachten Spielen.');
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_wishes WHERE con_id = ? AND person_id = ?').bind(con.id, p.id).first<{ n: number }>();
     if ((n?.n || 0) >= 30) fail(409, 'Du hast dir schon 30 Spiele gewünscht.');
     stmts.unshift(env.DB.prepare('INSERT OR IGNORE INTO game_wishes (con_id, title_key, title, person_id, created_ms) VALUES (?, ?, ?, ?, ?)').bind(con.id, key, title, p.id, now));
@@ -145,7 +145,7 @@ export async function addWish(req: Request, env: Env, con: ConRow) {
   const right = await interestRight(env, con, p.id);
   if (!right.ok) fail(403, right.why.replace('Interesse zeigen', 'Spiele wünschen'));
   if (await env.DB.prepare('SELECT 1 AS ok FROM brought_games WHERE con_id = ? AND title_key = ? LIMIT 1').bind(con.id, key).first())
-    fail(409, '„' + title + '“ bringt schon jemand mit – tippe dort auf „Will ich spielen“.');
+    fail(409, '„' + title + '“ bringt schon jemand mit. Tippe dort auf „Will ich spielen“.');
   const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM game_wishes WHERE con_id = ? AND person_id = ?').bind(con.id, p.id).first<{ n: number }>();
   if ((n?.n || 0) >= 30) fail(409, 'Du hast dir schon 30 Spiele gewünscht.');
   const now = Date.now();

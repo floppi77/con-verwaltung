@@ -1,5 +1,5 @@
 // Einstellungen › Finanzen & Zahlen › „Statistiken“: Zahlen zu den Cons (GET admin/statistik), nur Zahlen, keine Personen.
-// Drei Reiter: Nützlich, Nerdkram und Gesichert (die bisherige Seite „Kennzahlen“, kennzahlen.js).
+// Drei Reiter: Überblick, Details und Frühere Cons (die bisherige Seite „Kennzahlen“, kennzahlen.js). Kennungen: nuetzlich, nerd, gesichert.
 // Jeder Reiter entsteht erst als Liste von Karten; Anzeige und CSV nehmen dieselbe Liste.
 import { statsSection } from './kennzahlen.js';
 import { csvBlob } from './verwaltung-tabelle.js';
@@ -207,7 +207,7 @@ export function statistikSection(k) {
           pick(next, true);
         } }), el('span', { text: label(c) })))) : null, again.status());
   }
-  const TABS = [['nuetzlich', T('Nützlich')], ['nerd', T('Nerdkram')], ['gesichert', T('Gesichert')]];
+  const TABS = [['nuetzlich', T('Überblick')], ['nerd', T('Details')], ['gesichert', T('Frühere Cons')]];
   function tabs() {
     const go = id => { state.tab = id; keep(); k.render(); document.getElementById('st-tab-' + id)?.focus(); };
     return el('div', { class: 'st-tabs', role: 'tablist', 'aria-label': T('Ansicht'), onkeydown: e => {

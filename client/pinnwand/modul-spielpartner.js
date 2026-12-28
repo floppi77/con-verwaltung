@@ -36,7 +36,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
 
   function formEl(cur){
     const people = me();
-    if (!people.length) return el('p', 'help', T('Bitte zuerst unten mit Name und PIN anmelden – dann kannst du eine Runde suchen.'));
+    if (!people.length) return el('p', 'help', T('Bitte melde dich zuerst unten mit Name und PIN an. Dann kannst du eine Runde suchen.'));
     if (cur) who = cur.personId; else if (!who || !people.some(p => p.id === who)) who = people[0].id;
     const key = JSON.stringify([cur ? cur.id : 'new', people.map(p => p.id), ctx.dayKeys, mine().length > 0]);
     if (formNode && formKey === key) return formNode;
@@ -70,7 +70,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
     });
     const r1 = el('div', 'sk-row'); if (pSel) r1.append(lab(T('Wer?'), pSel)); r1.append(lab(T('Tag'), day), lab(T('von'), from), lab(T('bis'), until));
     const r2 = el('div', 'sk-row'); r2.append(lab(T('Dauer'), dur), lab(T('Schwierigkeit'), lvl), lab(T('Es kommen mit'), extra));
-    f.append(r1, r2, el('div', 'help', T('Spielarten (optional)')), kinds, kt, expl, el('p', 'help', T('Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst – oder sobald du in dieser Zeit irgendwo mitspielst.')));
+    f.append(r1, r2, el('div', 'help', T('Spielarten (optional)')), kinds, kt, expl, el('p', 'help', T('Andere sehen dich mit deinem Anzeigenamen in der Liste und können dich einladen oder anschreiben. Der Eintrag endet von selbst oder sobald du in dieser Zeit irgendwo mitspielst.')));
     const acts = el('div', 'actions'); acts.append(save); if (cur || mine().length) acts.append(btn(T('Abbrechen'), 'btn-ghost', () => { editId = null; formNode = null; render$(); }));
     f.append(acts);
     formNode = f; formKey = key;
@@ -177,7 +177,7 @@ PinnwandModul.registrieren('spielpartner', ctx => {
         }));
         sum.append(info, box);
         const sug = suggestions(s), sub = el('div', 'sk-sub');
-        sub.append(el('small', 'sk-sub-h', sug.length ? T('Passende Tische') : T('Gerade passt kein offener Tisch. Sobald einer eröffnet wird, steht er hier – und wer einen Tisch hat, kann dich einladen.')), ...sug.slice(0, 6).map(tableRow));
+        sub.append(el('small', 'sk-sub-h', sug.length ? T('Passende Tische') : T('Gerade passt kein offener Tisch. Sobald einer eröffnet wird, steht er hier. Wer einen Tisch hat, kann dich einladen.')), ...sug.slice(0, 6).map(tableRow));
         kids.push(sum, sub);
       });
       if (editId !== 'new' && own.length < MAX) kids.push(btn(T('Weitere Zeit suchen'), 'btn-soft btn-sm', () => { editId = 'new'; render$(); }, 'plus'));

@@ -51,6 +51,20 @@ describe('Bon erkennen', () => {
     }
     expect(cut).toEqual([]); expect(some).toBeGreaterThan(all * .35);
   }, 60_000);
+  it('vor unruhigem Hintergrund: heller Boden daneben, dunkles Regal dahinter, Daumen am Rand', () => {
+    for (const deg of [0, 9, -7]) for (const flip of [false, true]) {
+      const s = { cx: 118, cy: 160, w: 92, h: 230, deg, text: true }, pic = photo([s], 60, 16), d = pic.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+        const [u, v] = rotatePoint(x + .5 - s.cx, y + .5 - s.cy, -deg), yy = flip ? H - y : y, i = 4 * (y * W + x);
+        const thumb = (u + 52) ** 2 / 340 + (v - 20) ** 2 / 90 < 1, on = Math.abs(u) <= s.w / 2 && Math.abs(v) <= s.h / 2;
+        if (thumb) d.set([205, 150, 125], i);
+        else if (!on && yy > 150 && x > 110) d.set([178 + (x % 37 < 2 ? -40 : 0), 166, 150], i); // Fliesen, fast so hell wie Papier
+        else if (!on && yy < 90) d.set(x % 14 < 5 ? [215, 170, 40] : [40, 45, 60], i);           // bunte Packungen
+      }
+      const found = detectPaper(pic); expect(found, 'Drehung ' + deg + (flip ? ' umgedreht' : '')).not.toBeNull(); holds(found, s);
+      expect(found.rect.w).toBeLessThan(s.w * 1.2); expect(found.rect.h).toBeLessThan(s.h * 1.1);
+    }
+  });
   it('gemusterter Holztisch: Der Bon wird trotzdem gefunden', () => {
     for (const deg of [0, 5, -11, -28]) {
       const s = { cx: 120, cy: 160, w: 90, h: 210, deg, text: true }, pic = photo([s], 80, 16), d = pic.data;

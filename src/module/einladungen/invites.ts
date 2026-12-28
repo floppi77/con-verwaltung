@@ -33,7 +33,7 @@ const STALE_MS = 10 * 60e3;         // hängengebliebener Versand wird nach 10 M
 const MAX_TRIES = 3;
 
 async function requireAdmin(req: Request, env: Env, con: ConRow) {
-  if (!(await orgaOf(req, env, con)).admin) fail(403, 'Einladungen verschickt nur der Admin – dafür werden Adressen anderer Cons gebraucht.');
+  if (!(await orgaOf(req, env, con)).admin) fail(403, 'Einladungen verschickt nur der Admin, weil dafür Adressen anderer Cons gebraucht werden.');
 }
 
 /** Quelle „gesicherte Einwilligungen“: aus gelöschten Cons (invite_contacts), unabhängig von einer Con. */
@@ -279,14 +279,14 @@ function reminderText(con: ConRow, inv: Record<string, any>, token: string, pubT
     'du bist zu ' + keep(con.name) + ' (' + keep(dTxt(con.first_day, L) + (con.last_day !== con.first_day ? (L === 'en' ? ' to ' : ' bis ') + dTxt(con.last_day, L) : '')) + ') eingeladen, hast dich aber noch nicht angemeldet.\n\n' +
     'Bis ' + keep(pubText) + ' ist die Anmeldung nur für Eingeladene offen. Danach können sich alle anmelden, und die restlichen Plätze werden frei vergeben.\n\n' +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
-    (inv.helper ? HELPER_LINE + '\n\n' : '') + (last ? 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – wir erinnern dich nicht noch einmal.\n\n'
-      : 'Du kannst diesmal nicht? Dann einfach diese Mail ignorieren – kurz bevor die Anmeldung für alle öffnet, erinnern wir dich noch einmal.\n\n') +
+    (inv.helper ? HELPER_LINE + '\n\n' : '') + (last ? 'Du kannst diesmal nicht? Dann ignoriere diese Mail einfach. Wir erinnern dich nicht noch einmal.\n\n'
+      : 'Du kannst diesmal nicht? Dann ignoriere diese Mail einfach. Kurz bevor die Anmeldung für alle öffnet, erinnern wir dich noch einmal.\n\n') +
     '—\nKeine Einladungen mehr: ' + base + '#abmelden=' + token;
 }
 
 /** Einladungstext der Orga: Betreff und vollständiger Text mit Platzhaltern (Link und Abmelden hängt die App an). */
 export const DEFAULT_SUBJECT = 'Einladung: {Con}';
-const HELPER_LINE = 'Du bist als Helfer eingeladen: Für dich ist die Teilnahme kostenlos – du musst nichts überweisen. Bitte melde dich über den Link unten an, dann ist das schon vermerkt.';
+const HELPER_LINE = 'Du bist als Helfer eingeladen: Für dich ist die Teilnahme kostenlos, du musst nichts überweisen. Bitte melde dich über den Link unten an, dann ist das schon vermerkt.';
 function letter(b: Record<string, unknown>) {
   const subject = line(b.subject, 120, 'einen Betreff', false) || DEFAULT_SUBJECT;
   const message = multiline(b.message, 4000);
@@ -306,7 +306,7 @@ async function inviteText(env: Env, con: ConRow, inv: Record<string, any>, token
   const base = inv.origin + '/c/' + con.slug + '/anmeldung';
   const infoPlain = plain(s.infoText || ''), info = infoPlain ? (infoPlain.length > 700 ? infoPlain.slice(0, 700).replace(/\s+\S*$/, '') + ' …' : infoPlain) : '';
   return 'Hallo' + (p.firstName ? ' ' + keep(p.firstName) : '') + ',\n\n' +
-    (inv.message ? keep(inv.message) + '\n\n' : 'du warst bei einer unserer Cons dabei – deshalb laden wir dich herzlich ein:\n\n') +
+    (inv.message ? keep(inv.message) + '\n\n' : 'du warst bei einer unserer Cons dabei, deshalb laden wir dich herzlich ein:\n\n') +
     keep(con.name) + '\n' + keep(dTxt(con.first_day, L) + (con.last_day !== con.first_day ? (L === 'en' ? ' to ' : ' bis ') + dTxt(con.last_day, L) : '')) + '\n\n' +
     (info ? keep(info) + '\n\n' : '') + (inv.helper ? HELPER_LINE + '\n\n' : '') +
     'Zur Anmeldung (deine Angaben sind schon eingetragen):\n' + base + '#i=' + token + '\n\n' +
@@ -350,7 +350,7 @@ export async function inviteManual(req: Request, env: Env, con: ConRow) {
     if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged')").bind(con.id, email).first()) { skipped.push({ email, reason: 'schon angemeldet' }); continue; }
     entries.push({ email, persons: JSON.stringify(firstName || lastName ? [{ firstName, lastName, nickname: '' }] : []) });
   }
-  if (mode === 'mail' && !(await mailCfg(env))) fail(409, 'Der E-Mail-Versand ist noch nicht eingerichtet – du kannst aber einen Link erzeugen und selbst weitergeben.');
+  if (mode === 'mail' && !(await mailCfg(env))) fail(409, 'Der E-Mail-Versand ist noch nicht eingerichtet. Du kannst aber einen Link erzeugen und selbst weitergeben.');
   if (mode === 'mail' && await addressMissing(env)) fail(409, NO_ADDRESS);
   const { subject, message } = mode === 'mail' ? letter(b) : { subject: '', message: '' };
   // geprüft wird nur, wer wirklich eine Mail bekäme (schon Eingeladene werden übersprungen)
@@ -393,10 +393,10 @@ export async function invitePrefill(req: Request, env: Env, con: ConRow) {
   const inv = await inviteByToken(env, req.headers.get('x-invite') || '');
   const only = inviteOnly(await loadRegSettings(env, con), con);
   if (!inv || inv.con_id !== con.id) fail(404, only
-    ? 'Dieser Einladungslink gilt nicht (mehr) – vielleicht gibt es einen neueren. Unten kannst du dir deinen Einladungslink neu schicken lassen.'
-    : 'Dieser Einladungslink gilt nicht (mehr) – du kannst dich trotzdem ganz normal anmelden.');
+    ? 'Dieser Einladungslink gilt nicht (mehr). Vielleicht gibt es einen neueren. Unten kannst du dir deinen Einladungslink neu schicken lassen.'
+    : 'Dieser Einladungslink gilt nicht (mehr). Du kannst dich trotzdem ganz normal anmelden.');
   if (await env.DB.prepare("SELECT 1 AS x FROM registrations WHERE invite_id = ? AND status NOT IN ('cancelled', 'purged')").bind(inv!.id).first())
-    fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung ändern: über den Link in deiner Bestätigung – oder lass ihn dir unten neu schicken.');
+    fail(409, 'Mit dieser Einladung hat sich schon jemand angemeldet. Deine Anmeldung änderst du über den Link in deiner Bestätigung. Du kannst ihn dir auch unten neu schicken lassen.');
   // returning: aus einer früheren Con eingeladen (sonst von Hand, z. B. neue Leute)
   return json({ email: inv!.email, persons: JSON.parse(inv!.persons || '[]'), helper: !!inv!.helper, returning: !!inv!.from_con_id });
 }

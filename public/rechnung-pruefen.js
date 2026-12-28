@@ -12,14 +12,16 @@ const eur = (c, v, currency = 'EUR') => new Intl.NumberFormat(v === 'de' ? (curr
 $('f').addEventListener('submit', async e => {
   e.preventDefault();
   const out = $('out'); out.replaceChildren(el('p', { class: 'help', text: T('Prüfe …') }));
+  const shortest = new Promise(done => setTimeout(done, 400)); // „Prüfe …“ bleibt kurz stehen, sonst sieht man beim zweiten Tippen nichts
   try {
     const res = await fetch('/api/rechnung-pruefen?nr=' + encodeURIComponent($('nr').value.trim()) + '&code=' + encodeURIComponent($('code').value.trim()));
     const d = await window.CV.json(res);
+    await shortest;
     if (!res.ok) throw new Error(d.error ? T(d.error) : T('Das hat nicht geklappt. Bitte noch einmal versuchen.'));
     const row = (k, v, big) => [el('dt', { text: T(k) }), el('dd', { text: v, translate: 'no', style: 'margin:0;' + (big ? 'font-weight:700;font-size:1.1em' : '') })];
     const date = d.issueDate ? new Date(d.issueDate + 'T12:00:00Z').toLocaleDateString(window.CV?.locale || undefined, { timeZone: 'UTC' }) : '';
     out.replaceChildren(el('div', { class: 'card vw-sec', role: 'status' },
-      el('h2', { class: 'section-title', text: d.cancelled ? T('Diese Rechnung ist echt – sie wurde aber storniert.') : T('Diese Rechnung ist echt.') }),
+      el('h2', { class: 'section-title', text: d.cancelled ? T('Diese Rechnung ist echt, wurde aber storniert.') : T('Diese Rechnung ist echt.') }),
       el('dl', { class: 'kv', style: 'display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0' }, ...row('Rechnungsnummer', d.number), ...row('Aussteller', d.issuer), ...row('Veranstaltung', d.conName), ...row('Datum', date),
         ...row('Betrag', eur(d.kind === 'cancellation' ? -d.gross : d.gross, d.variant, d.currency), true), ...(d.iban ? row('IBAN', d.iban, true) : []), ...(d.sortCode ? row('Sort Code', d.sortCode, true) : []), ...(d.routing ? row('Routingnummer', d.routing, true) : []), ...(d.accountNo ? row('Kontonummer', d.accountNo, true) : []), ...(d.bic ? row('BIC', d.bic) : []), ...(d.bank ? row('Bank', d.bank) : [])),
       el('p', { class: 'help', text: T('Vergleiche Kontoverbindung und Betrag mit deiner Rechnung. Weichen sie ab, überweise nicht und frage beim Aussteller telefonisch nach.') })));

@@ -244,7 +244,7 @@
     const mine = bar = el('div', { class: 'ls-up' + (PAGE === 'pinnwand' ? '' : ' ls-rand'), id: 'ls-up', 'data-v': u.v, role: 'status', translate: 'no' },
       el('a', { href: '/#/einstellungen/updates' }, ico('neu'), el('span', {}, T('Update verfügbar'), el('span', { class: 'ls-v', text: ' (' + u.v + ')' }))),
       el('button', { type: 'button', title: T('Bis zur nächsten neuen Version ausblenden (für alle Admins)'), onclick: async e => {
-        e.target.disabled = true; let msg = T('Ausgeblendet – der Hinweis kommt bei der nächsten neuen Version wieder.');
+        e.target.disabled = true; let msg = T('Ausgeblendet. Der Hinweis kommt bei der nächsten neuen Version wieder.');
         try { await ask('admin/update-ausblenden', { version: u.v }); bar = null; learn({ v: '' }); setTimeout(() => mine.remove(), 5000); } catch (err) { msg = err.message; setTimeout(() => { mine.remove(); if (bar === mine) bar = null; strip(); }, 5000); }
         mine.replaceChildren(el('span', { text: msg }));
       } }, label(T('Hinweis nicht mehr anzeigen'), T('Nicht mehr anzeigen'))));

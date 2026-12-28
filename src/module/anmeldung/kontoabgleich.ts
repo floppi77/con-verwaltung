@@ -16,7 +16,7 @@ import { cents as checkCents } from './registration';
 import { openAmount } from './signup';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
-const BUSY = 'Gerade ist viel los – bitte gleich noch einmal versuchen.', ADMIN = 'Zahlungen aus dem Kontoauszug übernehmen nur Admins.';
+const BUSY = 'Gerade ist viel los. Bitte versuch es gleich noch einmal.', ADMIN = 'Zahlungen aus dem Kontoauszug übernehmen nur Admins.';
 interface Row { id: string; status: string; helper: number; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null }
 /** Bisher eingegangen (Cent). Ohne festgehaltenen Betrag (Altbestand) gilt „alles bezahlt“. */
 export const paidSoFar = (r: Pick<Row, 'amount' | 'amount_override' | 'paid_ms' | 'paid_amount'>) => r.paid_ms ? r.paid_amount ?? r.amount_override ?? r.amount : 0;
@@ -47,8 +47,8 @@ export async function bankBook(req: Request, env: Env, con: ConRow, id: string) 
     const r = await env.DB.prepare('SELECT id, status, helper, amount, amount_override, paid_ms, paid_amount, (SELECT 1 FROM bank_bookings WHERE key = ?3) AS booked FROM registrations WHERE id = ?1 AND con_id = ?2')
       .bind(id, con.id, key).first<Row & { booked: number | null }>() || fail(404, 'Diese Anmeldung gibt es nicht mehr.');
     if (r.booked) fail(409, 'Diese Zeile aus dem Kontoauszug ist schon verbucht.');
-    if (r.status !== 'confirmed') fail(409, 'Diese Anmeldung hat keinen zugesagten Platz – die Zahlung bitte von Hand klären.');
-    if (r.helper) fail(409, 'Helfer zahlen nichts – die Zahlung bitte von Hand klären.');
+    if (r.status !== 'confirmed') fail(409, 'Diese Anmeldung hat keinen zugesagten Platz. Bitte klär die Zahlung von Hand.');
+    if (r.helper) fail(409, 'Helfer zahlen nichts. Bitte klär die Zahlung von Hand.');
     if (paidSoFar(r) !== b.paidBefore) fail(409, 'Bei dieser Anmeldung hat sich inzwischen etwas geändert. Bitte die Liste neu laden und noch einmal prüfen.');
     if (openAmount(r) <= 0) fail(409, 'Diese Anmeldung ist schon vollständig bezahlt.');
     const sum = checkCents(paidSoFar(r) + cents, 'Bezahlter Betrag');

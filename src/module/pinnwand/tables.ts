@@ -33,7 +33,7 @@ function signupOpen(r: Range, orga: boolean) {
   if (orga || !r.settings.signupOnlyDuring) return;
   const now = Date.now();
   if (now < r.startMs) fail(403, 'Anmelden geht erst ab ' + when(r.startMs, r) + ' (Con-Beginn). Bis dahin kannst du dir die Tische schon ansehen.', { signupLater: true });
-  if (now >= r.endMs) fail(403, 'Die Con ist vorbei – Anmelden geht nicht mehr.');
+  if (now >= r.endMs) fail(403, 'Die Con ist vorbei. Anmelden geht nicht mehr.');
 }
 /** Wartelisten-Plätze rücken nach, solange Plätze frei sind (Teil derselben Transaktion wie das Freiwerden). */
 const promoteStmt = (env: Env, tableId: string) => env.DB.prepare(
@@ -102,7 +102,7 @@ async function tableInput(env: Env, con: ConRow, r: Range, b: Record<string, unk
     if (!r.days.some(d => d.date === untilDay) || untilDay < day) fail(400, 'Bitte den letzten Tag des Dauerspiels wählen (ein Tag der Con, nicht vor dem Beginn).');
     const endMs = zonedMs(untilDay, tableClock(b.untilClock), r.tz);
     if (endMs <= startMs) fail(400, 'Das Dauerspiel muss nach seinem Beginn enden.');
-    if (endMs > r.endMs) fail(400, 'Die Con endet ' + when(r.endMs, r) + ' – das Dauerspiel bitte bis dahin enden lassen.');
+    if (endMs > r.endMs) fail(400, 'Die Con endet ' + when(r.endMs, r) + '. Bitte lass das Dauerspiel bis dahin enden.');
     dur = Math.round((endMs - startMs) / 60e3);
   } else dur = F.duration ? duration(b.durationMin) : (current && !current.multi_day ? current.duration_min : DEFAULT_DURATION);
   const [extra, extra2, extra3] = EXTRA_KEYS.map(k => F[k].on ? namedLine(b[k], 40, F[k].label, F[k].required) : (current?.[k] ?? ''));
@@ -139,7 +139,7 @@ async function saveOnSpot<T>(env: Env, con: ConRow, x: TableInput, current: Tabl
 export async function createTable(req: Request, env: Env, con: ConRow) {
   const p = (await personOf(req, env, con))!, o = await orgaOf(req, env, con), r = range(con), now = Date.now();
   if (!o.orga && r.tablesFromMs && now < r.tablesFromMs) fail(403, 'Tische können ab ' + when(r.tablesFromMs, r) + ' eröffnet werden.');
-  if (now >= r.overMs) fail(403, 'Die Con ist vorbei – neue Tische gibt es beim nächsten Mal.');
+  if (now >= r.overMs) fail(403, 'Die Con ist vorbei. Neue Tische gibt es beim nächsten Mal.');
   const b = await readBody(req);
   // Derselbe Vorgang noch einmal (Antwort ging verloren, zweites Antippen): denselben Tisch nennen statt einen zweiten anzulegen
   const id = await onceId(b.once, con.id, p.id), known = () => env.DB.prepare('SELECT 1 AS ok FROM game_tables WHERE id = ? AND con_id = ? AND host_id = ?').bind(id, con.id, p.id).first();
@@ -157,7 +157,7 @@ export async function createTable(req: Request, env: Env, con: ConRow) {
       copied = (await env.DB.prepare("SELECT s.person_id, pe.name FROM seats s JOIN people pe ON pe.id = s.person_id WHERE s.table_id = ? AND s.kind = 'player' ORDER BY s.created_ms, s.id")
         .bind(src.id).all<{ person_id: string; name: string }>()).results.filter(x => !(hostPlays && x.person_id === p.id));
       fromGame = src.game;
-      if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, hostPlays ? 'Mit dir zusammen sind es ' + (copied.length + 1) + ' Personen – bitte mindestens so viele Plätze wählen.' : 'Am alten Tisch sitzen ' + copied.length + ' Personen – bitte mindestens so viele Plätze wählen.');
+      if (copied.length + (hostPlays ? 1 : 0) > max) fail(400, hostPlays ? 'Mit dir zusammen sind es ' + (copied.length + 1) + ' Personen. Bitte wähl mindestens so viele Plätze.' : 'Am alten Tisch sitzen ' + copied.length + ' Personen. Bitte wähl mindestens so viele Plätze.');
     }
     const stmts = [
       env.DB.prepare(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, extra2, extra3, max_players, host_id, co_lead, description, status, created_ms, multi_day, level, explains, explain_need)
@@ -369,7 +369,7 @@ export async function addPlayer(req: Request, env: Env, con: ConRow, id: string)
   if (!raw) fail(400, 'Bitte den Namen eingeben.');
   if (!person && !full) person = await findPerson(env, con, raw);
   const closed = await boardClosed(env, con);
-  if (person?.account_id === '-' || (!person && closed)) fail(404, '„' + raw + '“ ist auf dieser Pinnwand nicht angemeldet. Bitte aus der Liste wählen' + (closed ? ' – eintragen kann man nur angemeldete Teilnehmende.' : '.'));
+  if (person?.account_id === '-' || (!person && closed)) fail(404, '„' + raw + '“ ist auf dieser Pinnwand nicht angemeldet. Bitte aus der Liste wählen' + (closed ? '. Eintragen kann man nur angemeldete Teilnehmende.' : '.'));
   const stmts: D1PreparedStatement[] = [];
   if (person) {
     const here = await ownSeat(env, t, person);

@@ -55,7 +55,7 @@ it('Zusammenspiel: Kalender, Entwurf/Archiv, Vorlage, Essen aus, Stand der Anmel
   expect(st).toEqual({ state: 'disabled', text: 'Gerade aus: Niemand sieht das Formular.' });
   st = (await save({ opensAt: day(5) + ' 10:00', access: 'invite' })).data.regStatus;
   expect(st.state).toBe('before');
-  expect(st.text).toMatch(/^Eingeschaltet, öffnet am \w\w \d\d\.\d\d\., 10:00 Uhr \(bis zum Beginn der Con\) – nur mit Einladung\.$/);
+  expect(st.text).toMatch(/^Eingeschaltet, öffnet am \w\w \d\d\.\d\d\., 10:00 Uhr \(bis zum Beginn der Con\) · nur mit Einladung\.$/);
   // Einladungen aus: wirksam „für alle“
   await call(C + 'orga/module', { modules: { einladungen: false } }, T);
   st = (await call(C + 'orga/anmeldung', undefined, T)).data.regStatus;

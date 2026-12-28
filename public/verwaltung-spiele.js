@@ -1,4 +1,4 @@
-// Spiele & Flohmarkt (Verwaltung einer Con › Pinnwand): mitgebrachte Spiele, Wunschspiele und Angebote ansehen, ändern und entfernen –
+// Prüf Spiele & Flohmarkt (Verwaltung einer Con › Pinnwand): mitgebrachte Spiele, Wunschspiele und Angebote ansehen, ändern und entfernen –
 // direkt hier, ohne die Pinnwand zu laden. Gleiche Schnittstellen wie auf der Pinnwand; dort trägt jede Person ihre eigenen Sachen ein und schreibt Nachrichten.
 import { T, tf, pluralT } from './verwaltung-i18n.js';
 import { mehr } from './verwaltung-mehr.js';
@@ -76,6 +76,8 @@ export function spieleSection(k) {
   }
   function render() {
     const again = () => { err = ''; games = market = null; k.render(); };
+    // „Neu laden“ sagt Bescheid, auch wenn sich nichts geändert hat
+    const reload = async () => { err = ''; await load(); toast(err || T('Liste neu geladen.'), err ? 6000 : undefined); };
     if (!games && !market) {
       if (err) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', null, btn(T('Nochmal versuchen'), 'btn-ghost', again)));
       load(); return el('p', { class: 'help', text: T('Lädt …') });
@@ -87,7 +89,7 @@ export function spieleSection(k) {
       all.length > 1 ? el('div', { class: 'seg', role: 'radiogroup', 'aria-label': T('Liste') }, all.map(([id, t, n]) => el('label', null,
         el('input', { type: 'radio', name: 'sp-tab', value: id, checked: id === tab ? true : null, onchange: () => { tab = id; edit = null; k.render(); } }), el('span', { text: t + ' (' + n + ')' })))) : null,
       el('div', { class: 'reg-tools' }, el('input', { type: 'search', id: 'sp-q', value: q, placeholder: T('Spiel oder Person suchen'), 'aria-label': T('Spiel oder Person suchen'), oninput: e => { q = e.target.value; fill(); } }),
-        btn(T('Neu laden'), 'btn-ghost', again)),
+        Object.assign(btn(T('Neu laden'), 'btn-ghost', reload), { id: 'sp-reload' })),
       list,
       el('p', { class: 'help' }, T('Hier kannst du Einträge ändern oder entfernen, wenn etwas nicht passt. Eigene Spiele eintragen, verkaufen und Nachrichten schreiben geht auf der Pinnwand.'), ' ', el('a', { href: '/c/' + SLUG + '#spiele', target: '_blank', rel: 'noopener' }, T('Auf der Pinnwand öffnen'))));
   }

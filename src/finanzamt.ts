@@ -123,7 +123,7 @@ export async function retentionSweep(env: Env, nowMs = Date.now()) {
 }
 export async function financeRetention(env: Env, years: unknown, checkOnly = false) {
   const y = years === '' || years === null || years === undefined ? 0 : Number(years);
-  if (!Number.isInteger(y) || y < 0 || y > 30) throw new ApiError(400, 'Bitte eine ganze Zahl von 1 bis 30 Jahren eintragen – oder leer lassen, um nie automatisch zu löschen.');
+  if (!Number.isInteger(y) || y < 0 || y > 30) throw new ApiError(400, 'Bitte trag eine ganze Zahl von 1 bis 30 Jahren ein oder lass das Feld leer, um nie automatisch zu löschen.');
   if (checkOnly) return json({ ok: true, years: y, due: await retentionDue(env, y) }); // nur zeigen, was bei dieser Frist sofort fällig wäre
   if (y) await env.DB.prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)').bind(RET_KEY, JSON.stringify({ years: y })).run();
   else await env.DB.prepare('DELETE FROM settings WHERE key = ?').bind(RET_KEY).run();
@@ -211,7 +211,7 @@ const dateUS = (iso: string) => /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(5, 7)
 const TX_DE: Tx = {
   sep: ';', dec: ',', locale: 'de-DE', date: dateDE,
   sample: 'MUSTER', sampleBanner: 'MUSTER – Demodaten (erfunden), nicht für das Finanzamt bestimmt', sampleCsv: 'MUSTER – Demodaten, nicht für das Finanzamt',
-  sampleReadme: 'MUSTER – Das sind Demodaten aus der Demo-Con (alles erfunden). Sie zeigen nur, wie die Zusammenstellung fürs Finanzamt aussieht, und sind nicht dafür bestimmt.', readmeName: 'LIESMICH-MUSTER.txt',
+  sampleReadme: 'MUSTER: Das sind Demodaten aus der Demo-Con (alles erfunden). Sie zeigen nur, wie die Zusammenstellung fürs Finanzamt aussieht, und sind nicht dafür bestimmt.', readmeName: 'LIESMICH-MUSTER.txt',
   title: 'Finanzübersicht', footer: 'Con-Verwaltung · Erfasste Beträge der Con · Keine Buchführung, Steuererklärung oder Gewinnermittlung.', page: 'Seite', created: 'Erstellt am',
   deleted: ' · die Con selbst ist gelöscht, es gibt nur die aufbewahrten Unterlagen', none: 'keine', taxRef: 'Steuernummer', vatRef: 'USt-IdNr.', open: 'Noch offen',
   secPay: 'Zahlungseingänge', secOpen: 'Noch offen', secInv: 'Rechnungen', secPayTable: 'Zahlungen', secInvTable: 'Rechnungen',

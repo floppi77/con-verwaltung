@@ -78,8 +78,8 @@ const ukVat = (variant: Variant) => variant === 'en-GB' && (land() === 'GB' || !
  */
 function needIssuerNo(variant: Variant, cfg: InvoiceCfg, i: IssuerCfg, amount: number) {
   const c = land(), rate = cfg.taxMode !== 'none', vat = i.vatId.trim();
-  if (c === 'DE' && (variant === 'de' || landChosen()) && !i.taxNo.trim() && !vat) throw new ApiError(400, 'Eine deutsche Rechnung braucht die Steuernummer oder USt-IdNr. des Ausstellers – bitte oben beim Aussteller eintragen.');
-  if (c === 'AT' && rate && !vat && amount > 40000) throw new ApiError(400, 'Rechnungen über 400 € mit Umsatzsteuer brauchen in Österreich die UID-Nummer des Ausstellers – bitte oben beim Aussteller eintragen.');
+  if (c === 'DE' && (variant === 'de' || landChosen()) && !i.taxNo.trim() && !vat) throw new ApiError(400, 'Eine deutsche Rechnung braucht die Steuernummer oder USt-IdNr. des Ausstellers. Bitte trag sie oben beim Aussteller ein.');
+  if (c === 'AT' && rate && !vat && amount > 40000) throw new ApiError(400, 'Rechnungen über 400 € mit Umsatzsteuer brauchen in Österreich die UID-Nummer des Ausstellers. Bitte trag sie oben beim Aussteller ein.');
   if (c === 'CH' && rate && !vat) throw new ApiError(400, 'Mehrwertsteuer darf nur ausweisen, wer im Register der Steuerpflichtigen eingetragen ist. Bitte die MWST-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
   if (c === 'GB' && landChosen() && rate && !vat) throw new ApiError(400, 'VAT darf nur ausweisen, wer dafür registriert ist. Bitte die VAT-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
 }
@@ -92,7 +92,7 @@ export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: Issue
   if (land() === 'AT' && cfg.taxMode !== 'none' && !issuer.vatId.trim()) w.push('Mit Umsatzsteuer gehört in Österreich die UID-Nummer des Ausstellers auf die Rechnung, spätestens über 400 €. Bitte beim Aussteller eintragen.');
   if (currency() === 'CHF' && issuerReady(issuer) && !slipOf(sampleSlip(issuer))) w.push('Für den Schweizer Zahlteil mit QR-Code fehlt etwas: Der Aussteller braucht eine Schweizer IBAN und eine Anschrift mit Postleitzahl und Ort in einer eigenen Zeile.');
   if (ukVat(variant) && cfg.taxMode === 'rate' && currency() !== 'GBP' && !cfg.gbpRate) w.push('Bei britischer VAT in Fremdwährung muss der Steuerbetrag auch in GBP ausgewiesen werden. Bitte vor dem Erstellen den GBP-Kurs eintragen.');
-  if (ukVat(variant) && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte beim Aussteller eintragen – sonst fehlt sie auf der Rechnung.');
+  if (ukVat(variant) && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte trag sie beim Aussteller ein, sonst fehlt sie auf der Rechnung.');
   return w;
 }
 /** Kleinste Rechnung zum Prüfen, ob ein Zahlteil möglich ist. */
@@ -104,7 +104,7 @@ export function cleanIban(v: unknown): string {
   if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(t)) throw new ApiError(400, 'Die IBAN sieht nicht richtig aus (Länderkennung, 2 Prüfziffern, bis zu 30 Stellen).');
   const n = (t.slice(4) + t.slice(0, 4)).replace(/[A-Z]/g, c => String(c.charCodeAt(0) - 55));
   let rest = 0; for (const ch of n) rest = (rest * 10 + Number(ch)) % 97;
-  if (rest !== 1) throw new ApiError(400, 'Die Prüfziffer der IBAN stimmt nicht – bitte noch einmal prüfen.');
+  if (rest !== 1) throw new ApiError(400, 'Die Prüfziffer der IBAN stimmt nicht. Bitte prüf sie noch einmal.');
   if (isQrIban(t)) throw new ApiError(400, 'Das ist eine QR-IBAN. Bitte die normale IBAN des Kontos eintragen, sonst lehnt die Bank die Zahlung ab.');
   return t.replace(/(.{4})/g, '$1 ').trim();
 }
@@ -232,8 +232,8 @@ async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string 
     const m = String((e as Error)?.message || e);
     if (m.includes('advance conflict')) throw new ApiError(409, 'Bitte zuerst die Schlussrechnung stornieren oder die Seite neu laden.');
     if (m.includes('already cancelled')) throw new ApiError(409, 'Diese Rechnung ist schon storniert.');
-    if (m.includes('invoices.number')) throw new ApiError(409, 'Die Rechnungsnummer ist schon vergeben – bitte noch einmal versuchen.');
-    if (m.includes('UNIQUE')) throw new ApiError(409, 'Für diese Anmeldung gibt es schon eine gültige Rechnung – bitte neu laden.');
+    if (m.includes('invoices.number')) throw new ApiError(409, 'Die Rechnungsnummer ist schon vergeben. Bitte versuch es noch einmal.');
+    if (m.includes('UNIQUE')) throw new ApiError(409, 'Für diese Anmeldung gibt es schon eine gültige Rechnung. Bitte lade neu.');
     throw e;
   }
   const row = await env.DB.prepare('SELECT number FROM invoices WHERE id = ?').bind(id).first<{ number: string }>();
@@ -256,7 +256,7 @@ async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput) {
   if (!d) throw new ApiError(404, 'Diese Anmeldung gibt es nicht (mehr).');
   if (d.reg.status !== 'confirmed') throw new ApiError(409, 'Eine Rechnung gibt es erst nach der Zusage.');
   needIssuerNo(variant, cfg, issuer, d.amount);
-  if (d.amount <= 0) throw new ApiError(409, 'Diese Anmeldung kostet nichts – eine Rechnung ist nicht nötig.');
+  if (d.amount <= 0) throw new ApiError(409, 'Diese Anmeldung kostet nichts, eine Rechnung ist nicht nötig.');
   const dup = await env.DB.prepare("SELECT number FROM invoices WHERE registration_id = ? AND kind = 'invoice' AND cancelled_by IS NULL").bind(regId).first<{ number: string }>();
   if (dup) throw new ApiError(409, 'Es gibt schon die Rechnung ' + dup.number + ' für diese Anmeldung. Für eine neue erst diese stornieren.');
   if (d.reg.paid_ms) {

@@ -99,10 +99,10 @@ export function changesOf(old: PersonIn[], next: PersonIn[], mail: [string, stri
     const o = p.id ? byId.get(p.id) : undefined, n = nameOf(p);
     if (!o) { out.push(tf('{*} ist neu dabei: {*}', L, n, bookingText(p, c, L))); continue; }
     if (nameOf(o) !== n) out.push(tf('Name: {*} → {*}', L, nameOf(o), n));
-    if ((o.email || '') !== (p.email || '')) out.push(tf('{*} – E-Mail: {*} → {*}', L, n, o.email || '–', p.email || '–'));
-    if (o.stay !== p.stay || !sameDays(o.days, p.days)) out.push(tf('{*} – Aufenthalt: {*} → {*}', L, n, stayText(o, L, c.selfStay), stayText(p, L, c.selfStay)));
-    if (p.stay === 'night' && o.lodgingTypeId !== p.lodgingTypeId) out.push(o.stay === 'night' ? tf('{*} – Zimmerart: {*} → {*}', L, n, typeText(c, o.lodgingTypeId, L), typeText(c, p.lodgingTypeId, L)) : tf('{*} – Zimmerart: {*}', L, n, typeText(c, p.lodgingTypeId, L)));
-    if (o.meals !== p.meals || (p.meals && o.diet !== p.diet)) out.push(tf('{*} – Essen: {*} → {*}', L, n, mealText(o, L), mealText(p, L)));
+    if ((o.email || '') !== (p.email || '')) out.push(tf('{*} · E-Mail: {*} → {*}', L, n, o.email || '–', p.email || '–'));
+    if (o.stay !== p.stay || !sameDays(o.days, p.days)) out.push(tf('{*} · Aufenthalt: {*} → {*}', L, n, stayText(o, L, c.selfStay), stayText(p, L, c.selfStay)));
+    if (p.stay === 'night' && o.lodgingTypeId !== p.lodgingTypeId) out.push(o.stay === 'night' ? tf('{*} · Zimmerart: {*} → {*}', L, n, typeText(c, o.lodgingTypeId, L), typeText(c, p.lodgingTypeId, L)) : tf('{*} · Zimmerart: {*}', L, n, typeText(c, p.lodgingTypeId, L)));
+    if (o.meals !== p.meals || (p.meals && o.diet !== p.diet)) out.push(tf('{*} · Essen: {*} → {*}', L, n, mealText(o, L), mealText(p, L)));
     if (!o.helper !== !p.helper) out.push(tf(p.helper ? (c.pay ? '{*} ist jetzt als Helfer kostenlos dabei' : '{*} ist jetzt als Helfer dabei') : (c.pay ? '{*} zahlt wieder normal (nicht mehr Helfer)' : '{*} ist nicht mehr Helfer'), L, n));
   }
   for (const o of old) if (!kept.has(o.id)) out.push(tf('{*} ist nicht mehr dabei', L, nameOf(o)));
@@ -124,7 +124,7 @@ export function ownChanges(old: PersonIn[], next: PersonIn[], mail: [string, str
     const o = p.id ? was.get(p.id) : undefined; if (!o) continue;
     const parts = [(o.allergies || '') !== (p.allergies || '') && 'Allergien', (o.roommateWish || '') !== (p.roommateWish || '') && 'Zimmerwunsch', o.gender !== p.gender && 'Geschlecht', o.smoker !== p.smoker && 'Rauchen',
       (o.tariffId || '') !== (p.tariffId || '') && 'Tarif', answers(o) !== answers(p) && 'Antworten zu Mahlzeiten', (!o.minor !== !p.minor || (o.guardian || '') !== (p.guardian || '')) && 'Unter 18', (o.usernameWish || '') !== (p.usernameWish || '') && 'Benutzername'].filter((x): x is string => !!x);
-    if (parts.length) out.push(tf('{*} – geändert: {*}', L, nameOf(p), parts.map(x => tf(x, L)).join(', ')));
+    if (parts.length) out.push(tf('{*} · geändert: {*}', L, nameOf(p), parts.map(x => tf(x, L)).join(', ')));
   }
   return [...out, ...other.map(x => tf(x, L))];
 }
@@ -138,7 +138,7 @@ function mailText(reg: RegRow, help: { was: boolean; now: boolean }, before: num
   const todo = reg.status !== 'confirmed' ? (reg.status === 'pending' ? T('Das ist noch keine Zusage: Wir melden uns, sobald wir über deine Anmeldung entschieden haben.') : T('Du stehst weiter auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'))
       + (pay && after > 0 ? ' ' + T('Bitte überweise vorher noch nichts.') : '')
     : !pay ? '' : paid > after && !free ? T('Du hast schon {*} gezahlt, das sind {*} zu viel. Wegen der Erstattung melden wir uns bei dir.', euroL(paid, L), euroL(paid - after, L))
-    : help.now ? (free ? '' : T('Als Helfer bist du kostenlos dabei') + T(' – du musst nichts überweisen.'))
+    : help.now ? (free ? '' : T('Als Helfer bist du kostenlos dabei') + T(' (du musst nichts überweisen).'))
     : booking && after > 0 && (after !== before || !reg.paid_ms) ? '{Zahlung}' : '';
   return { subject: T('{Con}: Deine Anmeldung {Nummer} wurde geändert'),
     body: [T('Hallo {Vorname},'), T('wir haben deine Anmeldung {Nummer} wie besprochen geändert.'),
@@ -153,7 +153,7 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
   const b = await readBody(req), lang = await langOf(req, env), L = await defaultLang(env);
   const raw = (Array.isArray(b.persons) ? b.persons : []) as Record<string, unknown>[];
   if (!raw.length) fail(400, 'Mindestens eine Person bleibt in der Anmeldung. Kommt niemand mehr, bitte stornieren.');
-  if (raw.length > MAX_PERSONS) fail(400, 'Höchstens ' + MAX_PERSONS + ' Personen pro Anmeldung – für mehr bitte eine zweite Anmeldung.');
+  if (raw.length > MAX_PERSONS) fail(400, 'Höchstens ' + MAX_PERSONS + ' Personen pro Anmeldung. Für mehr bitte eine zweite Anmeldung.');
   const done = await guarded(env, con.id, BUSY, async guard => {
     const reg = await env.DB.prepare("SELECT * FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<RegRow & { updated_ms: number }>();
     if (!reg) return fail(404, 'Diese Anmeldung gibt es nicht mehr.');
@@ -189,17 +189,17 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     const warnings: string[] = [], W = (x: string, ...a: (string | number)[]) => warnings.push(tf(x, lang, ...a));
     if (booking && payOn && fixed !== null) W('Der Betrag ist von Hand festgelegt und bleibt {*}.', euroL(fixed, lang));
     const oldCost = wayNew && !places ? costOf(s, types, old) : null, drift = 'drift' in sums ? sums.drift : !!oldCost && oldCost.total + oldCost.waived !== reg.amount + (reg.waived || 0);
-    if (payOn && fixed === null && drift) W('Die Preise haben sich seit der Anmeldung geändert – gerechnet wurde mit den jetzigen.');
-    for (const p of next) if (booking && p.tariffId && !(s.tariffs || []).some(t => t.id === p.tariffId)) W('Den Tarif von {*} gibt es nicht mehr – gerechnet wird mit dem Normalpreis.', nameOf(p));
+    if (payOn && fixed === null && drift) W('Die Preise haben sich seit der Anmeldung geändert. Gerechnet wurde mit den jetzigen.');
+    for (const p of next) if (booking && p.tariffId && !(s.tariffs || []).some(t => t.id === p.tariffId)) W('Den Tarif von {*} gibt es nicht mehr. Gerechnet wird mit dem Normalpreis.', nameOf(p));
     // Fürs Zimmer nötig: Teilnehmende müssen es angeben, beim Bearbeiten fällt es sonst niemandem auf
-    if (s.askGender !== false) for (const p of next) if (p.stay === 'night' && !p.gender && oldIn.get(p.id)?.stay !== 'night') W('Bei {*} fehlt noch das Geschlecht für die Zimmerverteilung – bitte in der Anmeldung nachtragen.', nameOf(p));
+    if (s.askGender !== false) for (const p of next) if (p.stay === 'night' && !p.gender && oldIn.get(p.id)?.stay !== 'night') W('Bei {*} fehlt noch das Geschlecht für die Zimmerverteilung. Bitte trag es in der Anmeldung nach.', nameOf(p));
     const inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
     if (inv) W('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', inv);
     // Antworten auf Essensfragen und Koch-/Bestelleinträge an Tagen, an denen die Person nicht mehr da ist, fallen weg
     const slots = (await signupPolls(env, con, false)).flatMap(q => q.slots);
     for (const p of next) { const here = presentDays(p); p.mealAnswers = Object.fromEntries(Object.entries(p.mealAnswers).filter(([k]) => { const sl = slots.find(x => x.id === k); return !sl || here.has(sl.day); })); }
     const roomLost = next.filter(p => { const o = byId.get(p.id!); return !!o?.lodging_id && !(p.stay === 'night' && o.lodging_type_id === p.lodgingTypeId); });
-    for (const p of roomLost) W('{*} verliert das zugewiesene Zimmer – bitte im Zimmerplan neu zuweisen.', nameOf(p));
+    for (const p of roomLost) W('{*} verliert das zugewiesene Zimmer. Bitte weise im Zimmerplan neu zu.', nameOf(p));
     if (!save && places && reg.status === 'confirmed' && !fits(s, types, await usage(env, con, reg.id), next)) W('Laut Belegung reichen die Plätze dafür nicht. Du kannst trotzdem speichern.');
 
     // Zugang und neue Anmelde-Links gehen mit an die neue Adresse

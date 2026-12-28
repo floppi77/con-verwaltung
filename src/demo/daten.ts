@@ -29,7 +29,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.95.0';
+export const DEMO_DATA_VERSION = '0.96.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -43,7 +43,7 @@ async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conI
     ['07','travel',team[0],3600,'Helferfahrt zum Aufbau: Bahnticket erstattet.',0,'paid'],
     ['08','travel',team[1],2400,'Doppelt erfasste Fahrt zum Aufbau.',-1,'cancelled'],
     ['09','travel',team[1],2400,'Helferfahrt zum Aufbau: Bus und Regionalbahn erstattet.',-1,'paid'],
-    ['10','other','Hausservice Musterstadt',6500,'Endreinigung nach der Con – Zahlung noch offen.',0,'open'],
+    ['10','other','Hausservice Musterstadt',6500,'Endreinigung nach der Con, Zahlung noch offen.',0,'open'],
   ];
   for (const [ref,category,payee,amount,note,offset,status] of rows) {
     const id = crypto.randomUUID(), number = 'MUSTER-A-' + ref, date = datePlus(today,offset);
@@ -65,7 +65,7 @@ async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conI
     }
     add(`INSERT INTO expenses (id,con_id,con_name,category,date,number,payee,note,amount,currency,paid_date,paid_recorded_ms,created_ms,cancelled_ms,cancel_reason,receipt,receipt_hash)
       VALUES (?,?,'Demo-Con',?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,id,conId,category,date,number,payee,note,amount,currency(),paid ? date : '',
-      paid ? now : null,now,cancelled ? now : null,cancelled ? 'Doppelte Erfassung – nur MUSTER-A-09 zählt.' : '',content ? 'pdf' : '',hash);
+      paid ? now : null,now,cancelled ? now : null,cancelled ? 'Doppelt erfasst, nur MUSTER-A-09 zählt.' : '',content ? 'pdf' : '',hash);
     if (content) add('INSERT INTO expense_files (expense_id,content) VALUES (?,?)',id,content);
   }
 }
@@ -100,9 +100,9 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     modules: { rechnung: true, ausgaben: true },
     // Die Aufteilung nach Leistung ruht ohne Umsatzsteuer; wer in der Demo „Mit Umsatzsteuer“ wählt, sieht sie gleich ausgefüllt
     rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, nightRate: 7, margin: { rate: 19, stay: 2800, meals: 900 }, split: { night: { meals: { kind: 'fixed', amount: 1500, rate: 7, drinks: 3000, drinksRate: 19 } }, day: { meals: { kind: 'fixed', amount: 1200, rate: 7, drinks: 3000, drinksRate: 19 } } }, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
-      intro: 'MUSTER-Rechnung mit erfundenen Daten – bitte nichts überweisen. Vielen Dank für Ihre Anmeldung zur Demo-Con. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:', outro: 'Das ist nur ein Muster, damit du siehst, wie eine Rechnung aussieht.' } };
+      intro: 'MUSTER-Rechnung mit erfundenen Daten. Bitte nichts überweisen. Vielen Dank für Ihre Anmeldung zur Demo-Con. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:', outro: 'Das ist nur ein Muster, damit du siehst, wie eine Rechnung aussieht.' } };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
-       VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, ?)`,
+       VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren, wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, ?)`,
     C, DEMO_SLUG, days[0], days[3], TZ, JSON.stringify(settings), now, Math.floor(now / 1000)); // rev steigt mit jedem Zurücksetzen: offene Seiten übernehmen nur einen höheren Stand
   const summer = datePlus(today, 180);
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
@@ -120,11 +120,11 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   // Anmeldung: offen bis zum letzten Tag, Plätze vergibt die Orga, Verpflegung inklusive, zwei Tarife
   const rs = {
     ...defaultRegSettings({ slug: DEMO_SLUG }), enabled: true, closesAt: days[3] + ' 12:00', editUntil: days[3] + ' 12:00', maxDayGuests: 12, maxWaitlist: 6, refName: true, // Warteliste ist genau voll: Wer noch jemanden daraufsetzt, sieht die Warnung
-    infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren – Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.\n\n**Hier treffen wir uns:**\n{Con-Ort}',
+    infoText: 'Willkommen zur Demo-Con! Hier kannst du alles ausprobieren: Anmeldungen, Zimmer, Tische. Jede Nacht wird alles zurückgesetzt.\n\n**Hier treffen wir uns:**\n{Con-Ort}',
     privacyText: 'Datenschutz (Beispiel für die Demo)\n\nWir speichern deine Anmeldung nur für die {Con} ({Con-Datum}). Fragen an orga@demo-con.invalid.\n\n• {Zahlungsdienste}\n\nWie lange wir speichern\n'
       + '• Sensible Angaben (Allergien, Ernährungsform, Bemerkung) löschen wir {Löschung sensible Daten}.\n• Private Nachrichten auf der Pinnwand löschen wir {Löschung Nachrichten}.\n'
       + '• Die übrigen Anmeldedaten löschen wir {Löschung Anmeldedaten}.\n• Pinnwand-Daten löschen wir {Löschung Pinnwand}.\n• Dein Pinnwand-Konto {Löschung Konten}\n\nDie Fristen setzt die App aus „Daten nach der Con“ ein.',
-    paymentText: 'Bitte bezahle den Betrag bis eine Woche vor der Con (nur ein Beispiel – bitte nichts bezahlen, die Konten gibt es nicht).',
+    paymentText: 'Bitte bezahle den Betrag bis eine Woche vor der Con (nur ein Beispiel, bitte nichts bezahlen, die Konten gibt es nicht).',
     payHolder: 'Demo-Verein', payIban: 'DE66 0000 0000 0000 0000 42', payBic: '',
     // Nur Adressen, die es nicht geben kann – ein PayPal.Me-Name würde zu einem echten Konto führen
     payPaypal: true, paypalTo: 'kasse@demo-con.invalid', payWero: true, weroTo: 'kasse@demo-con.invalid', payOther: true, otherWays: [{ name: 'Bar vor Ort', info: 'Am Einlass, bitte möglichst passend.' }],
@@ -251,11 +251,11 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add('INSERT INTO demo_outbox (to_addr, subject, body, created_ms) VALUES (?, ?, ?, ?)', mailTo.email, 'Zusage: Deine Anmeldung zur Demo-Con (Nr. ' + mailTo.ref + ')',
       'Hallo ' + mailTo.persons[0].first + ',\n\nschön, dass du dabei bist! Deine Anmeldung zur Demo-Con ist bestätigt.\n\n'
       + 'Angemeldet: ' + names + '\nZeitraum: ' + dd(days[0]) + ' bis ' + dd(days[3]) + '\nBetrag: ' + eur(mailTo.amount) + '\n\n'
-      + 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE66 0000 0000 0000 0000 42 (nur ein Beispiel – bitte nichts überweisen).\n'
+      + 'Bitte überweise den Betrag an: Demo-Verein, IBAN DE66 0000 0000 0000 0000 42 (nur ein Beispiel, bitte nichts überweisen).\n'
       + 'Verwendungszweck: Demo-Con Nr. ' + mailTo.ref + '\n\n'
       + 'Ändern oder stornieren kannst du deine Anmeldung über den Link aus deiner ersten Mail. Die Pinnwand mit allen Spieltischen findest du unter /c/' + DEMO_SLUG + '.\n\n'
       + 'Bis bald!\nDie Orga der Demo-Con\n\n'
-      + '(Das ist eine Beispiel-Mail der Demo. Verschickt wird hier nichts – alle Mails landen in diesem Postausgang.)',
+      + '(Das ist eine Beispiel-Mail der Demo. Verschickt wird hier nichts, alle Mails landen in diesem Postausgang.)',
       now - 2 * 864e5);
   }
   const roomIds = ROOMS.map((_, i) => fest('a', i));
@@ -345,7 +345,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
         + ' – noch ' + (n => (n === 1 ? '1 Platz' : n + ' Plätze'))(inv.max - inv.players.length - 1) + ' frei. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', now - 3600e3);
   }
   // Tisch-Chats an den ersten Tischen von heute
-  const CHAT = [['Ich bringe die Erweiterung mit, okay?', 'Klar, gern!'], ['Wir fangen pünktlich an – bitte 5 Minuten vorher da sein.', 'Bin schon im Raum.'],
+  const CHAT = [['Ich bringe die Erweiterung mit, okay?', 'Klar, gern!'], ['Wir fangen pünktlich an, bitte 5 Minuten vorher da sein.', 'Bin schon im Raum.'],
     ['Kann jemand die Regeln erklären? Ich spiele es zum ersten Mal.', 'Mache ich, keine Sorge.']];
   tbl.filter(t => t.day === days[1] && t.players.length).slice(0, 3).forEach((t, k) => CHAT[k].forEach((text, j) =>
     add('INSERT INTO table_messages (id, table_id, person_id, text, created_ms) VALUES (?, ?, ?, ?, ?)', id(), t.tid, (j ? t.host : t.players[0]).boardId, text, now - (90 - k * 20 - j * 5) * 60e3)));
@@ -431,13 +431,13 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     if (inv2) {
       add('INSERT INTO runde_einladung (table_id, person_id, con_id, at_ms) VALUES (?, ?, ?, ?)', inv2.tid, me, C, now - 1800e3);
       add('INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?)', id(), C, inv2.host.boardId, me, 'Einladung: ' + inv2.game,
-        'Hast du Lust auf ' + inv2.game + '? Morgen ' + new Date(inv2.start).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) + ' Uhr – es ist noch Platz. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', now - 1800e3);
+        'Hast du Lust auf ' + inv2.game + '? Morgen ' + new Date(inv2.start).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' }) + ' Uhr, es ist noch Platz. Auf der Pinnwand beim Tisch „Mitspielen“ tippen.', now - 1800e3);
     }
   }
   // Ein Dauerspiel über die ganze Con
   const bingo = id(), bingoHost = boardPeople[0];
   add(`INSERT INTO game_tables (id, con_id, day, clock, start_ms, duration_min, game, room, spot, extra, max_players, host_id, co_lead, description, status, created_ms, multi_day)
-       VALUES (?, ?, ?, '18:00', ?, ?, 'Kennenlern-Bingo', 'Saal', '', '', 30, ?, '', 'Finde Leute, auf die die Felder passen – Auflösung am Sonntag beim Frühstück.', 'open', ?, 1)`,
+       VALUES (?, ?, ?, '18:00', ?, ?, 'Kennenlern-Bingo', 'Saal', '', '', 30, ?, '', 'Finde Leute, auf die die Felder passen. Auflösung am Sonntag beim Frühstück.', 'open', ?, 1)`,
     bingo, C, days[0], zonedMs(days[0], '18:00', TZ), Math.round((zonedMs(days[3], '10:00', TZ) - zonedMs(days[0], '18:00', TZ)) / 60e3), bingoHost.boardId, now);
   boardPeople.slice(0, 9).forEach((p, i) => add("INSERT INTO seats (id, table_id, person_id, kind, comment, via, created_ms) VALUES (?, ?, ?, 'player', '', 'self', ?)", id(), bingo, p.boardId, now + i));
 
@@ -467,31 +467,31 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add(`INSERT INTO market_items (id, con_id, seller_id, title, price, condition, note, status, buyer_id, created_ms, updated_ms) VALUES (?, ?, ?, ?, ?, ?, '', ?, ?, ?, ?)`,
       mid, C, seller.boardId, title, price, cond, status, status === 'available' ? null : buyer.boardId, now, now);
     // Flohmarkt-Nachrichten: Anfrage und Antwort bei reserviert, eine offene Anfrage bei einem verfügbaren Angebot
-    const chat: [typeof seller, string][] = status === 'reserved' ? [[buyer, 'Ich nehme es gern – kann ich morgen beim Frühstück bar zahlen?'], [seller, 'Ja, passt. Ich lege es dir zurück.']]
+    const chat: [typeof seller, string][] = status === 'reserved' ? [[buyer, 'Ich nehme es gern. Kann ich morgen beim Frühstück bar zahlen?'], [seller, 'Ja, passt. Ich lege es dir zurück.']]
       : i === 0 ? [[buyer, 'Ist die Erweiterung komplett? Dann würde ich es nehmen.']] : [];
     chat.forEach(([from, text], k) => add('INSERT INTO market_messages (id, item_id, buyer_id, from_id, text, created_ms) VALUES (?, ?, ?, ?, ?, ?)', id(), mid, buyer.boardId, from.boardId, text, now - (120 - k * 30) * 60e3));
   });
   // Direktnachrichten zwischen Teilnehmenden (Anlass wie auf der Pinnwand)
   const DM: [number, number, string, string][] = [[1, 2, 'Spiel: Root', 'Bringst du Root mit? Ich würde es gern mal ausprobieren.'], [2, 1, 'Spiel: Root', 'Ja, liegt im Kofferraum. Heute Abend?'],
-    [4, 6, 'Runde gesucht', 'Wir sind morgen ab 14 Uhr zu dritt für Brass – magst du dazukommen?']];
+    [4, 6, 'Runde gesucht', 'Wir sind morgen ab 14 Uhr zu dritt für Brass. Magst du dazukommen?']];
   DM.forEach(([a, b, topic, text], k) => { const fa = boardPeople[a], tb = boardPeople[b]; if (fa && tb) add('INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms, read_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     id(), C, fa.boardId, tb.boardId, topic, text, now - (300 - k * 40) * 60e3, k < 2 ? now - (280 - k * 40) * 60e3 : null); });
 
   // Essen: Frage bei der Anmeldung (Mittag am Abreisetag) mit Antworten, dazu eine Pizza-Abfrage auf der Pinnwand (gestern vorbei, morgen offen)
   const qId = id(), qSlot = id();
   add('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, signup, edit_until_ms) VALUES (?, ?, ?, 1, 0, ?, ?, ?, 1, ?)',
-    qId, C, 'Mittag am Abreisetag', 'veg,vegan', 'Manche reisen früher ab – so wissen wir, wie viele mittags noch da sind.', now - 30 * 864e5, zonedMs(days[2], '18:00', TZ));
+    qId, C, 'Mittag am Abreisetag', 'veg,vegan', 'Manche reisen früher ab. So wissen wir, wie viele mittags noch da sind.', now - 30 * 864e5, zonedMs(days[2], '18:00', TZ));
   add('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)', qSlot, qId, days[3], 'mittag', zonedMs(days[2], '18:00', TZ));
   regs.flatMap(g => g.persons).filter(p => p.stay === 'night').forEach(p => add('UPDATE registrants SET meal_answers = ? WHERE id = ?', JSON.stringify({ [qSlot]: chance(0.7) }), p.id));
   const pz = id(), pzSlots = [[days[0], zonedMs(days[0], '14:00', TZ)], [days[2], zonedMs(days[2], '12:00', TZ)]].map(([d, dl]) => ({ id: id(), day: d as string, dl: dl as number }));
   add('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms) VALUES (?, ?, ?, 1, 0, ?, ?, ?)',
-    pz, C, 'Pizza statt Abendessen', 'veg,vegan', 'Wir bestellen gemeinsam beim Italiener um die Ecke – wer lieber Pizza möchte, trägt sich ein.', now - 2 * 864e5);
+    pz, C, 'Pizza statt Abendessen', 'veg,vegan', 'Wir bestellen gemeinsam beim Italiener um die Ecke. Wer lieber Pizza möchte, trägt sich ein.', now - 2 * 864e5);
   pzSlots.forEach(sl => add('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)', sl.id, pz, sl.day, 'abend', sl.dl));
   boardPeople.filter(() => chance(0.35)).forEach((p, k) => {
     add('INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)', pz, p.boardId, k % 4 === 1 ? 'veg' : 'normal', k === 2 ? 'ohne Oliven bitte' : '', now - 864e5);
     pzSlots.filter((_, j) => j === 0 || chance(0.6)).forEach(sl => add('INSERT INTO meal_choices (slot_id, person_id, created_ms) VALUES (?, ?, ?)', sl.id, p.boardId, now - 864e5));
   });
-  add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Willkommen zur Demo-Con! 🎲 Schau dich in Ruhe um – jede Nacht wird alles zurückgesetzt.', now - 7200e3);
+  add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Willkommen zur Demo-Con! 🎲 Schau dich in Ruhe um, jede Nacht wird alles zurückgesetzt.', now - 7200e3);
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Das Abendessen gibt es heute um 18:30 im Wintergarten.', now - 1800e3);
   // Programm der Orga: steht in Infos, „Mein Plan“ und im Kalender-Abo
   const prog = (d: string, from: string, to: string, title: string, room: string, note: string) => {
@@ -499,7 +499,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     add('INSERT INTO programme (id, con_id, title, day, start_ms, end_ms, room, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id(), C, title, d, s, e, room, note, now);
   };
   prog(days[0], '17:00', '17:30', 'Begrüßung', 'Saal', 'Kurz das Wichtigste: Räume, Essen, Pinnwand');
-  prog(days[1], '20:00', '22:00', 'Kneipenquiz', 'Wintergarten', 'Teams bis 6 Personen – Anmeldung am Orga-Tisch');
+  prog(days[1], '20:00', '22:00', 'Kneipenquiz', 'Wintergarten', 'Teams bis 6 Personen, Anmeldung am Orga-Tisch');
   prog(days[2], '10:00', '13:00', 'Azul-Turnier', 'Saal', '');
   prog(days[2], '23:00', '01:00', 'Werwolf-Nacht', 'Keller', '');
   // Kennzahlen zweier früherer Cons (Daten schon gelöscht) – zeigen Startseite › Einstellungen › Kennzahlen und den Vergleich
@@ -523,8 +523,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const hist = (hAgo: number, kind: string, actor: string, area: string, action: string, detail: string, before: object, after: object) =>
     add(`INSERT INTO audit_log (ms, actor_kind, actor, con_id, con_name, area, action, detail, undo) VALUES (?, ?, ?, ?, 'Demo-Con', ?, ?, ?, ?)`,
       now - hAgo * 3600e3, kind, actor, C, area, action, detail, JSON.stringify({ kind: area === 'Pinnwand' ? 'places' : 'con', before, after }));
-  hist(50, 'orga', 'Orga-Link „Theke“', 'Con', 'Con-Einstellungen gespeichert', 'Untertitel: „Zum Ausprobieren“ → „Zum Ausprobieren – wird jede Nacht zurückgesetzt“',
-    { 'col.subtitle': 'Zum Ausprobieren' }, { 'col.subtitle': 'Zum Ausprobieren – wird jede Nacht zurückgesetzt' });
+  hist(50, 'orga', 'Orga-Link „Theke“', 'Con', 'Con-Einstellungen gespeichert', 'Untertitel: „Zum Ausprobieren“ → „Zum Ausprobieren, wird jede Nacht zurückgesetzt“',
+    { 'col.subtitle': 'Zum Ausprobieren' }, { 'col.subtitle': 'Zum Ausprobieren, wird jede Nacht zurückgesetzt' });
   const rooms = (hint3: string) => ROOMS.map((r, i) => ({ id: roomIds[i], name: r, hint: i === 2 ? hint3 : '' }));
   hist(26, 'admin', 'mia', 'Pinnwand', 'Raumliste gespeichert', '', { rooms: rooms('') }, { rooms: rooms('ruhig') });
   hist(3, 'orga', 'Orga-Link „Küche“', 'Con', 'Con-Einstellungen gespeichert', 'Ansprechpersonen (Aushang): „Mia oder Jonas“ → „Mia, Jonas oder Lea“',
@@ -594,7 +594,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const pastInvites = (key: string, name: string, back: number, length: number, who: number[], knownN: number) => {
     const first = datePlus(today, -back), over = now - (back - 10) * 864e5;
     add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev, archived_ms)
-         VALUES (?, ?, ?, 'Vorbei – nur noch im Archiv', ?, ?, '15:00', '14:00', ?, 'archived', ?, ?, 1, ?)`, key, key, name, first, datePlus(first, length - 1), TZ,
+         VALUES (?, ?, ?, 'Vorbei, nur noch im Archiv', ?, ?, '15:00', '14:00', ?, 'archived', ?, ?, 1, ?)`, key, key, name, first, datePlus(first, length - 1), TZ,
       JSON.stringify(key === 'demo-spieletag' && currency() === 'EUR' ? { rechnung: { taxMode: 'rate', taxRate: 19 } } : {}), over - 120 * 864e5, over);
     add('INSERT OR REPLACE INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?)', key, JSON.stringify({ enabled: false, purgedMs: over + 80 * 864e5 }), over + 80 * 864e5);
     [...known.slice(0, knownN), ...who.map(i => ({ f: GUESTS[i][0], l: GUESTS[i][1], m: mail(...GUESTS[i]) }))].forEach((p, i) => {

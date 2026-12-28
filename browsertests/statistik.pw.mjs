@@ -43,7 +43,7 @@ test('Statistiken: eine Con und eigene Auswahl, Wahl wird gemerkt, Unbekanntes v
   await p.reload(); await expect(p.locator('#st-sel')).toHaveValue('custom'); expect(asked.at(-1)).toBe('b,a'); await expect(p.locator('#st-c-a')).toBeChecked();
 });
 
-test('Statistiken: Reiter mit der Tastatur, Nerdkram, alte Adresse kennzahlen', async ({ open }) => {
+test('Statistiken: Reiter mit der Tastatur, Details, alte Adresse kennzahlen', async ({ open }) => {
   const { p } = await open_(open);
   await p.locator('#st-tab-nuetzlich').focus(); await p.keyboard.press('ArrowRight');
   await expect(p.locator('#st-tab-nerd')).toBeFocused(); await expect(p.locator('#st-tab-nerd')).toHaveAttribute('aria-selected', 'true');
@@ -97,9 +97,9 @@ test('Statistiken: sehr große Zahlen und lange Namen passen bei jeder Breite', 
 
 test('Statistiken: Englisch', async ({ open }) => {
   const { p } = await open_(open, { lang: 'en' });
-  await expect(p.getByRole('tab', { name: 'Useful' })).toBeVisible(); await expect(tile(p, 'Confirmed').first()).toHaveText('1,284');
+  await expect(p.getByRole('tab', { name: 'Overview' })).toBeVisible(); await expect(tile(p, 'Confirmed').first()).toHaveText('1,284');
   await expect(card(p, 'When do people register?')).toContainText('Half had registered 14 weeks before the start.');
-  const german = /Zugesagt|Anmeld|Teilnehm|Wochen|Stunden|Partie|Gesichert|Zählen/;
+  const german = /Zugesagt|Anmeld|Teilnehm|Wochen|Stunden|Partie|Frühere|Zählen/;
   await expect(p.locator('#st-panel')).not.toContainText(german); await p.locator('#st-tab-nerd').click(); await expect(card(p, 'At the gaming table')).toContainText('1,284 hours at the table, that is 53 days non-stop.'); await expect(p.locator('#st-panel')).not.toContainText(german); await clean(p);
 });
 
@@ -107,7 +107,7 @@ test('Statistiken: CSV enthält beide Reiter', async ({ open }) => {
   const { p } = await open_(open);
   const [dl] = await Promise.all([p.waitForEvent('download'), p.locator('#st-csv').click()]);
   expect(dl.suggestedFilename()).toBe('statistik.csv'); const csv = fs.readFileSync(await dl.path(), 'utf8');
-  expect(csv).toContain('Reiter;Abschnitt;Bezeichnung;Wert;Zusatz'); expect(csv).toContain('Nützlich;Überblick;Zugesagt;1284;Personen'); expect(csv).toContain('Nerdkram;Am Spieltisch;Längste Partie;');
+  expect(csv).toContain('Reiter;Abschnitt;Bezeichnung;Wert;Zusatz'); expect(csv).toContain('Überblick;Überblick;Zugesagt;1284;Personen'); expect(csv).toContain('Details;Am Spieltisch;Längste Partie;');
 });
 
 /** Säulen: Höhe = Wert / Höchstwert der Zeichenfläche; Balken: Breite im Verhältnis zum Wert. Höchstens 1 px daneben. */

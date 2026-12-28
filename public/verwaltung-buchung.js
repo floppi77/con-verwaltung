@@ -38,7 +38,7 @@ export function editBooking(k, r) {
     try {
       const x = await api('orga/anmeldung/reg/' + r.id + '/buchung', body());
       busy = false; saved = true; d.close();
-      toast([withMail ? T('Gespeichert – bitte den Hinweis prüfen und abschicken.') : T('Gespeichert. Es ging keine Mail raus.'), ...(x.warnings || [])].join(' '), x.warnings.length ? 9000 : 5000);
+      toast([withMail ? T('Gespeichert. Bitte prüf den Hinweis und schick ihn ab.') : T('Gespeichert. Es ging keine Mail raus.'), ...(x.warnings || [])].join(' '), x.warnings.length ? 9000 : 5000);
       await k.reload();
       if (withMail) k.openMail(r.id, x.email, x.mail);
     } catch (e) { busy = false; toast(e.message, 8000); if (last) enable(last.changes.length > 0); }
@@ -84,7 +84,7 @@ export function editBooking(k, r) {
   const d = el('dialog', { class: 'vw-pop vw-pop-wide', 'aria-label': T('Anmeldung bearbeiten') },
     el('div', { class: 'card vw-sec' },
       el('div', { class: 'pop-h' }, el('h3', { text: tf('Anmeldung {*} bearbeiten', r.ref) }), el('button', { class: 'btn btn-ghost btn-sm pop-x', type: 'button', 'aria-label': T('Schließen'), onclick: close }, ico('kreuz'))),
-      el('p', { class: 'help', text: T('Für Änderungen nach Absprache. Frist und volle Plätze halten dich hier nicht auf – du siehst nur einen Hinweis. Es geht keine Mail von allein raus.') }),
+      el('p', { class: 'help', text: T('Für Änderungen nach Absprache. Frist und volle Plätze halten dich hier nicht auf, du siehst nur einen Hinweis. Es geht keine Mail von allein raus.') }),
       list_,
       el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => {
         if (persons.length >= 6) return toast(T('Höchstens 6 Personen pro Anmeldung.'));
@@ -109,5 +109,5 @@ export async function copyNotice(k, id, mail, popup) {
   popup(T('Hinweis zum Kopieren'), el('p', { class: 'help', text: tf('Der E-Mail-Versand ist nicht eingerichtet: Text kopieren und selbst an {*} schicken.', x.to) }),
     el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Betreff: ') }), x.subject), el('pre', { class: 'mail-preview', text: x.text }),
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', onclick: async () => {
-      if (await window.CV.copy(x.subject + '\n\n' + x.text)) { toast(T('Text kopiert.')); } else { toast(T('Kopieren ging nicht – bitte im Text markieren.'), 5000); } } }, T('Text kopieren'))));
+      if (await window.CV.copy(x.subject + '\n\n' + x.text)) { toast(T('Text kopiert.')); } else { toast(T('Kopieren ging nicht. Bitte markiere den Text.'), 5000); } } }, T('Text kopieren'))));
 }

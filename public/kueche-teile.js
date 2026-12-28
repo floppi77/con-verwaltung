@@ -79,23 +79,23 @@ export function kitchenKit(C) {
     const al = r => r.allergens && (r.allergens.length || r.maybe.length) ? tH('<p class="m">Allergene: {*}</p>', allergenTxt(r)) : '';
     const table = items => '<table><tbody>' + items.map(row).join('') + '</tbody></table>';
     w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Einkaufsliste')) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}.m{color:#555}h1{font-size:16pt;margin:0 0 4px}h2{font-size:13pt;margin:16px 0 4px}h3{font-size:11pt;margin:10px 0 2px}table{border-collapse:collapse;width:100%}td{border-bottom:1px solid #ccc;padding:4px 6px;vertical-align:top}td.box{width:18px}td:nth-child(2){width:110px;white-space:nowrap}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:' + PAPER.size + ';margin:12mm}</style></head><body>' + printBar() + note +
-      tH('<h1>Einkaufsliste – {*}</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand {*}). Gerundet auf handliche Mengen.</p>', C().name, stampTxt()) +
+      tH('<h1>Einkaufsliste · {*}</h1><p>Mengen hochgerechnet auf die Mitessenden (Stand {*}). Gerundet auf handliche Mengen.</p>', C().name, stampTxt()) +
       (L.per.length ? '<p class="m">' + esc(ALLERGEN_NOTE) + '</p>' : '') +
       '<h2>' + esc(T('Alles zusammen')) + '</h2>' + (L.total.length ? table(L.total) : tH('<p>Noch keine Rezepte.</p>')) +
-      (L.pantry.length ? tH('<h2>Aus dem Vorrat – vorher prüfen</h2><p class="m">Salz, Öl, Gewürze … meist schon da; nur kaufen, was fehlt.</p>') + table(L.pantry) : '') +
+      (L.pantry.length ? tH('<h2>Aus dem Vorrat: vorher prüfen</h2><p class="m">Salz, Öl, Gewürze … meist schon da; nur kaufen, was fehlt.</p>') + table(L.pantry) : '') +
       (L.general.length ? '<h2>' + esc(T('Allgemein')) + '</h2>' + L.general.map(g => '<h3>' + esc(g.r.title) + '</h3>' + table(g.items)).join('') : '') +
-      (L.per.length ? '<h2>' + esc(T('Je Mahlzeit')) + '</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => tH('<p><b>{*}</b> – für {*} ({*}; Rezept für {*})</p>', q.r.title, pluralT(q.n, 'Person', 'Personen'), TARGET[q.r.target], q.r.base) + al(q.r) + table(q.items)).join('')).join('') : '') +
+      (L.per.length ? '<h2>' + esc(T('Je Mahlzeit')) + '</h2>' + L.per.map(p => '<h3>' + esc(slotTitle(p.x)) + '</h3>' + p.recipes.map(q => tH('<p><b>{*}</b>: für {*} ({*}; Rezept für {*})</p>', q.r.title, pluralT(q.n, 'Person', 'Personen'), TARGET[q.r.target], q.r.base) + al(q.r) + table(q.items)).join('')).join('') : '') +
       '</body></html>');
   });
   const printCookPlan = () => printFresh(true, (w, note) => {
     const MODE = { kochen: T('Wir kochen gemeinsam'), bestellen: T('Wird bestellt'), selbst: T('Jeder für sich') };
     const recs = x => C().cooking.recipes.filter(r => r.day === x.day && r.meal === x.meal).map(r => { const n = eaters(x.day, x.meal, r.target);
-      return '<div class="rec">' + tH('<h3>{*} <span class="m">– für {*} ({*})</span></h3>', r.title, n, TARGET[r.target]) +
+      return '<div class="rec">' + tH('<h3>{*} <span class="m">für {*} ({*})</span></h3>', r.title, n, TARGET[r.target]) +
         (r.allergens.length || r.maybe.length ? tH('<p class="al">Allergene: {*}</p>', allergenTxt(r)) : '') +
         '<p>' + scaled(r, n).map(it => esc((qtyTxt(it.amount, it.unit) ? qtyTxt(it.amount, it.unit) + ' ' : '') + it.name)).join(' · ') + '</p>' +
         (r.steps.length ? '<ol>' + r.steps.map(t => '<li>' + esc(t) + '</li>').join('') + '</ol>' : '') + (r.note ? '<p class="m">' + esc(scaleNote(r.note, r.base, n)) + '</p>' : '') + '</div>'; }).join('');
     w.document.write('<!doctype html><html lang="' + htmlLang() + '"><head><meta charset="utf-8"><title>' + esc(T('Kochplan')) + '</title><style>body{font:11pt system-ui,sans-serif;margin:14mm}h1{font-size:16pt;margin:0 0 6px}h2{font-size:12pt;margin:14px 0 2px}h3{font-size:11pt;margin:8px 0 2px}.rec{border-left:3px solid #ccc;padding-left:8px;margin:6px 0;break-inside:avoid}.al{border:1px solid #e0a040;border-radius:6px;padding:2px 6px;display:inline-block;margin:2px 0}ol{margin:4px 0 0 18px;padding:0}ul{margin:4px 0 0 18px;padding:0}.m{color:#555}.noprint{margin-bottom:10px}@media print{.noprint{display:none}body{margin:0}}@page{size:' + PAPER.size + ';margin:12mm}</style></head><body>' + printBar() + note +
-      tH('<h1>Kochplan und Bestellungen – {*}</h1>', C().name) + '<p class="m">' + esc(tf('Stand {*}', stampTxt())) + ' · ' + esc(ALLERGEN_NOTE) + '</p>' +
+      tH('<h1>Kochplan und Bestellungen · {*}</h1>', C().name) + '<p class="m">' + esc(tf('Stand {*}', stampTxt())) + ' · ' + esc(ALLERGEN_NOTE) + '</p>' +
       C().cooking.slots.map(x => tH('<h2>{*} <span class="m">· {*} · {*} essen mit</span></h2>', slotTitle(x), MODE[x.mode], eaters(x.day, x.meal, 'alle')) + (x.note ? '<p>' + esc(x.note) + '</p>' : '') +
         (x.mode === 'kochen' ? (x.cooks.length ? '<ul>' + x.cooks.map(c => '<li>' + (c.team ? tH('<b>Kochteam:</b>') + ' ' : '') + esc(c.name) + (c.text ? ' – ' + esc(c.text) : '') + '</li>').join('') + '</ul>' : tH('<p class="m">Noch niemand eingetragen.</p>')) + recs(x) : '') +
         (x.mode === 'bestellen' ? (x.orders.length ? '<ul>' + x.orders.map(o => '<li>' + esc(o.name) + (o.text ? ': ' + esc(o.text) : '') + '</li>').join('') + '</ul>' : tH('<p class="m">Noch keine Bestellwünsche.</p>')) : '')).join('') +
@@ -124,10 +124,10 @@ export function kitchenKit(C) {
   const DIET = { veg: c => c.veg || 0, vegan: c => c.vegan || 0 };
   /** „2 Personen“ oder – an verschiedenen Tagen verschiedene Leute – „höchstens 2 je Mahlzeit“. */
   const howMany = (n, at) => { const m = peak(at); return m && m < n ? tf('höchstens {*} je Mahlzeit', m) : pers(n); };
-  const whenTxt = (n, at) => { const m = peak(at); return (perDay(at) || T('zurzeit bei keiner Mahlzeit')) + (m && m < n ? ' – ' + tf('zusammen {*} verschiedene Personen', n) : ''); };
+  const whenTxt = (n, at) => { const m = peak(at); return (perDay(at) || T('zurzeit bei keiner Mahlzeit')) + (m && m < n ? ', ' + tf('zusammen {*} verschiedene Personen', n) : ''); };
   /** Wann eine Person mitisst: „isst Do–So mit“. */
   const eatsOn = x => { const t = perDay(among([x]), false); return t ? tf('isst mit: {*}', t) : T('isst zurzeit nicht mit'); };
-  const alTitle = a => tf('🌾 Allergien – {*}', howMany(persons(a), among(a)));
+  const alTitle = a => tf('🌾 Allergien · {*}', howMany(persons(a), among(a)));
   /** Gerichte in einer Zeile: „Gulasch, vegetarisch: Linsen-Dal“ */
   const DN = { normal: '', veg: T('vegetarisch') + ': ', vegan: T('vegan') + ': ' }, dishTxt = (menu, day, meal) => { const m = ((menu || {})[day] || {})[meal] || {}; return Object.keys(DN).filter(k => m[k]).map(k => DN[k] + m[k]).join(', '); };
   /** So wird gezählt, in einem Satz. */
@@ -137,7 +137,7 @@ export function kitchenKit(C) {
   function sumTxt() {
     const a = C().kitchen.allergies || [], n = C().kitchen.eaters || 0, m = peak(c => c.total), out = persons(a) - persons(a.filter(x => x.eats));
     return [!n ? '' : m < n ? tf('Je Mahlzeit essen höchstens {*} Personen, über die ganze Con {*} verschiedene.', m, n) : tf(n === 1 ? 'Insgesamt isst {*} Person mit.' : 'Insgesamt essen {*} Personen mit.', n),
-      T('Wer Allergien hat, vegetarisch oder vegan isst, ist darin schon enthalten – das sind keine zusätzlichen Personen.'),
+      T('Wer Allergien hat, vegetarisch oder vegan isst, ist darin schon enthalten. Das sind keine zusätzlichen Personen.'),
       out ? tf(out === 1 ? '{*} Person mit Allergie isst nach jetzigem Stand nicht mit.' : '{*} Personen mit Allergie essen nach jetzigem Stand nicht mit.', out) : ''].filter(Boolean).join(' ');
   }
   /**

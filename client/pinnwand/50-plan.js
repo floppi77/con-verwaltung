@@ -157,8 +157,8 @@
   function calendarSection(){
     const sec = eln('section', 'inf-sec pl-cal'), mine = backend.myPeople(), who = planWho();
     sec.append(eln('h3', null, T('Im Kalender abonnieren')));
-    if (!mine.length) { sec.append(eln('p', 'help', T('Melde dich auf der Pinnwand an (Name und PIN bzw. Konto) – dann kannst du deinen Plan als Kalender abonnieren.'))); return sec; }
-    sec.append(eln('p', 'help', T('Dein Kalender holt sich Partien, Warteliste, Essen und Programm selbst und bleibt aktuell. Das geht mit Apple, Google, Outlook und jedem anderen Kalender, der Abos per Link kennt. Der Link ist geheim – nicht weitergeben. Eigene Termine stehen nicht darin.')));
+    if (!mine.length) { sec.append(eln('p', 'help', T('Melde dich auf der Pinnwand an (Name und PIN bzw. Konto). Dann kannst du deinen Plan als Kalender abonnieren.'))); return sec; }
+    sec.append(eln('p', 'help', T('Dein Kalender holt sich Partien, Warteliste, Essen und Programm selbst und bleibt aktuell. Das geht mit Apple, Google, Outlook und jedem anderen Kalender, der Abos per Link kennt. Der Link ist geheim, gib ihn nicht weiter. Eigene Termine stehen nicht darin.')));
     let links = 0;
     for (const p of mine) {
       if (who !== 'all' && who !== p.id) continue;
@@ -171,7 +171,7 @@
         const inp = eln('input'); inp.readOnly = true; inp.value = url; inp.setAttribute('aria-label', T('Kalender-Link')); inp.addEventListener('focus', () => inp.select());
         box.append(inp);
         if (isApple) { const open = eln('a', 'btn btn-primary btn-sm'); open.href = url.replace(/^https?:/, 'webcal:'); open.append(icon('cal'), T('Im Kalender öffnen')); row.append(open); }
-        row.append(btnN(T('Link kopieren'), isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { if (await window.CV.copy(url)) { toast(T('Link kopiert – im Kalender als Abo hinzufügen.')); } else { inp.select(); toast(T('Kopieren ging nicht – bitte von Hand markieren.'), true); } }));
+        row.append(btnN(T('Link kopieren'), isApple ? 'btn-soft btn-sm' : 'btn-primary btn-sm', async () => { if (await window.CV.copy(url)) { toast(T('Link kopiert. Füge ihn im Kalender als Abo hinzu.')); } else { inp.select(); toast(T('Kopieren ging nicht. Bitte markiere es von Hand.'), true); } }));
         // Manche Kalender (Google) nehmen Abos nur am Computer an: Link über das Teilen-Menü des Handys dorthin schicken
         if (navigator.share && matchMedia('(pointer: coarse)' /* i18n-ok */).matches) row.append(btnN(T('An mich schicken'), 'btn-soft btn-sm', () => navigator.share({title: T('Kalender-Link'), url}).catch(() => {}), 'share'));
         links++;
@@ -185,9 +185,9 @@
           : ago >= CALSUB_FRESH ? tf('Dein Kalender hat das Abo zuletzt {*} abgeholt. Ist es dort noch eingerichtet?', when)
           : tf('✓ Dein Kalender hat das Abo zuletzt {*} abgeholt. Die Knöpfe „In den Kalender“ an deinen Partien entfallen deshalb.', when)));
       }
-      if (has && !url) box.append(eln('p', 'help', T('Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat – hier einen neuen erzeugen macht den alten ungültig.')));
+      if (has && !url) box.append(eln('p', 'help', T('Für diese Person gibt es schon ein Abo (von einem anderen Gerät). Den Link kennt nur das Gerät, das ihn erzeugt hat. Wenn du hier einen neuen erzeugst, wird der alte ungültig.')));
       const make = btnN(has ? T('Neuen Link erzeugen') : T('Kalender-Link erzeugen'), has ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', async () => {
-        if (has && !(await confirmDialog(T('Neuen Link erzeugen?'), T('Der bisherige Link hört auf zu funktionieren – auch in Kalendern, die ihn schon abonniert haben.'), T('Neuen Link erzeugen')))) return;
+        if (has && !(await confirmDialog(T('Neuen Link erzeugen?'), T('Der bisherige Link hört auf zu funktionieren, auch in Kalendern, die ihn schon abonniert haben.'), T('Neuen Link erzeugen')))) return;
         make.disabled = true;
         try { const r = await backend.calendarKey(p.id); ls.set(calFeedKey(p.id), r.path); (planData[p.id] = planData[p.id] || {items: []}).calendar = {createdMs: Date.now()}; renderPlan(); toast(T('Kalender-Link ist bereit.')); }
         catch (e) { toast(T(e.message), true); } finally { make.disabled = false; }
@@ -239,7 +239,7 @@
     const today = localDate(), byDay = new Map();
     items.forEach(i => { const d = dateOfMs(i.startMs); if (!o.past && d < today && i.endMs <= Date.now()) return; if (!byDay.has(d)) byDay.set(d, []); byDay.get(d).push(i); });
     if (planLoading && !Object.keys(planData).length && mine.length) body.append(eln('p', 'help', T('Lädt …')));
-    else if (!byDay.size) body.append(eln('p', 'help', T('Noch keine Termine. Spiel irgendwo mit oder eröffne einen Tisch – dann steht er hier.')));
+    else if (!byDay.size) body.append(eln('p', 'help', T('Noch keine Termine. Spiel irgendwo mit oder eröffne einen Tisch, dann steht er hier.')));
     [...byDay.keys()].sort().forEach(d => {
       const sec = eln('section', 'pl-day');
       const h = eln('h4'); if (d === today) h.append(eln('span', null, T('Heute')), ' · '); h.append(eln('span', null, DAYS[d] + ', ' + fmtDate(d))); sec.append(h);

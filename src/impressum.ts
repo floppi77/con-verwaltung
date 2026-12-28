@@ -16,7 +16,7 @@ const DEMO_DE = 'Beispiel: Dies ist die Demo der Con-Verwaltung. Alle Angaben hi
   + 'Vertreten durch: Maxi Mustermann (Vorsitz)\nRegistergericht: Amtsgericht Musterstadt, Registernummer: VR 0000\n\n'
   + 'Kontakt\nE-Mail: kontakt@example.org\nTelefon: 0000 000000\n\nDiese Seiten laufen mit der Software Con-Verwaltung. Verantwortlich für die Inhalte ist der oben genannte Betreiber.';
 
-/** „Kein Impressum – nur private Veranstaltungen“ (Einstellungen › Impressum): keine Links, kein Hinweis in der Vorabprüfung. */
+/** „Kein Impressum (nur private Veranstaltungen)“ (Einstellungen › Impressum): keine Links, kein Hinweis in der Vorabprüfung. */
 export async function impressumOff(env: Env): Promise<boolean> {
   if (isDemo(env)) return false;
   const r = await env.DB.prepare("SELECT value FROM settings WHERE key = 'impressum_off'").first<{ value: string }>().catch(() => null);
@@ -36,7 +36,7 @@ export async function impressumOf(env: Env, evenIfOff = false): Promise<string> 
 /** Kontaktformular unter dem Impressum (nur mit Empfangsadresse und Mailversand; Senden über /kontakt.js). */
 function contactForm(lang: Lang): string {
   const T = (s: string) => escapeHtml(t(s, lang));
-  return '<form class="card kontakt" id="kontakt" style="display:grid;gap:12px" data-ok="' + T('Danke! Deine Nachricht ist unterwegs – wir antworten an die angegebene E-Mail-Adresse.') + '"' +
+  return '<form class="card kontakt" id="kontakt" style="display:grid;gap:12px" data-ok="' + T('Danke! Deine Nachricht ist unterwegs. Wir antworten an die angegebene E-Mail-Adresse.') + '"' +
     ' data-fail="' + T('Das hat nicht geklappt. Bitte später noch einmal versuchen oder die Kontaktangaben oben nutzen.') + '">' +
     '<h2 style="margin:0;font-size:20px">' + T('Kontaktformular') + '</h2>' +
     '<label class="lbl" for="k-name">' + T('Name') + '</label><input id="k-name" name="name" type="text" maxlength="80" required autocomplete="name">' +
@@ -56,7 +56,7 @@ export function impressumPage(text: string, lang: Lang, form = false): Response 
   const body = escapeHtml(text.trim()).replace(/\bhttps?:\/\/[^\s<]+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, m =>
     /^https?:/.test(m) ? '<a href="' + m + '" rel="noopener">' + m + '</a>' : '<a href="mailto:' + m + '">' + m + '</a>');
   const html = '<!doctype html><html lang="' + lang + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-    '<title>' + t(rules().page, lang) + '</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"></head><body>' +
+    '<title>' + t(rules().page, lang) + '</title><link rel="icon" href="/icon.svg"><link rel="stylesheet" href="/style.css"><script src="/i18n.js" defer></script></head><body>' +
     '<main style="max-width:640px;margin:0 auto;padding:28px 16px 48px;display:grid;gap:16px">' +
     '<a class="btn btn-ghost btn-sm" href="/" style="justify-self:start">' + t('‹ Zur Startseite', lang) + '</a>' +
     '<h1 style="margin:0;font-size:26px">' + t(rules().page, lang) + '</h1>' +

@@ -85,7 +85,7 @@ it('Von der Einstellung bis zur Zusage: alle Wege erst mit Zusage, immer der off
     await bis(() => mails.filter(m => m.subject === 'Zusage').length === 2, 5000);
     const a = mails.find(m => m.to === 'anna@example.org' && m.subject === 'Zusage')!.body, ref = (await meine()).payRef;
     expect(a).toMatch(/Bitte bezahle 25,99\s€\.\nVerwendungszweck: /); expect(a.match(/https:\/\/paypal\.me\/VereinQ\/25\.99EUR/g)).toHaveLength(1); expect(a.match(/DE89 3704/g)).toHaveLength(1);
-    expect(a).toMatch(/Such dir einen Weg aus – einer genügt\.\n\nÜberweisung\nEmpfänger: Spieleverein Q\nIBAN/); expect(a).toMatch(/Wero: an kasse@verein\.example/); expect(a).toMatch(/Bar: am Einlass/); expect(a).toContain(ref);
+    expect(a).toMatch(/Such dir einen Weg aus, einer genügt\.\n\nÜberweisung\nEmpfänger: Spieleverein Q\nIBAN/); expect(a).toMatch(/Wero: an kasse@verein\.example/); expect(a).toMatch(/Bar: am Einlass/); expect(a).toContain(ref);
     expect(mails.find(m => m.to === 'ben@example.org' && m.subject === 'Zusage')!.body).toContain('https://paypal.me/VereinQ/51.98EUR');
     expect((await meine()).ways).toEqual([{ kind: 'paypal', name: 'PayPal', link: 'https://paypal.me/VereinQ/25.99EUR', to: '', info: '' }, { kind: 'wero', name: 'Wero', link: '', to: 'kasse@verein.example', info: '' }, { kind: 'other', name: 'Bar', link: '', to: '', info: 'am Einlass' }]);
     expect((await meine()).paymentText).toBe('Bitte bis zum 1. Mai zahlen.');

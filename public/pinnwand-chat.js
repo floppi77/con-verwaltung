@@ -14,7 +14,7 @@ PinnwandModul.registrieren('chat', ctx => {
     const list = $('chat-list');
     try {
       const r = await backend.chatGet(chatTable.id); list.replaceChildren();
-      if (!r.messages.length) list.append(el('p', 'help', T('Noch keine Nachrichten. Schreib als Erstes etwas – z. B. wer das Spiel mitbringt oder ob ihr später startet.')));
+      if (!r.messages.length) list.append(el('p', 'help', T('Noch keine Nachrichten. Schreib als Erstes etwas, z. B. wer das Spiel mitbringt oder ob ihr später startet.')));
       r.messages.forEach(m => { const b = el('div', 'bubble' + (m.mine ? ' mine' : '') + (m.host ? ' host' : '')); if (!m.mine) b.append(el('b', null, withNick(m.name, m.nickname) + (m.host ? ' ' + T('· Gastgeber') : ''))); { const tx = withLinks(el('span'), m.text); tx.setAttribute('translate', 'no'); b.append(tx); } b.append(el('small', null, fmtWhen(m.atMs))); if (!m.mine) b.append(btn(T('Melden'), 'bub-flag', () => openReport('chat', m.id, m.text, backend.chatPerson(chatTable.id)))); list.append(b); });
       list.lastElementChild && list.lastElementChild.scrollIntoView({block: 'nearest'});
       render();

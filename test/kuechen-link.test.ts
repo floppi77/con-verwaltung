@@ -65,7 +65,7 @@ it('Namen im Freitext verdecken, ohne dass eine Allergie verschwindet', () => {
   expect(hideNames('Apfel, Nüsse', ['Eva', 'Apfel'])).toBe('Apfel, Nüsse');
   expect(hideNames('Nüsse oder Apfel', ['Eva', 'Apfel'])).toBe('Nüsse oder Apfel'); expect(hideNames('Nüsse. Kirsche', ['Kirsche'])).toBe('Nüsse. Kirsche');
   expect(hideNames('Anna und Max vertragen keine Nüsse', ['Anna', 'Max'])).toBe('[Name] und [Name] vertragen keine Nüsse');
-  const ASK = '[verdeckt – bei der Orga nachfragen]', L = ['Lena', 'Weber'];
+  const ASK = '[verdeckt: bitte bei der Orga nachfragen]', L = ['Lena', 'Weber'];
   expect(hideNames('Kohl verträgt keine Milch', ['Kohl'])).toBe(ASK + ' verträgt keine Milch'); // „Kohl verträgt sie nicht“ sähe genauso aus
   for (const [text, words, want] of [['Lena Weber, Nüsse', L, '[Name], Nüsse'], ['Weber, Lena, Nüsse', L, '[Name], [Name], Nüsse'], ['Lena Weber / Nüsse', L, '[Name] / Nüsse'], ['Nüsse (Lena Weber)', L, 'Nüsse ([Name])'], ['Lena Weber: Nüsse', L, '[Name]: Nüsse'],
     ['Lena von Weber, Nüsse', ['Lena', 'von', 'Weber'], '[Name] von [Name], Nüsse'], ['Lena, Nüsse', L, ASK + ', Nüsse'], ['Lena Weber', L, ASK], ['Lena Fischer verträgt keine Nüsse', ['Lena', 'Fischer'], '[Name] verträgt keine Nüsse'], ['Mandelbaum: Mandeln', ['Mandelbaum'], '[Name]: Mandeln'],
@@ -77,10 +77,10 @@ it('Namen im Freitext verdecken, ohne dass eine Allergie verschwindet', () => {
 });
 
 it('Ohne Namen: auch andere Schreibweisen und Kontaktdaten sind verdeckt, Lebensmittel und Zeiten bleiben', () => {
-  const ASK = '[verdeckt – bei der Orga nachfragen]';
+  const ASK = '[verdeckt: bitte bei der Orga nachfragen]';
   for (const [text, words, want] of [
     ['Mueller verträgt keine Milch', ['Jörg', 'Müller'], '[Name] verträgt keine Milch'], ['Joerg Müller: Nüsse', ['Jörg', 'Mueller'], '[Name]: Nüsse'], ['Weiss hat Zöliakie', ['Weiß'], '[Name] hat Zöliakie'], ['Rene verträgt keine Eier', ['René'], '[Name] verträgt keine Eier'],
-    ['Nüsse, bitte lena.weber@example.org fragen', ['Lena', 'Weber'], 'Nüsse, bitte [Kontakt] fragen'], ['Nüsse, lena (at) example.org', ['Lena'], 'Nüsse, [Kontakt]'], ['Senf; Rückfrage: kontakt @ example.invalid', [], 'Senf; Rückfrage: [Kontakt]'], ['Milch, lena.weber@ mail.example.org', [], 'Milch, [Kontakt]'], ['nussfrei @ example.org', [], '[verdeckt – bei der Orga nachfragen]'], ['Nüsse @ Frühstück, Milch @ z.B. Kaffee', [], 'Nüsse @ Frühstück, Milch @ z.B. Kaffee'], ['Milch, Tel. 0151 23456789', ['Lena'], 'Milch, Tel. [Kontakt]'], ['Milch, +49 151 2345678', [], 'Milch, [Kontakt]'], ['Sellerie, siehe https://example.org/lena', [], 'Sellerie, siehe [Kontakt]'], ['Soja @lenaspielt', [], 'Soja [Kontakt]'],
+    ['Nüsse, bitte lena.weber@example.org fragen', ['Lena', 'Weber'], 'Nüsse, bitte [Kontakt] fragen'], ['Nüsse, lena (at) example.org', ['Lena'], 'Nüsse, [Kontakt]'], ['Senf; Rückfrage: kontakt @ example.invalid', [], 'Senf; Rückfrage: [Kontakt]'], ['Milch, lena.weber@ mail.example.org', [], 'Milch, [Kontakt]'], ['nussfrei @ example.org', [], '[verdeckt: bitte bei der Orga nachfragen]'], ['Nüsse @ Frühstück, Milch @ z.B. Kaffee', [], 'Nüsse @ Frühstück, Milch @ z.B. Kaffee'], ['Milch, Tel. 0151 23456789', ['Lena'], 'Milch, Tel. [Kontakt]'], ['Milch, +49 151 2345678', [], 'Milch, [Kontakt]'], ['Sellerie, siehe https://example.org/lena', [], 'Sellerie, siehe [Kontakt]'], ['Soja @lenaspielt', [], 'Soja [Kontakt]'],
     // Nichts darf still verschwinden
     ['lena@example.org', ['Lena'], ASK], ['nussfrei-lena@example.org', ['Lena'], ASK], ['Fisch', ['Fischer'], 'Fisch'], ['Mandeln', ['Mandel'], 'Mandeln'], ['Milch ab 01.02.2027 wieder erlaubt', [], 'Milch ab 01.02.2027 wieder erlaubt'], ['Medikament um 08:00 und 20:00', [], 'Medikament um 08:00 und 20:00'], ['E 621, E 220', [], 'E 621, E 220'],
   ] as [string, string[], string][]) expect(hideNames(text, words), text).toBe(want);

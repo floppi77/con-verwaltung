@@ -52,7 +52,7 @@ export function sessionExpired(kind, plain) {
         finally { go.disabled = false; }
       } },
         h('h2', { id: 'rl-h', style: 'margin:0', text: plain === 'neu' ? T('Admin-Anmeldung') : T('Anmeldung abgelaufen') }),
-        plain === 'neu' ? null : h('p', { class: 'help', text: plain ? T('Melde dich neu an, dann geht es hier weiter.') : T('Deine Eingaben sind noch da. Melde dich neu an – danach wird gleich gespeichert.') }),
+        plain === 'neu' ? null : h('p', { class: 'help', text: plain ? T('Melde dich neu an, dann geht es hier weiter.') : T('Deine Eingaben sind noch da. Melde dich neu an, danach wird gleich gespeichert.') }),
         err,
         h('div', { class: 'f' }, h('label', { for: 'rl-user', text: T('Benutzername') }), u),
         h('div', { class: 'f' }, h('label', { for: 'rl-pw', text: T('Passwort') }), pw),
@@ -62,7 +62,7 @@ export function sessionExpired(kind, plain) {
     } else {
       body = h('div', { class: 'card' },
         h('h2', { id: 'rl-h', style: 'margin:0', text: T('Orga-Zugang abgelaufen') }),
-        h('p', { class: 'help', text: T('Deine Eingaben sind noch da. Öffne deinen Orga-Link noch einmal – am besten in einem neuen Tab – und tippe dann hier auf „Nochmal versuchen“.') }),
+        h('p', { class: 'help', text: T('Deine Eingaben sind noch da. Öffne deinen Orga-Link noch einmal (am besten in einem neuen Tab) und tippe dann hier auf „Nochmal versuchen“.') }),
         h('div', { class: 'row' }, h('button', { class: 'btn btn-ghost', type: 'button', text: T('Abbrechen'), onclick: () => done(false) }),
           h('button', { class: 'btn btn-primary', type: 'button', text: T('Nochmal versuchen'), onclick: () => done(true) })));
     }

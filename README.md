@@ -6,23 +6,23 @@ Nichtkommerzielle Nutzung ist kostenlos. **Auch Vereine können für gewinnorien
 
 Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der Live-Pinnwand finden Gäste freie Plätze, eröffnen Spieltische und planen ihre Partien. Die Oberfläche gibt es auf Deutsch und Englisch.
 
-**[Live-Demo ausprobieren](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – auch als Admin, ohne Passwort. Alles ist öffentlich und wird jede Nacht zurückgesetzt. Bitte nur erfundene Daten verwenden.
+**[Live-Demo ausprobieren](https://con-verwaltung.bgcondemo.workers.dev/c/demo)**, auch als Admin, ohne Passwort. Alles ist öffentlich und wird jede Nacht zurückgesetzt. Bitte nur erfundene Daten verwenden.
 
 [![Demo-Con: Pinnwand mit Spieltischen, freien Plätzen und Filtern](docs/live-demo.png)](https://con-verwaltung.bgcondemo.workers.dev/c/demo)
 
 ## Was kann die Con-Verwaltung?
 
-- **Anmeldung:** Einladungen und Rundmails verschicken, Tarife und Ermäßigungen festlegen, Wartelisten führen.
-- **Unterkunft:** Zimmeraufteilungen vorschlagen lassen, die Familien und Zimmerwünsche berücksichtigen.
-- **Verpflegung:** Mahlzeiten abfragen, Kochteams einteilen und Einkaufslisten aus Rezepten erstellen. Die Küche bekommt einen eigenen Link nur zum Ansehen und Drucken, mit oder ohne Namen.
-- **Spieltische:** Freie Plätze im Raumplan finden, im Tisch-Chat Absprachen treffen und Push-Nachrichten erhalten, wenn man nachrückt oder eine Partie verlegt oder abgesagt wird.
-- **Spielpartner:** Passende Mitspieler einladen oder Regeln erklären, ohne selbst mitzuspielen.
-- **Programm:** Partien, Mahlzeiten und Veranstaltungen in „Mein Plan“ sammeln und im eigenen Kalender abonnieren.
-- **Spiele und Flohmarkt:** Mitgebrachte Spiele ankündigen, Spielwünsche äußern und Spiele zum Verkauf anbieten.
-- **Abrechnung:** Zahlungen erfassen oder mit dem Kontoauszug abgleichen, Zahlungswege wählen (Überweisung mit QR-Code, PayPal, Wero, Karte über einen Zahlungslink, eigene), signierte PDF-Rechnungen verschicken und Daten fürs Finanzamt exportieren.
-- **[Ausgaben](docs/Ausgaben.md):** Kosten und Belege nach Kategorien verwalten, auch privat ohne Anmeldung oder Rechnungen. Pro Con zuschaltbar. Gewinn- und Verlustrechnung je Con und für alle Cons eines Kalender- oder Geschäftsjahres, auch als Einnahmenüberschussrechnung mit Buchungsliste und DATEV-Datei.
-- **Datensicherung:** Jede Nacht automatisch, zum Herunterladen und Zurückspielen. Gelöschte Anmeldungen bleiben 30 Tage im Papierkorb.
-- **Nächste Con:** Statistiken auswerten und eine neue Con aus einer Vorlage anlegen.
+- Du verschickst Einladungen und Rundmails, legst Tarife und Ermäßigungen fest und führst eine Warteliste.
+- Für die Zimmer schlägt die App eine Aufteilung vor. Sie berücksichtigt Familien und Zimmerwünsche.
+- Mahlzeiten fragst du vorab ab, teilst Kochteams ein und erstellst Einkaufslisten aus Rezepten. Die Küche bekommt einen eigenen Link zum Ansehen und Drucken, mit oder ohne Namen.
+- Auf der Pinnwand finden alle freie Plätze im Raumplan und sprechen sich im Tisch-Chat ab. Wer nachrückt oder wessen Partie verlegt oder abgesagt wird, bekommt eine Push-Nachricht.
+- Wer noch Leute sucht, lädt passende Mitspieler ein. Regeln erklären geht auch, ohne selbst mitzuspielen.
+- „Mein Plan“ sammelt Partien, Mahlzeiten und Programm. Den Plan kannst du im eigenen Kalender abonnieren.
+- Teilnehmende kündigen mitgebrachte Spiele an, wünschen sich welche und verkaufen gebrauchte auf dem Flohmarkt.
+- Zahlungen erfasst du von Hand oder gleichst sie mit dem Kontoauszug ab. Bezahlt wird per Überweisung mit QR-Code, PayPal, Wero, Karte über einen Zahlungslink oder auf eigenen Wegen. Die App verschickt signierte PDF-Rechnungen und exportiert Daten fürs Finanzamt.
+- [Ausgaben](docs/Ausgaben.md) und Belege verwaltest du nach Kategorien, auch privat ohne Anmeldung oder Rechnungen. Das Modul schaltest du je Con ein. Gewinn und Verlust siehst du je Con und je Kalender- oder Geschäftsjahr, auch als Einnahmenüberschussrechnung mit Buchungsliste und DATEV-Datei.
+- Die Datenbank wird jede Nacht gesichert. Sicherungen kannst du herunterladen und zurückspielen. Gelöschte Anmeldungen bleiben 30 Tage im Papierkorb.
+- Nach der Con wertest du Statistiken aus und legst die nächste aus einer Vorlage an.
 
 ## Eigene Con einrichten
 
@@ -50,7 +50,7 @@ Du brauchst ein [GitHub-Konto](https://github.com/signup) und ein [Cloudflare-Ko
 
 [PolyForm Noncommercial 1.0.0](LICENSE.md) erlaubt die kostenlose Nutzung für nichtkommerzielle Zwecke. **Die Rechtsform „Verein“ allein reicht dafür nicht aus.** Ein Teilnahmebeitrag zur Deckung von Raum- und Verpflegungskosten macht eine Con nicht automatisch kommerziell.
 
-Wer eine Con mit Gewinnabsicht veranstaltet, braucht dafür grundsätzlich eine **kommerzielle Lizenz** – auch als Verein. Für bestimmte Organisationen, darunter „charitable organizations“, erlaubt [PolyForm die Nutzung ausdrücklich](LICENSE.md#noncommercial-organizations), unabhängig von der Finanzierung. Diese Erlaubnis bleibt unberührt.
+Wer eine Con mit Gewinnabsicht veranstaltet, braucht dafür grundsätzlich eine **kommerzielle Lizenz**, auch als Verein. Für bestimmte Organisationen, darunter „charitable organizations“, erlaubt [PolyForm die Nutzung ausdrücklich](LICENSE.md#noncommercial-organizations), unabhängig von der Finanzierung. Diese Erlaubnis bleibt unberührt.
 
 Lizenzanfragen und Fragen zur Einordnung: [con@jpfa.eu](mailto:con@jpfa.eu).
 
@@ -64,23 +64,23 @@ Free for non-commercial use. **Clubs running a convention for profit may also ne
 
 Run your board game convention from registration to final accounts. Guests can find open seats, host games and plan their day on a live board. The interface is available in English and German.
 
-**[Try the live demo](https://con-verwaltung.bgcondemo.workers.dev/c/demo)** – no password needed, even for admin access. Use the flag at the top to switch to English. Everything is public and resets nightly. Please use fictional data only.
+**[Try the live demo](https://con-verwaltung.bgcondemo.workers.dev/c/demo)**. No password needed, even for admin access. Use the flag at the top to switch to English. Everything is public and resets nightly. Please use fictional data only.
 
 [![Demo-Con board showing game tables, available seats and filters](docs/live-demo-en.png)](https://con-verwaltung.bgcondemo.workers.dev/c/demo)
 
 ### What can you do?
 
-- **Registration:** Send invitations and group emails, set rates and discounts, and manage waiting lists.
-- **Accommodation:** Get suggested room assignments that take families and room preferences into account.
-- **Meals:** Collect meal choices, assign cooking teams and generate shopping lists from recipes. Give the kitchen its own view-and-print link, with or without names.
-- **Game tables:** Find open seats on the room map, chat with your table and get push notifications when you move off the waiting list or a game is moved or cancelled.
-- **Players and teachers:** Invite players looking for a game or teach the rules without taking a seat.
-- **Schedule:** See games, meals and events in “My plan” and subscribe in your own calendar.
-- **Games and flea market:** List games you’re bringing, share your wish list and offer games for sale.
-- **Finances:** Record payments or match them with your bank statement, choose payment options (bank transfer with QR code, PayPal, Wero, card via a payment link, your own), send signed PDF invoices and export tax records.
-- **Expenses:** Track costs and receipts by category, even for private events without registration or invoicing. Optional for each convention. Profit and loss per convention or year, also as a German cash-basis statement (EÜR) with a list of transactions and a DATEV file.
-- **Backups:** Automatic every night, ready to download and restore. Deleted registrations stay in the trash for 30 days.
-- **Next convention:** Review statistics and start a new convention from a template.
+- Send invitations and group emails, set rates and discounts, and manage a waiting list.
+- Let the app suggest room assignments. It takes families and room preferences into account.
+- Collect meal choices in advance, assign cooking teams and generate shopping lists from recipes. The kitchen gets its own link to view and print, with or without names.
+- On the board, everyone finds open seats on the room map and chats with their table. You get a push notification when you move off the waiting list or your game is moved or cancelled.
+- Invite players who are looking for a game, or teach the rules without taking a seat.
+- “My plan” collects games, meals and events. You can subscribe to it in your own calendar.
+- Participants list the games they are bringing, share a wish list and sell used games at the flea market.
+- Record payments by hand or match them with your bank statement. People pay by bank transfer with QR code, PayPal, Wero, card via a payment link or your own methods. The app sends signed PDF invoices and exports tax records.
+- Track costs and receipts by category, even for private events without registration or invoicing. You switch this on for each convention. See profit and loss per convention and per calendar or financial year, also as a German cash-basis statement (EÜR) with a list of transactions and a DATEV file.
+- The database is backed up every night. You can download and restore backups. Deleted registrations stay in the trash for 30 days.
+- After the event, review the statistics and start the next convention from a template.
 
 ### Set up your own convention
 

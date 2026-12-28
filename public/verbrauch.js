@@ -117,7 +117,7 @@ export function usageSection(k) {
       el('summary', { onclick: e => { open = !e.currentTarget.parentNode.open; } }, el('span', { class: 'fold-t' }, el('h3', { text: T('Eigene Grenzen') }), el('small', { text: has ? T('eingetragen') : T('keine eingetragen') })), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
       form);
   }
-  const SIZE_OWN = () => T('Hier zählt alles zusammen: Cons, Anmeldungen und Pinnwand. Die Sicherungen liegen daneben als eigene Dateien.');
+  const SIZE_OWN = () => T('Hier zählt alles zusammen: Cons, Anmeldungen und Pinnwand, dazu die Dateien: Belege zu Ausgaben, Rechnungen als PDF und Raumpläne. Die Sicherungen liegen daneben als eigene Dateien.');
   function own() {
     const monthly = d.period === 'month', today = d.days[d.days.length - 1];
     const row = ([id, label, note]) => {
@@ -164,7 +164,7 @@ export function usageSection(k) {
         help(T('Im Tarif „Workers Paid“ gelten diese Tagesgrenzen nicht. Er kostet bei Cloudflare mindestens 5 US-Dollar im Monat (Stand Dezember 2026), bei sehr hohem Verbrauch mehr. Buchen kann ihn, wer Zugang zum Cloudflare-Konto hat. Gegen kurze Überlastung bei großem Andrang hilft er nicht.')),
         el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft', id: 'vb-plan', href: PLANS_URL, target: '_blank', rel: 'noopener', text: T('Tarif bei Cloudflare ansehen') }))),
       !d.configured && (d.owner || !d.example) ? connect() : null, // Demo: Besucher sehen Beispielwerte, der echte Haupt-Admin kann echte einrichten
-      el('div', { class: 'card vw-sec' }, el('h3', { style: 'margin:0', text: T('Speicherplatz') }), bar(T('Größe der Datenbank'), d.size, d.sizeLimit, mb, T('Hier zählt alles zusammen: Cons, Anmeldungen, Pinnwand und Sicherungen.')), place()),
+      el('div', { class: 'card vw-sec' }, el('h3', { style: 'margin:0', text: T('Speicherplatz') }), bar(T('Größe der Datenbank'), d.size, d.sizeLimit, mb, T('Hier zählt alles zusammen: Cons, Anmeldungen, Pinnwand und Sicherungen, dazu die Dateien: Belege zu Ausgaben, Rechnungen als PDF und Raumpläne.')), place()),
       d.configured && d.owner ? el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: drop }, T('Schlüssel entfernen'))) : null);
   }
   return { id: 'verbrauch', ic: '📊', title: T('Verbrauch'), sub: window.CV_SELF ? T('Was die App heute verbraucht hat') : T('Wie viel bei Cloudflare schon verbraucht ist'), render, refresh: () => { again.reset(); d = null; err = ''; open = null; draft = null; } };

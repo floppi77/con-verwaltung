@@ -82,8 +82,8 @@ function preview({ el, T }) {
   };
   return { box: el('div', { class: 'tp', role: 'group', 'aria-label': T('Vorschau der Pinnwand') }, el('div', { class: 'tp-two' }, fig('Hell', L), fig('Dunkel', D))), hint, show };
 }
-/** Farbauswahl. o: { el, T, name, value, shown?, pick, first?, late? } – shown: gezeigtes Schema, wenn value leer ist; first: Zeile davor; late: eigene Farben erst nach dem Loslassen übernehmen */
-export function schemePicker({ el, T, name, value, shown, pick, first, late }) {
+/** Farbauswahl. o: { el, T, name, value, shown?, pick, first?, heading?, late? } – shown: gezeigtes Schema, wenn value leer ist; first: Wahl vor der Vorschau; heading: Zeile vor den Schemen; late: eigene Farben erst nach dem Loslassen übernehmen */
+export function schemePicker({ el, T, name, value, shown, pick, first, heading, late }) {
   const view = preview({ el, T }), strip = cs => el('span', { class: 'sw-strip' }, cs.map(c => el('i', { style: 'background:' + c })));
   const radio = (v, on, fn) => el('input', { type: 'radio', name, value: v, checked: on ? true : null, onchange: fn });
   let cur = colorsOf(value || shown); const mine = isOwn(value);
@@ -106,7 +106,7 @@ export function schemePicker({ el, T, name, value, shown, pick, first, late }) {
   // Früher gab es nur eine eigene Farbe: Die beiden anderen hat dann der Server gewählt – hier als Startwerte zeigen
   if (cur.length < 3) { const t = cur[0]; cur = [t, t, t]; colors(t).then(c => { if (cur.join() === [t, t, t].join()) { cur = [t, c.light['--gold'], c.light['--third']]; fill(); } }).catch(() => {}); }
   fill(); view.show(value || shown || 'gruen');
-  const root = el('div', { class: 'schemes', role: 'radiogroup', 'aria-label': T('Farbschema') }, view.box, first || null,
+  const root = el('div', { class: 'schemes', role: 'radiogroup', 'aria-label': T('Farbschema') }, first || null, view.box, heading || null,
     GROUPS.map(([title, list]) => group(T(title), el('div', { class: 'swatches' }, list.map(swatch)))),
     group(T('Selbst wählen'), el('div', { class: 'own' }, el('label', { class: 'swatch' }, ownRadio, ownStrip, el('span', { text: T('Eigene Farben') })), rows.map(r => r.box), view.hint, el('small', { text: T('Helligkeit und Hintergrund passt die App an, damit alles lesbar bleibt.') }))));
   root.show = t => { if (!isOwn(t)) { cur = colorsOf(t); fill(); } view.show(t); };

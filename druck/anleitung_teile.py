@@ -19,7 +19,7 @@ class Bilder:
     def _bild(self, name, x, y, w, h=None):
         """Oben links bei (x, y); ist h kleiner als das Bild, fällt unten etwas weg. Gibt die Höhe zurück."""
         p = BILDER / (self.lang + '-' + name + '.jpg')
-        if not p.exists(): raise SystemExit('Bild fehlt: %s – bitte zuerst „npm run anleitungen“ ausführen.' % p.name)
+        if not p.exists(): raise SystemExit('Bild fehlt: %s. Bitte zuerst „npm run anleitungen“ ausführen.' % p.name)
         img = ImageReader(str(p)); iw, ih = img.getSize(); full = w * ih / iw; h = min(h or full, full); c = self.c
         c.saveState(); q = c.beginPath(); q.roundRect(x, y - h, w, h, 6); c.clipPath(q, stroke=0, fill=0)
         c.drawImage(img, x, y - full, w, full); c.restoreState()
@@ -90,18 +90,18 @@ PINNWAND = {
         'p1': [('h-pinnwand', 'Der Tag auf einen Blick', 'Laufende Partien stehen als schmale Zeile oben, die kommenden nach Uhrzeit darunter.'),
                ('h-neu', 'Tisch eröffnen', 'Spiel, Tag, Uhrzeit, Raum und Plätze. Häufiges liegt in der Schnellauswahl.'),
                ('h-plan', 'Mein Plan', 'Eigene Partien, Essen und Programm als Zeitleiste, auch als Kalender-Abo.')],
-        'b1': ['<b>Mitspielen:</b> auf der Karte „Mitspielen“ antippen. Ist der Tisch voll, steht dort „Auf die Warteliste“. Wird ein Platz frei, rückt die erste Person automatisch nach und bekommt Bescheid.',
-               '<b>Tisch-Chat:</b> Die Sprechblase sehen nur alle, die am Tisch sitzen, ihn eröffnet haben oder dort die Regeln erklären. Der <b>Briefumschlag</b> schickt dagegen eine Nachricht nur an die Person, die den Tisch eröffnet hat. Das geht auch, ohne mitzuspielen.',
-               '<b>Regeln:</b> „Regelerklärer benötigt“ steht auffällig auf der Karte. Wer das Spiel kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen.',
-               '<b>Finden:</b> Lupe, „Freie Plätze“, „Räume“ und „Runde suchen“ stehen unter den Tagen. Ein Stern am Spielnamen macht es zum Favoriten; dann gibt es auf Wunsch eine Nachricht, sobald ein Tisch dafür entsteht.'],
+        'b1': ['Zum Mitspielen auf der Karte <b>„Mitspielen“</b> antippen. Ist der Tisch voll, steht dort „Auf die Warteliste“. Wird ein Platz frei, rückt die erste Person automatisch nach und bekommt Bescheid.',
+               'Die Sprechblase für den <b>Tisch-Chat</b> sehen nur alle, die am Tisch sitzen, ihn eröffnet haben oder dort die Regeln erklären. Der <b>Briefumschlag</b> schickt dagegen eine Nachricht nur an die Person, die den Tisch eröffnet hat. Das geht auch, ohne mitzuspielen.',
+               '<b>„Regelerklärer benötigt“</b> steht auffällig auf der Karte. Wer das Spiel kennt, trägt sich mit einem Tipp ein, auch ohne mitzuspielen.',
+               'Zum Finden stehen Lupe, „Freie Plätze“, „Räume“ und „Runde suchen“ unter den Tagen. Ein Stern am Spielnamen macht es zum Favoriten; dann gibt es auf Wunsch eine Nachricht, sobald ein Tisch dafür entsteht.'],
         's2': 'Spiele, Wunschspiele und Flohmarkt',
         'p2': [('h-spiele', 'Mitgebracht', 'Wer bringt was mit, was ist verleihbar, und wie viele wollen es spielen?'),
                ('h-wunsch', 'Wünsche', 'Spiele, die noch niemand mitbringt. „Bring ich mit“ gibt allen Bescheid, die es wollen.'),
                ('h-markt', 'Flohmarkt', 'Spiele anbieten und anfragen, als reserviert oder verkauft markieren.')],
         'b2': ['<b>Mitgebrachte Spiele</b> trägt jede Person selbst ein, auf Wunsch als „verleihbar“. Dann darf das Spiel auch ohne sie gespielt werden. Bringen mehrere dasselbe mit, steht „2× mitgebracht“ da.',
                '<b>Wunschspiele</b> und „Will ich auch“ gibt es für alle, die angemeldet sind und bezahlt haben. So siehst du früh, welche Spiele fehlen.',
-               '<b>Flohmarkt:</b> Fragen laufen als Nachricht in der Pinnwand. Bezahlt und übergeben wird direkt auf der Con, nicht über die App.',
-               '<b>Aufräumen:</b> Haupt-Admin, Admin und Orga ändern oder entfernen Einträge anderer unter <b>Verwaltung › Pinnwand › Spiele &amp; Flohmarkt</b>. Spiele und Flohmarkt lassen sich unter <b>Con › Module</b> einzeln ausschalten.'],
+               'Beim <b>Flohmarkt</b> laufen Fragen als Nachricht in der Pinnwand. Bezahlt und übergeben wird direkt auf der Con, nicht über die App.',
+               'Haupt-Admin, Admin und Orga ändern oder entfernen Einträge anderer unter <b>Verwaltung › Pinnwand › Spiele &amp; Flohmarkt</b>. Spiele und Flohmarkt lassen sich unter <b>Con › Module</b> einzeln ausschalten.'],
         's3': 'Räume, Infos und der Blick als Admin oder Orga',
         'p3': [('h-raeume', 'Räume', 'Welcher Tisch ist wann frei? Auf Wunsch mit Raumplan oder Foto.'),
                ('h-infos', 'Infos', 'Mitteilungen der Orga, Programm und Essenszeiten an einer Stelle.'),
@@ -113,18 +113,18 @@ PINNWAND = {
         'p1': [('h-pinnwand', 'The day at a glance', 'Running games are a slim row at the top, upcoming ones follow by time.'),
                ('h-neu', 'Open a table', 'Game, day, time, room and places. Frequent games are in the quick selection.'),
                ('h-plan', 'My plan', 'Your games, meals and programme as a timeline, also as a calendar subscription.')],
-        'b1': ['<b>Joining:</b> tap “Join” on the card. If the table is full, it says “Join waiting list”. When a place becomes free, the first person moves up automatically and is notified.',
-               '<b>Table chat:</b> only those who sit at the table, opened it or explain the rules there see the speech bubble. The <b>envelope</b> sends a message only to the person who opened the table. That works without joining, too.',
-               '<b>Rules:</b> “Rules explainer needed” stands out on the card. Anyone who knows the game signs up with one tap, even without playing.',
-               '<b>Finding games:</b> the search, “Free places”, “Rooms” and “Find a game” are below the days. A star next to the game name makes it a favourite; if you like, you get a message as soon as a table for it is opened.'],
+        'b1': ['To join a game, tap <b>“Join”</b> on the card. If the table is full, it says “Join waiting list”. When a place becomes free, the first person moves up automatically and is notified.',
+               'Only those who sit at the table, opened it or explain the rules there see the speech bubble for the <b>table chat</b>. The <b>envelope</b> sends a message only to the person who opened the table. That works without joining, too.',
+               '<b>“Rules explainer needed”</b> stands out on the card. Anyone who knows the game signs up with one tap, even without playing.',
+               'To find games, use the search, “Free places”, “Rooms” and “Find a game” below the days. A star next to the game name makes it a favourite; if you like, you get a message as soon as a table for it is opened.'],
         's2': 'Games, wishes and flea market',
         'p2': [('h-spiele', 'Brought along', 'Who brings what, what may be borrowed, and how many want to play it?'),
                ('h-wunsch', 'Wishes', 'Games nobody brings yet. “I’ll bring it” tells everyone who wants to play it.'),
                ('h-markt', 'Flea market', 'Offer games, ask about them, mark them as reserved or sold.')],
         'b2': ['<b>Games you bring</b> are entered by each person, if they like as “lendable”. Then the game may be played without them. If several people bring the same game, it says “brought 2×”.',
                '<b>Wishes</b> and “Me too” are available to everyone who has registered and paid. This shows you early on which games are missing.',
-               '<b>Flea market:</b> questions are sent as a message on the board. Payment and handover happen in person at the con, not through the app.',
-               '<b>Tidying up:</b> main admin, admins and organisers change or remove other people’s entries under <b>Management › Board › Games &amp; flea market</b>. Games and flea market can be switched off separately under <b>Con › Modules</b>.'],
+               'On the <b>flea market</b>, questions are sent as a message on the board. Payment and handover happen in person at the con, not through the app.',
+               'Main admin, admins and organisers change or remove other people’s entries under <b>Management › Board › Games &amp; flea market</b>. Games and flea market can be switched off separately under <b>Con › Modules</b>.'],
         's3': 'Rooms, infos and the view as admin or organiser',
         'p3': [('h-raeume', 'Rooms', 'Which table is free when? With a floor plan or photo if you like.'),
                ('h-infos', 'Infos', 'Announcements, programme and meal times in one place.'),
@@ -167,6 +167,6 @@ UPDATES = {
 
 def updates(y, B, heading, text, step, box):
     t = UPDATES[B.lang]
-    y = heading(y, t['h'], 95 * mm); y = text(y, t['t']); y = B.breit(y, 'updates', t['c'], 78 * mm)
+    y = heading(y, t['h'], 95 * mm); y = text(y, t['t']); y = B.breit(y, 'updates', t['c'], 60 * mm)
     for i, (a, b) in enumerate(t['s']): y = step(y, i + 1, a, b)
     return box(y - 2 * mm, t['bt'], t['b'], fill=GOLD_SOFT, color=GOLD)

@@ -49,7 +49,7 @@ export function moduleSection(k) {
     const changes = { [m.id]: on };
     if (!on) {
       const dep = dependents(m.id, st.choice);
-      if (dep.length && !confirm(tf('„{*}“ ausschalten?\n\nDamit gehen auch aus: {*}.\n\nDaten bleiben erhalten – nach dem Einschalten ist alles wieder da.', T(m.title), dep.map(titleOf).join(', ')))) { k.render(); return; }
+      if (dep.length && !confirm(tf('„{*}“ ausschalten?\n\nDamit gehen auch aus: {*}.\n\nDaten bleiben erhalten. Nach dem Einschalten ist alles wieder da.', T(m.title), dep.map(titleOf).join(', ')))) { k.render(); return; }
       dep.forEach(d => { changes[d] = false; });
       save(changes, tf('„{*}“ ausgeschaltet{*}.', T(m.title), dep.length ? tf(', dazu {*}', dep.map(titleOf).join(', ')) : ''));
     } else {
@@ -85,12 +85,12 @@ export function moduleSection(k) {
     if (!st) { if (err) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('button', { class: 'btn btn-ghost', type: 'button', onclick: load }, T('Neu laden'))); load(); return el('p', { class: 'help', text: T('Lädt …') }); }
     const areas = [...new Set(st.catalog.map(m => m.area))];
     return el('div', { class: 'vw-sec' },
-      help(T('Wähle, was diese Con nutzt. Ausgeschaltete Module verschwinden aus Verwaltung, Pinnwand und Anmeldung, ihre Adressen antworten nicht mehr. Daten bleiben erhalten – nach dem Einschalten ist alles wieder da. Mindestens „Pinnwand“ oder „Anmeldung“ bleibt an.')),
+      help(T('Wähle, was diese Con nutzt. Ausgeschaltete Module verschwinden aus Verwaltung, Pinnwand und Anmeldung, ihre Adressen antworten nicht mehr. Daten bleiben erhalten, nach dem Einschalten ist alles wieder da. Mindestens „Pinnwand“ oder „Anmeldung“ bleibt an.')),
       st.canEdit ? null : el('div', { class: 'banner', role: 'note', text: T('Module schaltet nur ein Admin um. Du siehst hier, was diese Con nutzt.') }),
       st.canEdit ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Schnell wählen') }),
         el('div', { class: 'actions' }, PRESETS.map(([t, f]) => el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: saving ? true : null,
           onclick: () => { if (confirm(tf('„{*}“ übernehmen? Alle Schalter werden entsprechend gesetzt. Daten bleiben erhalten.', t))) save(f(), tf('„{*}“ übernommen.', t)); } }, t))),
-        help(T('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts – für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.'))) : null,
+        help(T('„Nur Pinnwand“: ohne Anmeldung, Zimmer, Konten, Einladungen, Rundmail, Kochen. „Schlank“: Spieltische mit Tisch-Chat, sonst nichts, für kleine Spieletreffen. „Nur Anmeldung“: ohne Pinnwand und alles, was sie braucht.'))) : null,
       areas.map(a => { const ms = st.catalog.filter(m => m.area === a);
         return k.foldCard('mod-' + a, el('h3', { text: T(a) }), tf('{*} von {*} an', ms.filter(m => st.active[m.id]).length, ms.length), { keep: true }, ms.map(row)); }));
   }

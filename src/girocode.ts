@@ -40,7 +40,7 @@ export function cleanRouting(v: unknown): string {
   const t = String(v ?? '').replace(/[\s-]+/g, '');
   if (!t) return '';
   const d = [...t].map(Number);
-  if (!/^\d{9}$/.test(t) || (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 !== 0) throw new ApiError(400, 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht – bitte noch einmal prüfen.');
+  if (!/^\d{9}$/.test(t) || (3 * (d[0] + d[3] + d[6]) + 7 * (d[1] + d[4] + d[7]) + (d[2] + d[5] + d[8])) % 10 !== 0) throw new ApiError(400, 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht. Bitte prüf sie noch einmal.');
   return t;
 }
 /** Kontonummer (UK/USA): 4 bis 20 Ziffern. Leer ist erlaubt. */

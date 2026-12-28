@@ -80,7 +80,7 @@ export async function libraryList(req: Request, env: Env, con: ConRow) {
 
 /** Orga: Rezept der Sammlung speichern (neu, eigenes ändern oder eine Vorlage anpassen). */
 /** Die Sammlung gilt für alle Cons: neue Rezepte darf jede Orga anlegen, vorhandene ändert nur ein Admin. */
-const ADMIN_RECIPES = 'Die Rezeptsammlung gilt für alle Cons – vorhandene Rezepte ändern, ausblenden oder löschen kann nur ein Admin. Lege stattdessen eine Kopie an.';
+const ADMIN_RECIPES = 'Die Rezeptsammlung gilt für alle Cons. Vorhandene Rezepte ändern, ausblenden oder löschen kann nur ein Admin. Lege stattdessen eine Kopie an.';
 export async function librarySave(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con);
   const b = await readBody(req);

@@ -38,7 +38,7 @@ export function pushCard({ el, api, toast, help, render, SLUG, admin }) {
     try {
       if (want) {
         const perm = await Notification.requestPermission(); // braucht den Tipp als Auslöser, deshalb zuerst
-        if (perm !== 'granted') throw new Error(perm === 'denied' ? T('Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.') : T('Keine Benachrichtigungen.'));
+        if (perm !== 'granted') throw new Error(perm === 'denied' ? T('Benachrichtigungen sind blockiert. Erlaube sie in den Einstellungen des Browsers.') : T('Keine Benachrichtigungen.'));
         on = (await api('orga/push', { action: 'on', ...(await subscription(true)).toJSON() })).on; store.set(key, '1');
         toast(T('Eingeschaltet. Bei einer neuen Meldung bekommst du eine Nachricht auf dieses Gerät.'), 5000);
       } else {
@@ -53,7 +53,7 @@ export function pushCard({ el, api, toast, help, render, SLUG, admin }) {
       // Orga-Links öffnet iOS immer in Safari, nie in der App auf dem Home-Bildschirm – dort gäbe es aber nur dann Push
       : isIOS && !standalone() ? (admin() ? T('Auf dem iPhone geht das nur in der App auf dem Home-Bildschirm: Pinnwand in Safari öffnen, „Teilen“ und „Zum Home-Bildschirm“ wählen. In der App als Admin anmelden und wieder „Meldungen“ öffnen.')
         : T('Auf dem iPhone geht das mit einem Orga-Link leider nicht, nur als Admin. Nimm ein anderes Gerät oder bitte einen Admin, es bei sich einzuschalten.'))
-      : !supported ? T('Dieser Browser kann keine Benachrichtigungen.') : Notification.permission === 'denied' ? T('Benachrichtigungen sind blockiert – in den Einstellungen des Browsers erlauben.') : '';
+      : !supported ? T('Dieser Browser kann keine Benachrichtigungen.') : Notification.permission === 'denied' ? T('Benachrichtigungen sind blockiert. Erlaube sie in den Einstellungen des Browsers.') : '';
     if (!why && !asked) { asked = true; check(); }
     const b = why ? null : el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-primary'), type: 'button', id: 'rep-push', disabled: on === null ? true : null, onclick: () => turn(!on) }, on ? T('Ausschalten') : T('Einschalten'));
     return el('div', { class: 'card vw-sec', id: 'rep-push-card' },

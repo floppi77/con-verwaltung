@@ -26,7 +26,7 @@ export function regProblems(s, con = {}) {
   if (s.access === 'phase') {
     if (!s.publicFrom) out.push(missing('publicFrom', 'Bitte angeben, ab wann die Anmeldung für alle offen ist.'));
     else if (typed(s.publicFrom)) {
-      if (o && s.publicFrom <= o) out.push(p('publicFrom', '„Für alle offen ab“ muss nach „Offen ab“ liegen – sonst gibt es keine Zeit nur für Eingeladene.'));
+      if (o && s.publicFrom <= o) out.push(p('publicFrom', '„Für alle offen ab“ muss nach „Offen ab“ liegen, sonst gibt es keine Zeit nur für Eingeladene.'));
       else if (c && s.publicFrom >= c) out.push(p('publicFrom', '„Für alle offen ab“ muss vor dem Anmeldeschluss liegen.'));
     }
   }
@@ -35,13 +35,13 @@ export function regProblems(s, con = {}) {
   if (s.maxWaitlist != null && s.maxWaitlist !== '' && !whole(s.maxWaitlist, 0, 5000)) out.push(p('maxWaitlist', 'Warteliste: bitte eine Zahl von 0 (keine Warteliste) bis 5000 oder leer lassen (unbegrenzt).'));
   if (s.dayGuests === false && s.overnight === false) out.push(p('stay', 'Bitte Tagesgäste, Übernachtung oder beides anbieten.'));
   const iban = String(s.payIban || '').replace(/[\s-]/g, '').toUpperCase(), inText = iban && accountIn(s.paymentText);
-  if (iban && !ibanOk(iban)) out.push((iban.length < 22 ? missing : p)('payIban', 'Die IBAN stimmt nicht – bitte noch einmal prüfen.'));
+  if (iban && !ibanOk(iban)) out.push((iban.length < 22 ? missing : p)('payIban', 'Die IBAN stimmt nicht. Bitte prüf sie noch einmal.'));
   else if (iban && isQrIban(iban)) out.push(p('payIban', 'Das ist eine QR-IBAN. Bitte die normale IBAN des Kontos eintragen, sonst lehnt die Bank die Zahlung ab.'));
   else if (inText && inText.iban !== iban) out.push(p('payIban', 'In der Zahlungsinfo steht eine andere IBAN als im Feld „IBAN“. Bitte angleichen, sonst geht Geld aufs falsche Konto.'));
   // Großbritannien: Sort Code und Kontonummer, USA: Routing- und Kontonummer
   const dg = v => String(v || '').replace(/[\s-]/g, ''), sort = dg(s.paySort), rout = dg(s.payRouting), acc = String(s.payAccount || '').trim();
   if (sort && !/^\d{6}$/.test(sort)) out.push((/^\d{0,5}$/.test(sort) ? missing : p)('paySort', 'Der Sort Code hat 6 Ziffern (z. B. 12-34-56).'));
-  if (rout && !routingOk(rout)) out.push((/^\d{0,8}$/.test(rout) ? missing : p)('payRouting', 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht – bitte noch einmal prüfen.'));
+  if (rout && !routingOk(rout)) out.push((/^\d{0,8}$/.test(rout) ? missing : p)('payRouting', 'Die Routingnummer (ABA) hat 9 Ziffern, die Prüfsumme stimmt nicht. Bitte prüf sie noch einmal.'));
   if (acc && !/^[0-9][0-9 -]{2,18}[0-9]$/.test(acc)) out.push((/^\d{1,3}$/.test(acc) ? missing : p)('payAccount', 'Die Kontonummer besteht aus 4 bis 20 Ziffern.'));
   else if (acc && !sort && !rout) out.push(missing(s.payKind === 'us' ? 'payRouting' : 'paySort', s.payKind === 'us' ? 'Zur Kontonummer gehört die Routingnummer.' : 'Zur Kontonummer gehört der Sort Code.'));
   else if (!acc && (sort || rout)) out.push(missing('payAccount', 'Bitte auch die Kontonummer eintragen.'));

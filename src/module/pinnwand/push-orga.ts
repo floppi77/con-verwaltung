@@ -19,7 +19,7 @@ export async function staffPush(req: Request, env: Env, con: ConRow) {
   if (b.action === 'on') {
     if (isDemo(env)) throw new ApiError(403, 'In der Demo gibt es keine Benachrichtigungen für die Orga.');
     if (endpoint.length > 1000 || !keys.p256dh || !keys.auth) throw new ApiError(400, 'Ungültiges Push-Abo.');
-    if (!isPushService(endpoint)) throw new ApiError(400, 'Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst – bitte Chrome, Firefox, Safari oder Edge verwenden.');
+    if (!isPushService(endpoint)) throw new ApiError(400, 'Dieser Browser nutzt einen unbekannten Benachrichtigungsdienst. Bitte verwende Chrome, Firefox, Safari oder Edge.');
     await env.DB.batch([
       env.DB.prepare(`INSERT INTO staff_push (endpoint, token_hash, p256dh, auth, created_ms) VALUES (?, ?, ?, ?, ?)
         ON CONFLICT(endpoint, token_hash) DO UPDATE SET p256dh = excluded.p256dh, auth = excluded.auth, created_ms = excluded.created_ms`).bind(endpoint, token, String(keys.p256dh), String(keys.auth), Date.now()),

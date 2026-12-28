@@ -90,7 +90,7 @@ export async function report(req: Request, env: Env, con: ConRow) {
   if (!text && (free || reason === 'sonst')) fail(400, 'Bitte kurz beschreiben, worum es geht.');
   if (name.length > 80) fail(400, 'Der Name ist zu lang (höchstens 80 Zeichen).');
   if (email && (!EMAIL.test(email) || email.length > 200)) fail(400, 'Bitte eine gültige E-Mail-Adresse angeben.');
-  if (privacy && !email) fail(400, 'Bitte eine E-Mail-Adresse angeben – sonst können wir dir nicht antworten.');
+  if (privacy && !email) fail(400, 'Bitte gib eine E-Mail-Adresse an, sonst können wir dir nicht antworten.');
   if (!privacy && b.sure !== true) fail(400, 'Bitte bestätigen, dass deine Angaben nach bestem Wissen stimmen.');
   const t: Target = free ? { excerpt: '', place: '', authorId: null, authorName: '' } : await loadTarget(req, env, con, kind, String(b.targetId ?? ''));
   await attempt(env, 'melden:' + clientIp(req), 10, 36e5, 'Von diesem Anschluss kamen gerade schon viele Meldungen. Bitte in einer Stunde noch einmal versuchen oder die Orga direkt ansprechen.');
@@ -105,14 +105,14 @@ export async function report(req: Request, env: Env, con: ConRow) {
   let mailed = false;
   if (ready && email && (await mailBudget(env)) > 0) {
     // Kein Text aus der Meldung in dieser Mail: Sonst ließe sich darüber Beliebiges an fremde Adressen schicken
-    mailed = await sendMail(env, { kind: 'sonstige', con: con.id }, email, (privacy ? 'Deine Beschwerde ist eingegangen – ' : 'Deine Meldung ist eingegangen – ') + keep(con.name),
+    mailed = await sendMail(env, { kind: 'sonstige', con: con.id }, email, (privacy ? 'Deine Beschwerde ist eingegangen: ' : 'Deine Meldung ist eingegangen: ') + keep(con.name),
       'Hallo,\n\n' + (privacy ? 'deine Datenschutz-Beschwerde zu „' : 'deine Meldung zu „') + keep(con.name) + '“ ist am ' + keep(dayOf(now, con, L)) + ' eingegangen (Nummer ' + keep(refOf(id)) + ').\n\n' +
       'Ein Mensch aus der Orga prüft sie. Das Ergebnis bekommst du an diese Adresse.\n\nDu hast nichts gemeldet? Dann kannst du diese Mail ignorieren.', L).then(() => true, e => { console.error('melden', e); return false; });
     if (mailed) await env.DB.prepare('UPDATE reports SET ack_ms = ? WHERE id = ?').bind(Date.now(), id).run();
   }
   const intim = reason === 'intim', admin = ready && (intim || !(before?.n)) ? await contactAddress(env) : '';
   if (admin && (await mailBudget(env)) > 0) {
-    await sendMail(env, { kind: 'sonstige', con: con.id }, admin, (privacy ? 'Neue Datenschutz-Beschwerde – ' : intim ? 'Dringend: Meldung zu intimen Bildern – ' : 'Neue Meldung auf der Pinnwand – ') + keep(con.name),
+    await sendMail(env, { kind: 'sonstige', con: con.id }, admin, (privacy ? 'Neue Datenschutz-Beschwerde: ' : intim ? 'Dringend: Meldung zu intimen Bildern: ' : 'Neue Meldung auf der Pinnwand: ') + keep(con.name),
       'Es gibt eine neue ' + (privacy ? 'Datenschutz-Beschwerde' : 'Meldung zu einem Beitrag') + '. ' + (intim ? 'Es geht um intime Bilder ohne Zustimmung. Bitte sofort ansehen, spätestens nach 48 Stunden müssen sie entfernt sein:\n' : 'Bitte prüfe sie bald:\n') + keep(origin + '/c/' + con.slug + '/verwaltung#meldungen') +
       '\n\nWeitere Meldungen innerhalb der nächsten Stunde kommen ohne eigene Mail.', await defaultLang(env)).catch(e => console.error('melden', e));
   }
@@ -167,7 +167,7 @@ export async function decideReport(req: Request, env: Env, con: ConRow) {
   const free = r!.kind === 'privacy' || r!.kind === 'other';
   if (free ? action !== 'answer' : action !== 'remove' && action !== 'keep') fail(400, 'Ungültige Aktion.');
   const statement = multiline(b.statement, 1500).trim();
-  if (statement.length < 5) fail(400, free ? 'Bitte eine Antwort schreiben.' : 'Bitte die Entscheidung kurz begründen – die Begründung geht an die Beteiligten.');
+  if (statement.length < 5) fail(400, free ? 'Bitte eine Antwort schreiben.' : 'Bitte begründe die Entscheidung kurz. Die Begründung geht an die Beteiligten.');
   const now = Date.now(), by = who.admin ? 'Admin' : 'Orga', decision = action === 'remove' ? 'removed' : action === 'keep' ? 'kept' : 'answered';
   // Erst die Meldung beanspruchen (zwei Personen gleichzeitig), dann entfernen
   const claim = await env.DB.prepare("UPDATE reports SET status = 'done', decision = ?, statement = ?, decided_by = ?, decided_ms = ? WHERE id = ? AND status = 'open'").bind(decision, statement, by, now, r!.id).run();
@@ -179,10 +179,10 @@ export async function decideReport(req: Request, env: Env, con: ConRow) {
   const ready = !isDemo(env) && !!(await mailCfg(env)), contact = boardRules(con).contact, again = '\n\nBist du damit nicht einverstanden? Dann schreib uns' + (contact ? ': ' + keep(contact) : ' über die Kontaktseite') + '. Der Rechtsweg steht dir außerdem offen.';
   const send = async (to: string, subject: string, text: string, L: Lang) => ready && to && (await mailBudget(env)) > 0 ? sendMail(env, { kind: 'sonstige', con: con.id }, to, subject, text, L).then(() => true, e => { console.error('melden', e); return false; }) : false;
   const quote = r!.excerpt ? '\n\nEs geht um:\n„' + keep(r!.excerpt.slice(0, 600)) + '“' : '';
-  const reporter = await send(r!.reporter_email, (free ? 'Antwort auf deine Nachricht – ' : 'Entscheidung zu deiner Meldung – ') + keep(con.name),
+  const reporter = await send(r!.reporter_email, (free ? 'Antwort auf deine Nachricht: ' : 'Entscheidung zu deiner Meldung: ') + keep(con.name),
     'Hallo,\n\n' + (free ? 'zu deiner Nachricht ' + keep(refOf(r!.id)) + ' vom ' + keep(dayOf(r!.created_ms, con, r!.lang)) + ':' : 'wir haben deine Meldung ' + keep(refOf(r!.id)) + ' geprüft. ' + (action === 'remove' ? 'Der Beitrag ist entfernt.' : 'Der Beitrag bleibt stehen.')) + '\n\n' + keep(statement) + again, r!.lang);
   const author = action === 'remove' ? await mailOf(env, con, r!.author_id) : null, L = await defaultLang(env);
-  const told = action === 'remove' ? await send(author || '', 'Dein Beitrag wurde entfernt – ' + keep(con.name),
+  const told = action === 'remove' ? await send(author || '', 'Dein Beitrag wurde entfernt: ' + keep(con.name),
     'Hallo ' + keep(r!.author_name) + ',\n\ndie Orga hat einen Beitrag von dir auf der Pinnwand entfernt. Jemand hatte ihn gemeldet, ein Mensch aus der Orga hat entschieden.' + quote + '\n\nBegründung:\n' + keep(statement) + again, L) : false;
   return json({ ok: true, reporter, author: told, authorName: r!.author_name, needsTalk: action === 'remove' && !told });
 }

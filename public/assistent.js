@@ -80,7 +80,7 @@ export function setupWizard(k) {
         k.tfaSetup({ post: (p, b) => api(p, b), toast, instance: k.status().instanceName, onDone: () => { st.tfa = true; go(i + 1); }, onCancel: () => go(i + 1), cancelText: 'Überspringen' })];
       if (id === 'mail') return st.mail ? [done('✓ Der E-Mail-Versand ist eingerichtet.')] : [
         el('p', { class: 'help', text: 'Ohne E-Mail-Versand gehen keine Anmeldebestätigungen, Zusagen, Rundmails, Einladungen und „PIN vergessen“-Mails raus. Nutzt ihr nur die Pinnwand, braucht ihr ihn nicht.' }),
-        el('p', { class: 'help', text: 'Möglich über ein eigenes Postfach (z. B. GMX, WEB.DE, Proton Mail), einen Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto. Ein eigener Assistent führt dich mit Testmail hindurch – etwa 5 bis 10 Minuten.' }),
+        el('p', { class: 'help', text: 'Möglich über ein eigenes Postfach (z. B. GMX, WEB.DE, Proton Mail), einen Versanddienst (Brevo, Mailjet, Mailgun) oder ein Google-Konto. Ein eigener Assistent führt dich mit Testmail hindurch, etwa 5 bis 10 Minuten.' }),
         el('div', null, el('a', { class: 'btn btn-primary', href: '#/e-mail-versand', text: 'E-Mail-Versand einrichten', onclick: () => ses.set(WIZ_BACK, '1') }))];
       if (id === 'update') {
         if (st.repo === '-') return [done('✓ Du brauchst keine Update-Funktion (z. B. weil du selbst vom PC aus veröffentlichst).')];
@@ -93,7 +93,7 @@ export function setupWizard(k) {
         };
         inp.addEventListener('keydown', e => { if (e.key === 'Enter') save(inp.value); });
         return [
-          el('p', { class: 'help', text: 'Neue Versionen der Con-Verwaltung holst du später mit einem Klick über GitHub – eure Daten und Einstellungen bleiben. Dafür trägst du einmal die Adresse deines GitHub-Projekts ein: die Kopie, die der Deploy-Knopf angelegt hat, z. B. github.com/anna/con-verwaltung.' }),
+          el('p', { class: 'help', text: 'Neue Versionen der Con-Verwaltung holst du später mit einem Klick über GitHub. Eure Daten und Einstellungen bleiben. Dafür trägst du einmal die Adresse deines GitHub-Projekts ein: die Kopie, die der Deploy-Knopf angelegt hat, z. B. github.com/anna/con-verwaltung.' }),
           inp, err,
           el('div', { class: 'row', style: 'justify-content:flex-start' }, btn('Speichern', 'btn-primary', () => save(inp.value)),
             btn('Brauche ich nicht', 'btn-ghost', () => save('-'))),
@@ -101,7 +101,7 @@ export function setupWizard(k) {
       }
       // erste Con
       return st.con ? [done('✓ Es gibt schon eine Con.'), el('p', { class: 'help', text: 'Weitere legst du auf der Startseite mit „+ Neue Con“ an.' })] : [
-        el('p', { class: 'help', text: 'Jetzt die erste Con: Name, Ort, Termine und welche Teile ihr nutzt – Pinnwand, Anmeldung, Essen. Dauert etwa 2 Minuten.' }),
+        el('p', { class: 'help', text: 'Jetzt die erste Con: Name, Ort, Termine und welche Teile ihr nutzt (Pinnwand, Anmeldung, Essen). Dauert etwa 2 Minuten.' }),
         el('div', null, el('a', { class: 'btn btn-primary', href: '#/neu', text: 'Erste Con anlegen', onclick: () => ses.set(WIZ, '') }))];
     }
     function draw() {
@@ -116,9 +116,9 @@ export function setupWizard(k) {
         el('p', { class: 'wiz-count', text: 'Einrichtung · Schritt ' + (i + 1) + ' von ' + STEPS.length }),
         el('h2', { style: 'margin:0', text: s.title }),
         ...body(s.id),
-        s.id === 'db' && st.eu ? null : el('p', { class: 'wiz-later', text: s.id === 'con' ? 'Cons legst du jederzeit auf der Startseite an.' : s.id === 'db' ? 'Ist euch der Standort egal, tippe einfach auf „Weiter“.' : 'Das kannst du später jederzeit unter ⚙️ Einstellungen ändern.' }),
+        s.id === 'db' && st.eu ? null : el('p', { class: 'wiz-later', text: s.id === 'con' ? 'Cons legst du jederzeit auf der Startseite an.' : s.id === 'db' ? 'Ist euch der Standort egal, tippe einfach auf „Weiter“.' : 'Das kannst du später jederzeit unter Einstellungen ändern.' }),
         nav,
-        el('a', { class: 'wiz-end', href: '#/', text: 'Einrichtung beenden – direkt zur Startseite', onclick: () => ses.set(WIZ, '') })));
+        el('a', { class: 'wiz-end', href: '#/', text: 'Einrichtung beenden und zur Startseite', onclick: () => ses.set(WIZ, '') })));
     }
     draw();
   }
@@ -136,11 +136,11 @@ export function setupWizard(k) {
       const first = Math.min(...open.map(x => x[2]));
       box.hidden = false;
       box.replaceChildren(
-        el('div', null, el('b', { text: 'Einrichtung fortsetzen' }), ' – noch offen: ', ...open.flatMap((x, j) => [j ? ', ' : '', el('span', { text: x[1] })]), '.'),
+        el('div', null, el('b', { text: 'Einrichtung fortsetzen' }), '. Noch offen: ', ...open.flatMap((x, j) => [j ? ', ' : '', el('span', { text: x[1] })]), '.'),
         el('div', { class: 'row', style: 'justify-content:flex-start;gap:8px' },
           el('a', { class: 'btn btn-primary btn-sm', href: '#/einrichtung', text: 'Fortsetzen', onclick: () => ses.set(WIZ, String(first)) }),
           el('button', { class: 'btn btn-ghost btn-sm', type: 'button', text: 'Ausblenden', onclick: () => {
-            loc.set(WIZ_HIDE, '1'); box.hidden = true; toast('Ausgeblendet. Den Einrichtungsassistenten findest du unter ⚙️ Einstellungen.', 6000); k.rerender();
+            loc.set(WIZ_HIDE, '1'); box.hidden = true; toast('Ausgeblendet. Den Einrichtungsassistenten findest du unter Einstellungen.', 6000); k.rerender();
           } })));
     }).catch(() => {});
     return box;
@@ -151,7 +151,7 @@ export function setupWizard(k) {
 /* ---------- Neue Con: leer oder Vorlage → Eckdaten → Module ---------- */
 // Fragen statt 21 Schalter: je Frage ein Hauptschalter, darunter Extras. Alles andere bleibt, wie es ist (Standard: an).
 const QUESTIONS = [
-  { ids: ['pinnwand'], ic: '📌', title: 'Spieltisch-Pinnwand', desc: 'Tische eröffnen und mitspielen, live auf allen Handys – mit Warteliste, Räumen und Push-Nachrichten.',
+  { ids: ['pinnwand'], ic: '📌', title: 'Spieltisch-Pinnwand', desc: 'Tische eröffnen und mitspielen, live auf allen Handys, mit Warteliste, Räumen und Push-Nachrichten.',
     extras: [[['raeume'], 'Räume und Tischnummern, Tischaufsteller mit QR-Code'], [['spiele', 'wunschspiele'], 'Mitgebrachte Spiele und Wunschspiele'], [['flohmarkt'], 'Flohmarkt'], [['programm', 'meinplan'], 'Programm (Begrüßung, Turniere …) und „Mein Plan“']] },
   { ids: ['anmeldung'], ic: '📝', title: 'Anmeldung', desc: 'Anmeldeformular mit Plätzen, Warteliste, Preisen und Zahlung; Teilnehmerliste und Namensschilder.',
     extras: [[['zahlung'], 'Kostenpflichtig: Preise, Tarife und Zahlung'], [['zimmer'], 'Wir bieten Zimmer an (sonst kümmert sich jeder selbst um die Übernachtung)']] },
@@ -245,9 +245,9 @@ export function newConWizard(k) {
       const card = (v, title, sub) => el('label', { class: 'radio-card wiz-pick' },
         el('input', { type: 'radio', name: 'n-mode', value: v, checked: mode === v, onchange: () => { mode = v; } }),
         el('span', null, el('b', { text: title }), el('small', { text: sub })));
-      const form = el('form', { class: 'card narrow wiz', novalidate: true }, count(1), el('h2', { style: 'margin:0', text: 'Neue Con – wie möchtest du beginnen?' }), err,
+      const form = el('form', { class: 'card narrow wiz', novalidate: true }, count(1), el('h2', { style: 'margin:0', text: 'Neue Con: Wie möchtest du beginnen?' }), err,
         el('div', { role: 'radiogroup', 'aria-label': 'Wie möchtest du beginnen?', class: 'wiz-picks' },
-          card('leer', 'Leer beginnen', 'Alles frisch – gleich danach wählst du, welche Teile eure Con nutzt.'),
+          card('leer', 'Leer beginnen', 'Alles frisch. Gleich danach wählst du, welche Teile eure Con nutzt.'),
           card('tpl', 'Aus einer Vorlage oder früheren Con', 'Übernimmt Aussehen, Module, Räume und Tische, die Anmeldung mit Preisen und Zimmern, den Essensplan und mehr. Termine werden verschoben; Personen und Anmeldungen bleiben bei der alten Con.')),
         el('div', { class: 'row wiz-nav' }, el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }), btn('Weiter', 'btn-primary', null, 'submit')));
       form.addEventListener('submit', ev => { ev.preventDefault(); if (!mode) { err.textContent = 'Bitte „Leer beginnen“ oder „Aus einer Vorlage“ wählen.'; return; } step = 2; draw(); });
@@ -260,10 +260,10 @@ export function newConWizard(k) {
       const form = el('form', { class: 'card narrow wiz', novalidate: true }, count(sources() ? 2 : 1),
         el('h2', { style: 'margin:0', text: mode === 'tpl' ? 'Vorlage und Eckdaten' : 'Eckdaten der Con' }), err,
         mode === 'tpl' ? el('div', { class: 'f' }, el('label', { for: 'n-tpl', text: 'Einstellungen übernehmen von' }), tpl,
-          el('p', { class: 'help', text: 'Termine werden um den Abstand der ersten Tage verschoben – im nächsten Schritt siehst du die Vorschau.' }), del) : null,
+          el('p', { class: 'help', text: 'Termine werden um den Abstand der ersten Tage verschoben. Im nächsten Schritt siehst du die Vorschau.' }), del) : null,
         ...con.nodes,
         el('label', { class: 'f', style: 'display:flex;gap:10px;align-items:center;font-weight:600' }, visible, 'Gleich für alle sichtbar (sonst Entwurf)'),
-        el('p', { class: 'help', text: 'Als Entwurf sehen sie nur Admins und Orga – veröffentlichen geht später mit einem Klick auf der Startseite.' }),
+        el('p', { class: 'help', text: 'Als Entwurf sehen sie nur Admins und Orga. Veröffentlichen kannst du sie später mit einem Klick auf der Startseite.' }),
         el('div', { class: 'row wiz-nav' },
           sources() ? btn('Zurück', 'btn-ghost', () => { step = 1; draw(); }) : el('a', { class: 'btn btn-ghost', href: '#/', text: 'Abbrechen' }),
           mode === 'leer' ? btn('Ohne Fragen anlegen', 'btn-ghost', async e => { e.target.disabled = true; await create(false); e.target.disabled = false; }) : null,
@@ -295,7 +295,7 @@ export function newConWizard(k) {
       const ok = eff.pinnwand || eff.anmeldung;
       const p = pre.preview;
       const previewBox = p ? el('details', { class: 'wiz-preview' }, el('summary', { text: 'Vorschau: verschobene Termine' }),
-        el('p', { class: 'help', text: p.offsetDays === 0 ? 'Gleicher erster Tag – die Termine bleiben.' : p.offsetDays === 1 ? 'Alle Termine einen Tag später.' : p.offsetDays === -1 ? 'Alle Termine einen Tag früher.' : p.offsetDays > 0 ? 'Alle Termine ' + p.offsetDays + ' Tage später.' : 'Alle Termine ' + (-p.offsetDays) + ' Tage früher.' }),
+        el('p', { class: 'help', text: p.offsetDays === 0 ? 'Gleicher erster Tag, die Termine bleiben.' : p.offsetDays === 1 ? 'Alle Termine einen Tag später.' : p.offsetDays === -1 ? 'Alle Termine einen Tag früher.' : p.offsetDays > 0 ? 'Alle Termine ' + p.offsetDays + ' Tage später.' : 'Alle Termine ' + (-p.offsetDays) + ' Tage früher.' }),
         p.changes.length ? el('ul', { class: 'tpl-list' }, p.changes.map(c => el('li', null, el('span', { text: c.what }), c.name ? ' „' + c.name + '“' : '', ': ',
           el('s', { text: k.stampTxt(c.from) }), ' → ', el('b', { text: k.stampTxt(c.to) })))) : el('p', { class: 'help', text: 'Die Vorlage hat keine Termine.' }),
         p.dropped.length ? el('p', { class: 'tpl-warn', role: 'note', text: 'Diese Tage liegen außerhalb der neuen Con und fallen weg: ' + p.dropped.map(k.stampTxt).join(', ') }) : null,
@@ -306,18 +306,18 @@ export function newConWizard(k) {
       return el('div', { class: 'card narrow wiz' }, count(sources() ? 3 : 2),
         el('h2', { style: 'margin:0', text: 'Was nutzt eure Con?' }), err,
         mode === 'tpl' && !custom
-          ? [el('p', { class: 'help', text: 'Übernommen aus der Vorlage – so passt es meistens schon.' }),
+          ? [el('p', { class: 'help', text: 'Aus der Vorlage übernommen. So passt es meistens schon.' }),
              el('div', { class: 'wiz-sum' }, el('b', { text: 'An:' }), ' ', ...names(onList)),
              offList.length ? el('div', { class: 'wiz-sum wiz-sum-off' }, el('b', { text: 'Aus:' }), ' ', ...names(offList)) : null,
              el('div', null, btn('Anpassen', 'btn-soft btn-sm', () => { custom = true; draw(true); }))]
-          : [el('p', { class: 'help', text: 'Schalte ein, was ihr braucht. Was aus ist, verschwindet aus Pinnwand, Anmeldung und Verwaltung – so bleibt alles übersichtlich.' }),
+          : [el('p', { class: 'help', text: 'Schalte ein, was ihr braucht. Was aus ist, verschwindet aus Pinnwand, Anmeldung und Verwaltung. So bleibt alles übersichtlich.' }),
              ...(detail ? [full()] : questions()),
              el('div', null, btn(detail ? 'Weniger anzeigen' : 'Genauer einstellen (alle Module)', 'btn-ghost btn-sm', () => { detail = !detail; draw(true); })),
              el('div', { class: 'wiz-sum' }, el('b', { text: 'Damit an:' }), ' ', ...(onList.length ? names(onList) : [el('span', { text: 'nichts' })]))],
         ok ? null : el('div', { class: 'err', role: 'alert', text: 'Mindestens „Pinnwand“ oder „Anmeldung“ muss an sein.' }),
         eff.pinnwand && eff.anmeldung ? el('p', { class: 'help', text: 'Gut zu wissen: Mit Anmeldung ist die Pinnwand automatisch nur für Angemeldete. Ändern kannst du das in der Verwaltung unter Pinnwand › Personen & PINs.' }) : null,
         previewBox,
-        el('p', { class: 'wiz-later', text: 'Das kannst du später jederzeit in der Verwaltung der Con unter Con › Module ändern – Daten bleiben beim Ausschalten erhalten.' }),
+        el('p', { class: 'wiz-later', text: 'Das kannst du später jederzeit in der Verwaltung der Con unter Con › Module ändern. Beim Ausschalten bleiben die Daten erhalten.' }),
         el('div', { class: 'row wiz-nav' }, btn('Zurück', 'btn-ghost', () => { step = 2; draw(); }), go));
     }
     /** same: nur umgeschaltet – Scrollposition und Fokus bleiben; sonst neuer Schritt von oben. */

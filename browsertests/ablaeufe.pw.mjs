@@ -402,7 +402,7 @@ test('Kochplan und Einkaufsliste: beide Ausdrucke öffnen sich mit Uhrzeit, in d
   const { key } = await api(K + 'orga/kueche/links', { names: false, label: 'Test' }, admin()), p = await open('admin', '/c/' + slug + '/verwaltung#kochen'), k = await open('gast', '/c/' + slug + '/kueche#k=' + key);
   for (const [x, labels] of [[p, ['Einkaufsliste drucken', 'Kochplan & Bestellungen drucken']], [k, ['Einkaufsliste drucken', 'Kochplan drucken']]]) for (const label of labels) {
     await expect(x.getByRole('button', { name: label, exact: true })).toBeVisible(); await x.evaluate(() => { window.__o ||= window.open.bind(window); window.open = (...a) => { const w = window.__o(...a); if (w) w.print = () => {}; return w; }; });
-    const [w] = await Promise.all([x.waitForEvent('popup'), x.getByRole('button', { name: label, exact: true }).click()]); await expect(w.locator('h1')).toContainText(label.startsWith('Einkauf') ? 'Einkaufsliste – ' : 'Kochplan und Bestellungen – ');
+    const [w] = await Promise.all([x.waitForEvent('popup'), x.getByRole('button', { name: label, exact: true }).click()]); await expect(w.locator('h1')).toContainText(label.startsWith('Einkauf') ? 'Einkaufsliste · ' : 'Kochplan und Bestellungen · ');
     const t = await w.locator('body').innerText(); expect(t).toMatch(/Stand \d{1,2}\.\d{1,2}\.\d{4}, \d{2}:\d{2}/); expect(t).not.toMatch(/undefined|\{\*\}|Achtung: Stand/); expect(t).toContain('Nudeln'); await w.close();
   }
   await clean(p); await clean(k);
@@ -427,7 +427,7 @@ test('Küchen-Link: erstellen, öffnen ohne Anmeldung, drucken; gesperrt zeigt e
 test('Küchen-Link in der Demo: ohne Namen steht kein Name auf der Seite, mit Namen schon; auch auf Englisch', async ({ open }) => {
   const a = await open('admin', '/c/demo/verwaltung#kueche'); await expect(a.locator('.allergy-list').first()).toBeVisible(); const namen = [...new Set(await a.locator('.allergy-list .al-name').allTextContents())]; expect(namen.length).toBeGreaterThan(2);
   const ohne = await open('gast', '/c/demo/kueche#k=demo-kueche-ohne-namen-ansehen'), mit = await open('gast', '/c/demo/kueche#k=demo-kueche-mit-namen-ansehen'), en = await open('gast', '/c/demo/kueche#k=demo-kueche-ohne-namen-ansehen', { lang: 'en' });
-  await expect(ohne.locator('body')).toContainText('das sind keine zusätzlichen Personen'); await expect(mit.locator('body')).toContainText('das sind keine zusätzlichen Personen'); await expect(en.locator('body')).toContainText('they are not additional people');
+  await expect(ohne.locator('body')).toContainText('Das sind keine zusätzlichen Personen'); await expect(mit.locator('body')).toContainText('Das sind keine zusätzlichen Personen'); await expect(en.locator('body')).toContainText('They are not additional people');
   const o = await ohne.content(), m = await mit.content(); for (const n of namen) { expect(o).not.toContain(n); expect(m).toContain(n); }
   await clean(ohne); await clean(mit); await clean(en);
 });
@@ -446,7 +446,7 @@ test('Laufende Partie: eine schmale Zeile mit Zeit, Ort und Spielerzahl; Antippe
   await p.clock.install({ time: start - 40e3 }); await p.reload(); await expect(p.locator('#status-txt')).toContainText('Aktualisiert'); await p.clock.runFor(1000); await nein(p);
   const tag = p.locator('#days button').nth(2); await tag.click(); const row = p.locator('.live-g .dauer'), azul = p.locator('article.card', { hasText: 'Azul' }); await expect(azul).toBeVisible(); await expect(row).toHaveCount(0);
   await p.clock.runFor(75e3); await expect(row).toHaveCount(1); await expect(azul).toHaveCount(0); await expect(p.locator('article.card', { hasText: 'Brass' })).toBeVisible();
-  expect((await row.innerText()).replace(/\s+/g, ' ')).toBe('Azul Läuft 14:00 – 16:00 Uhr · Saal · Tisch 3 · 1/4 Spieler'); await clean(p);
+  expect((await row.innerText()).replace(/\s+/g, ' ')).toBe('Azul Läuft 14:00–16:00 Uhr · Saal · Tisch 3 · 1/4 Spieler'); await clean(p);
   await row.locator('button').click(); await expect(azul.locator('button:visible', { hasText: 'Mitspielen' })).toBeVisible(); await expect(row).toHaveCount(0);
   await azul.locator('.card-toggle').click(); await expect(row).toHaveCount(1);
 });
@@ -679,7 +679,7 @@ test('Küche: Zahlen je Tag, volle Tage umschalten, Küchen-Link zeigt dasselbe;
   await api('c/' + slug + '/orga/meals', { essen: {}, plan: Object.fromEntries(D.map(d => [d, ['mittag', 'abend']])) }, admin());
   const p = await open('admin', '/c/' + slug + '/verwaltung#kueche'), ko = p.locator('main .ko'), veg = p.locator('.diet-list'); await ko.waitFor();
   await expect(ko.locator('.ko-day')).toHaveCount(D.length); await expect(ko.locator('.ko-day').first().locator('.ko-n')).toHaveText(/^1 Person$/);
-  await expect(veg).toContainText('höchstens 1 je Mahlzeit'); await expect(veg).toContainText('zusammen ' + D.length + ' verschiedene Personen'); await expect(p.locator('main')).toContainText('das sind keine zusätzlichen Personen');
+  await expect(veg).toContainText('höchstens 1 je Mahlzeit'); await expect(veg).toContainText('zusammen ' + D.length + ' verschiedene Personen'); await expect(p.locator('main')).toContainText('Das sind keine zusätzlichen Personen');
   await ko.locator('summary').first().click(); await expect(ko.locator('.ko-who').first()).toContainText('Haselnuss'); await clean(p);
   const full = p.getByRole('radio', { name: /^Volle Tage/ }); await full.click(); await expect(full).toBeChecked(); await expect(p.locator('main')).toContainText('Gezählt in vollen Tagen'); await p.reload(); await expect(full).toBeChecked();
   await expect(ko.locator('details[open]')).toHaveCount(0); await clean(p);
@@ -778,7 +778,7 @@ test('Ausgebuchte Zimmerart: neu mit Hinweis ohne Umbruch im Wort, beim Ändern 
   const F = await api(K + 'anmeldung'), night = n => ({ firstName: n, lastName: 'Voll', stay: 'night', days: F.nights, lodgingTypeId: types[0].id, gender: 'w', smoker: 'nein', roomGroup: 1 });
   const reg = await api(K + 'anmeldung', { email: 'voll@example.invalid', inviteOk: false, persons: [night('Ada'), night('Bea')] }); expect(reg.status).toBe('confirmed');
   const p = await open('neu', '/c/' + slug + '/anmeldung'), pick = p.locator('.rooms-pick').first(), full = pick.locator('.full'); await p.locator('[data-k=email]').fill('neu@example.org'); await p.evaluate(fill, 'Neu'); await next(p);
-  await expect(full).toHaveCount(1); await expect(full).toHaveText('ausgebucht – Warteliste');
+  await expect(full).toHaveCount(1); await expect(full).toHaveText('ausgebucht, Warteliste');
   expect(await pick.locator('b', { hasText: 'Doppelzimmer' }).evaluate(e => { const r = document.createRange(); r.selectNodeContents(e); return r.getClientRects().length; })).toBe(1); await clean(p);
   const q = await open('neu', '/c/' + slug + '/anmeldung#t=' + reg.token); await q.locator('button', { hasText: 'Anmeldung ändern' }).click(); await next(q); await expect(q.locator('.rooms-pick').first()).toBeVisible(); await expect(q.locator('.rooms-pick .full')).toHaveCount(0); await clean(q);
   const id0 = (await api(orga + 'liste', undefined, admin())).registrations[0].id; for (const b of [{ paid: true }, { status: 'cancelled' }, { refunded: true }]) await api(orga + 'reg/' + id0, b, admin());

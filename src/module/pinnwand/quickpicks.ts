@@ -51,7 +51,7 @@ export function quickButtons(c: ConRow) {
 function pickIn(v: Record<string, unknown>, i: number): QuickPick {
   const no = ' (' + (i + 1) + '. eigene Schnellauswahl)';
   const title = line(v.title, 60, 'den Titel' + no);
-  if (/kneipen\s*-?\s*quiz|pub\s*-?\s*quiz|clocktower/i.test(title)) fail(400, '„' + title + '“ gibt es schon als eingebaute Schnellauswahl – dort einschalten.');
+  if (/kneipen\s*-?\s*quiz|pub\s*-?\s*quiz|clocktower/i.test(title)) fail(400, '„' + title + '“ gibt es schon als eingebaute Schnellauswahl. Dort einschalten.');
   const icon = String(v.icon ?? '🎲');
   if (!ICONS.includes(icon)) fail(400, 'Bitte ein Symbol aus der Auswahl wählen' + no + '.');
   const durationMin = Number(v.durationMin);

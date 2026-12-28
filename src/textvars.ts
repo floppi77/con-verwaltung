@@ -41,7 +41,7 @@ export const VARS: VarDef[] = [
   { key: 'Nummer', label: 'Anmeldenummer (Verwendungszweck)', person: true, kinds: REG },
   { key: 'Verwendungszweck', label: 'Verwendungszweck der Überweisung (Anmeldenummer mit Kürzel, auf Wunsch mit Name)', person: true, kinds: ['rundmail', 'zusage', 'seite'] },
   { key: 'Betrag', label: 'Betrag der Anmeldung', person: true, kinds: ['rundmail', 'zusage'] },
-  { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung – bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
+  { key: 'Zahlung', label: 'Betrag, Verwendungszweck und Text zur Zahlung, bei Helfern und kostenlosen Anmeldungen „nichts zu überweisen“', person: true, kinds: ['rundmail', 'zusage'] },
   { key: 'Con', label: 'Name der Con', kinds: ALL },
   { key: 'Untertitel', label: 'Untertitel der Con', kinds: ALL, hint: 'Die Con hat keinen Untertitel (Con › Name & Aussehen).' },
   { key: 'Con-Ort', label: 'Ort der Con, z. B. „Jugendherberge Musterstadt“', kinds: ALL, hint: 'Es ist kein Ort eingetragen (Con › Ort & Zeitraum).' },
@@ -69,7 +69,7 @@ export const VARS: VarDef[] = [
   // Satz zum Pinnwand-Konto aus Einstellungen › Teilnehmer-Konten (automatisch löschen nach X Jahren ohne Nutzung – oder nicht)
   { key: 'Löschung Konten', label: 'Satz, wie lange das Pinnwand-Konto bleibt (mit oder ohne automatisches Löschen)', kinds: ['seite'] },
   // Datenschutz: aus den Einstellungen statt [eckiger Klammern] (src/datenschutz-werte.ts)
-  { key: 'Angaben Zimmer', label: 'Geschlecht/Rauchen bei Übernachtung – so, wie es abgefragt wird (sonst leer)', kinds: ['seite'], optional: true },
+  { key: 'Angaben Zimmer', label: 'Geschlecht/Rauchen bei Übernachtung, so wie es abgefragt wird (sonst leer)', kinds: ['seite'], optional: true },
   { key: 'Angaben Tarif', label: 'Tarif mit den Namen der Tarife (ohne Tarife leer)', kinds: ['seite'], optional: true },
   { key: 'Angaben Rechnung', label: 'Rechnungsadresse und Rechnung unter „Das speichern wir“ (nur mit Modul „Rechnungen“)', kinds: ['seite'], optional: true },
   { key: 'Aufbewahrung Rechnungen', label: 'Satz zur Aufbewahrung der Rechnungen (nur mit Modul „Rechnungen“)', kinds: ['seite'], optional: true },
@@ -79,13 +79,13 @@ export const VARS: VarDef[] = [
   { key: 'Angaben Pinnwand-Name', label: 'welcher Name auf der Pinnwand abgefragt wird (Namensregel)', kinds: ['seite'] },
   { key: 'Anzeige Pinnwand-Name', label: 'wie man auf der Pinnwand erscheint (Namensregel)', kinds: ['seite'] },
   { key: 'Einladungs-Erinnerungen', label: 'Anzahl Erinnerungen bei „Erst Einladung, dann alle“ (sonst leer)', kinds: ['seite'], optional: true },
-  { key: 'Mail-Anbieter', label: 'Anbieter des E-Mail-Versands', kinds: ['seite'], hint: 'Die App kennt den Anbieter nicht (kein Mailversand eingerichtet oder eigener SMTP-Server) – bitte den Anbieter selbst in den Text schreiben.' },
+  { key: 'Mail-Anbieter', label: 'Anbieter des E-Mail-Versands', kinds: ['seite'], hint: 'Die App kennt den Anbieter nicht (kein Mailversand eingerichtet oder eigener SMTP-Server). Bitte schreib den Anbieter selbst in den Text.' },
   { key: 'Standort Datenbank', label: 'wo die Datenbank liegt, z. B. „fest in der EU gespeichert“', kinds: ['seite'], hint: 'Die App kennt den Standort nicht. Bitte selbst in den Text schreiben; bei Cloudflare steht er unter „D1“ › Datenbank › „Jurisdiction“.' },
   { key: 'Zahlungsdienste', label: 'Satz zu PayPal, Wero und weiteren Zahlungswegen (nur, wenn ihr sie anbietet)', kinds: ['seite'], optional: true },
   { key: 'Löschung Archiv', label: 'Satz zum automatischen Löschen archivierter Cons (wenn eingeschaltet)', kinds: ['seite'], optional: true },
   { key: 'Löschung Protokoll', label: 'wann Protokolleinträge gelöscht werden, z. B. „nach 12 Monaten“', kinds: ['seite'] },
   { key: 'Löschung Sicherungen', label: 'wann Sicherungen gelöscht werden, z. B. „nach 7 Tagen“', kinds: ['seite'] },
-  { key: 'Stand', label: '„Stand: Monat Jahr“ – wann der Datenschutztext zuletzt geändert wurde', kinds: ['seite'], optional: true },
+  { key: 'Stand', label: '„Stand: Monat Jahr“: wann der Datenschutztext zuletzt geändert wurde', kinds: ['seite'], optional: true },
 ];
 const norm = (k: string) => k.toLowerCase().replace(/[\s_]/g, '-').replace(/^verwendungsweck$/, 'verwendungszweck');
 const english: Record<string, string> = englishNames;
@@ -198,7 +198,7 @@ export function withAccount(text: string, s: RegSettings, L: Lang = 'de') {
   const flat = text.replace(/[^A-Za-z0-9]/g, '').toUpperCase(), digits = (x?: string) => (x || '').replace(/\D/g, '');
   if (a.iban ? flat.includes(a.iban) : flat.includes(digits(a.account)) && flat.includes(digits(a.sort || a.routing))) return more.length ? join(...more) : text;
   // Mehrere Wege: jeder mit eigener Überschrift, damit klar ist, dass einer genügt
-  return join((payWays(s, 0).length ? tf('Such dir einen Weg aus – einer genügt.', L) + '\n\n' + tf('Überweisung', L) + '\n' : '') + tf('Empfänger: {*}', L, a.holder) + accountRows(a).slice(1).map(([label, shown]) => '\n' + t(label, L) + ': ' + shown).join(''), ...more);
+  return join((payWays(s, 0).length ? tf('Such dir einen Weg aus, einer genügt.', L) + '\n\n' + tf('Überweisung', L) + '\n' : '') + tf('Empfänger: {*}', L, a.holder) + accountRows(a).slice(1).map(([label, shown]) => '\n' + t(label, L) + ': ' + shown).join(''), ...more);
 }
 /** Text der Orga für „Meine Anmeldung“: Konto und Verwendungszweck stehen dort in der Box darunter und deshalb nicht noch einmal im Text. */
 export function ownPayText(s: RegSettings, v: Record<string, string>, number: number, name = ''): string {
@@ -254,11 +254,11 @@ export function paymentBlock(r: { amount: number; amount_override: number | null
   const own = namesRef(s.paymentText, ref), zweck = own ? '' : '\n' + T('Verwendungszweck: {*}', ref);
   if (r.paid_ms && s.payment !== false) {
     const rest = Math.max(0, amount - (r.paid_amount ?? amount)); // seit der Zahlung teurer geworden
-    if (!rest) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
-    return T(onlyTransfer(s) ? 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.' : 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte zahle sie nach.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, rest, r.ref_no ? refNo(s, r.ref_no) : '') : '');
+    if (!rest) return T('Deine Zahlung ist schon bei uns eingegangen. Danke!');
+    return T(onlyTransfer(s) ? 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen. Bitte überweise sie.' : 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen. Bitte zahle sie nach.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, rest, r.ref_no ? refNo(s, r.ref_no) : '') : '');
   }
   const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
-  if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T(' – du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
+  if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T('. Du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
   // Mit eigenem Verwendungszweck ist der Text der Orga schon die ganze Anleitung („Bitte überweise …“) – davor steht dann nur der Betrag
   return T(own ? 'Fälliger Betrag: {*}' : onlyTransfer(s) ? 'Bitte überweise {*}.' : 'Bitte bezahle {*}.', euro(amount)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, amount, r.ref_no ? refNo(s, r.ref_no) : '') : '') +
     '\n\n' + T(board ? 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.' : 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung.') + (cancelText(s, L) ? '\n\n' + cancelText(s, L) : '');
@@ -281,7 +281,7 @@ export function checkTexts(kind: Kind, texts: string[], con: Record<string, stri
   for (const v of used.values()) {
     if (v.person) {
       const miss = people.filter(p => !p.vals[v.key]);
-      if (miss.length) problems.push('{' + v.key + '} fehlt bei ' + (miss.length === 1 ? '1 Empfänger' : miss.length + ' Empfängern') + ' (z. B. ' + miss[0].who + ') – ergänzen oder {' + v.key + '} aus dem Text nehmen');
+      if (miss.length) problems.push('{' + v.key + '} fehlt bei ' + (miss.length === 1 ? '1 Empfänger' : miss.length + ' Empfängern') + ' (z. B. ' + miss[0].who + '). Ergänze es oder nimm {' + v.key + '} aus dem Text');
     } else if (!con[v.key]) problems.push('{' + v.key + '} ist leer: ' + (v.hint || 'kein Wert eingetragen.'));
   }
   // je Punkt eine Zeile: jede wird für sich übersetzt
@@ -380,17 +380,17 @@ export async function templateSave(req: Request, env: Env, con: ConRow) {
   const now = Date.now();
   const old = await env.DB.prepare('SELECT id FROM text_templates WHERE kind = ? AND name = ? COLLATE NOCASE').bind(kind, name).first<{ id: string }>();
   // Bausteine gelten für alle Cons dieser Instanz (z. B. die Zahlungsmail): vorhandene ändert nur ein Admin
-  if (old && !who.admin) fail(403, 'Diesen Textbaustein gibt es schon, und er gilt für alle Cons – ändern kann ihn nur ein Admin. Speichere deinen Text unter einem anderen Namen.');
+  if (old && !who.admin) fail(403, 'Diesen Textbaustein gibt es schon, und er gilt für alle Cons. Ändern kann ihn nur ein Admin. Speichere deinen Text unter einem anderen Namen.');
   if (old) await env.DB.prepare('UPDATE text_templates SET subject = ?, body = ?, updated_ms = ? WHERE id = ?').bind(subject, body, now, old.id).run();
   else {
     const n = await env.DB.prepare('SELECT COUNT(*) AS n FROM text_templates').first<{ n: number }>();
-    if ((n?.n || 0) >= 200) fail(409, 'Höchstens 200 Textbausteine – bitte alte löschen.');
+    if ((n?.n || 0) >= 200) fail(409, 'Höchstens 200 Textbausteine. Bitte alte löschen.');
     await env.DB.prepare('INSERT INTO text_templates (id, kind, name, subject, body, created_ms, updated_ms) VALUES (?, ?, ?, ?, ?, ?, ?)').bind(crypto.randomUUID(), kind, name, subject, body, now, now).run();
   }
   return json({ ok: true, replaced: !!old, templates: await listTemplates(env) });
 }
 export async function templateDelete(req: Request, env: Env, con: ConRow) {
-  if (!(await requireOrga(req, env, con)).admin) fail(403, 'Textbausteine gelten für alle Cons – löschen kann sie nur ein Admin.');
+  if (!(await requireOrga(req, env, con)).admin) fail(403, 'Textbausteine gelten für alle Cons. Löschen kann sie nur ein Admin.');
   await env.DB.prepare('DELETE FROM text_templates WHERE id = ?').bind(String((await readBody(req)).id ?? '')).run();
   return json({ ok: true, templates: await listTemplates(env) });
 }

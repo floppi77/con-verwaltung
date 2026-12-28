@@ -24,6 +24,6 @@ export function changeAllergy({ el, api, popup, toast, help }, x, done) {
     return [el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => w.close() }, T('Abbrechen')), save];
   } },
   el('div', { class: 'f' }, el('label', { for: id, text: T('Allergie-Angabe') }), t, seen), err,
-  help(poll ? T('Nur berichtigen, was sicher falsch ist – im Zweifel vorher nachfragen. Die Person sieht den neuen Text auf der Pinnwand unter „Mein Essen“.') : T('Nur berichtigen, was sicher falsch ist – im Zweifel vorher nachfragen. Die Person sieht den neuen Text in „Meine Anmeldung“.')));
+  help(poll ? T('Berichtige nur, was sicher falsch ist, und frag im Zweifel vorher nach. Die Person sieht den neuen Text auf der Pinnwand unter „Mein Essen“.') : T('Berichtige nur, was sicher falsch ist, und frag im Zweifel vorher nach. Die Person sieht den neuen Text in „Meine Anmeldung“.')));
   t.focus(); return d;
 }

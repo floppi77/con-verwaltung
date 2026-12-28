@@ -53,7 +53,7 @@
     document.body.append(d); d.showModal();
     try {
       const { mails } = await get('demo/postausgang', { headers: auth() });
-      if (!mails.length) box.append(el('p', { text: 'Noch keine Mails – z. B. unter Teilnehmende › Anmeldungen eine Zusage schicken.' }));
+      if (!mails.length) box.append(el('p', { text: 'Noch keine Mails. Schick z. B. unter Teilnehmende › Anmeldungen eine Zusage.' }));
       mails.forEach(m => box.append(el('details', {}, el('summary', {}, el('b', { text: m.subject }), el('br'), el('small', { text: 'an ' + m.to + ' · ' + when(m.at) })), el('pre', { text: m.body }))));
     } catch (e) { box.append(el('p', { text: e.message })); }
   }
@@ -94,7 +94,7 @@
   if (mine !== run) return;
   if (me.admin && me.demo) linkPlayer();
   const bar = el('div', { class: 'demo-bar', role: 'note' },
-    el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), el('span', { class: 'demo-more', text: ' – alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.' })));
+    el('span', { class: 'demo-txt' }, el('b', { text: '🧪 Demo' }), el('span', { class: 'demo-more', text: ': Alles hier ist öffentlich und wird jede Nacht zurückgesetzt. Bitte keine echten Daten eingeben. Mails gehen nicht raus.' })));
   if (!me.admin) {
     bar.append(el('button', { class: 'demo-main', type: 'button', text: 'Als Demo-Admin ausprobieren', onclick: async e => {
       e.target.disabled = true;
@@ -106,7 +106,7 @@
     if (!me.demo) {
       let info = null; try { info = await get('demo'); } catch { /* egal */ }
       if (info?.seeded) bar.append(el('small', { text: 'Demo-Daten vom ' + when(info.seeded.at) }));
-      if (info?.orgaLink) bar.append(el('button', { type: 'button', text: '🔗 Orga-Link kopieren', title: 'Diesen Link kannst du weitergeben – er bleibt nach jedem Zurücksetzen gleich.', onclick: async e => {
+      if (info?.orgaLink) bar.append(el('button', { type: 'button', text: '🔗 Orga-Link kopieren', title: 'Diesen Link kannst du weitergeben. Er bleibt nach jedem Zurücksetzen gleich.', onclick: async e => {
         const link = location.origin + info.orgaLink;
         if (await window.CV.copy(link)) { e.target.textContent = '✓ Kopiert'; setTimeout(() => { e.target.textContent = '🔗 Orga-Link kopieren'; }, 2500); } else { prompt('Orga-Link der Demo-Con:', link); }
       } }));
