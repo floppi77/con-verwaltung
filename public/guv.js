@@ -48,9 +48,11 @@ export function guvView(el, g, moneyRaw, o = {}) {
 /* ---------- Einnahmenüberschussrechnung (Zahlen: src/euer.ts); Name je Land, z. B. Einnahmen-Ausgaben-Rechnung ---------- */
 const L = () => landOf(globalThis.window?.CV_LAND);
 const euerNote = () => !L().datev ? T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Eine Vorlage für die Steuerberatung, kein amtlicher Vordruck und keine Steuerberatung.') : T('Es zählt der Tag, an dem Geld geflossen ist. Enthalten sind nur Teilnahmebeiträge und die hier erfassten Ausgaben – andere Einnahmen (z. B. Getränkekasse, Zuschüsse) und Erstattungen vom Finanzamt fehlen. Regelmäßige Zahlungen rund um den Jahreswechsel (10-Tage-Regel) ordnet die App nicht um. Eine Vorlage für ELSTER oder die Steuerberatung, kein amtlicher Vordruck und keine Steuerberatung.');
+/** Einnahmen aus der Margenbesteuerung: 'marge:19' → 19, sonst null */
+const marge = r => typeof r === 'string' && r.startsWith('marge:') ? r.slice(6) : null; // i18n-ok: Wert
 const percent = r => String(r).replace('.', window.CV?.lang === 'en' ? '.' : ',');
 export function euerView(x) {
-  const names = categories(), taxed = x.vatIn || x.vatPaid, inc = x.income.map(i => [i.rate === null ? T('Teilnahmebeiträge ohne Umsatzsteuer') : i.rate === 'offen' /* i18n-ok: Wert */ ? T('Teilnahmebeiträge, Steuersatz ungeklärt') : tf('Teilnahmebeiträge mit {*} % (netto)', percent(i.rate)), i.net]);
+  const names = categories(), taxed = x.vatIn || x.vatPaid, inc = x.income.map(i => [i.rate === null ? T('Teilnahmebeiträge ohne Umsatzsteuer') : i.rate === 'offen' /* i18n-ok: Wert */ ? T('Teilnahmebeiträge, Steuersatz ungeklärt') : i.rate === 'reise' /* i18n-ok: Wert */ ? T('Reiseleistungen, durch Einkauf gedeckt') : marge(i.rate) !== null ? tf('Marge aus Reiseleistungen mit {*} % (netto)', percent(marge(i.rate))) : tf('Teilnahmebeiträge mit {*} % (netto)', percent(i.rate)), i.net]);
   return { title: T(L().cash), note: euerNote(), word: x.surplus < 0 ? T('Fehlbetrag') : T('Überschuss'), result: x.surplus,
     income: [...inc, ...(x.vatIn ? [[T('Vereinnahmte Umsatzsteuer'), x.vatIn]] : [])], incomeSum: x.incomeSum,
     costs: [...x.costs.map(c => [names[c.category] + (taxed && x.vatPaid ? ' ' + T('(netto)') : ''), c.net]), ...(x.vatPaid ? [[T('Gezahlte Vorsteuer'), x.vatPaid]] : []), ...(x.vatOffice ? [[names.vat, x.vatOffice]] : [])], costSum: x.costSum, outlook: null, cons: null };
@@ -119,9 +121,10 @@ export function guvSection(k) {
   function taxTexts(money) {
     const list = data.untaxed.map(n => (window.CV?.lang === 'en' ? '“' + n + '”' : '„' + n + '“')).join(', ');
     return [data.open ? tf('Bei {*} ist der Steuersatz ungeklärt: Es gibt keine Rechnung, und die Con ist gelöscht oder hat zwei Sätze. Der Betrag steht brutto in den Einnahmen. Bitte von Hand aufteilen.', money(data.open)) : '',
-      list ? tf('Ohne Umsatzsteuer gerechnet: {*}. Maßgeblich ist die Einstellung unter Rechnungen in der jeweiligen Con.', list) : ''];
+      list ? tf('Ohne Umsatzsteuer gerechnet: {*}. Maßgeblich ist die Einstellung unter Rechnungen in der jeweiligen Con.', list) : '',
+      data.income.some(i => i.rate === 'reise' || marge(i.rate) !== null) ? T('Bei Reiseleistungen steckt die Umsatzsteuer nur in der Marge. Gerechnet ist mit den geplanten Einkaufskosten. Die tatsächlichen Kosten vergleicht „Abrechnung der Marge“ unter Rechnungen in der jeweiligen Con.') : ''];
   }
-  const taxHints = money => { const [open, none] = taxTexts(money); return [open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null].filter(Boolean); };
+  const taxHints = money => { const [open, none, trips] = taxTexts(money); return [open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null, trips ? el('p', { class: 'help', text: trips }) : null].filter(Boolean); };
   const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   async function journal(b) {
     b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range()); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
@@ -147,7 +150,7 @@ export function guvSection(k) {
         el('label', { class: 'dv-f' }, el('span', { text: T('Ziffern je Konto') }), el('select', { id: 'dv-laenge', onchange: edit((d, v) => { d.length = Number(v); }) }, [4, 5, 6, 7, 8].map(n => el('option', { value: n, selected: n === cur.length ? true : null, text: String(n) })))),
         inp('bank', T('Bankkonto'), cur.bank, (d, v) => { d.bank = v; })),
       el('h4', { text: T('Konten für Einnahmen') }),
-      el('div', { class: 'dv-grid' }, rates.map(r => inp('e-' + r.replace('.', '-'), r === 'ohne' /* i18n-ok: Wert */ ? T('ohne Umsatzsteuer') : r === 'offen' /* i18n-ok: Wert */ ? T('Steuersatz ungeklärt') : tf('mit {*} %', percent(r)), cur.income[r], (d, v) => { d.income[r] = v; }))),
+      el('div', { class: 'dv-grid' }, rates.map(r => inp('e-' + r.replace(/[.:]/g, '-'), r === 'ohne' /* i18n-ok: Wert */ ? T('ohne Umsatzsteuer') : r === 'offen' /* i18n-ok: Wert */ ? T('Steuersatz ungeklärt') : r === 'reise' /* i18n-ok: Wert */ ? T('Reiseleistungen (Einkauf)') : marge(r) !== null ? tf('Marge mit {*} %', percent(marge(r))) : tf('mit {*} %', percent(r)), cur.income[r], (d, v) => { d.income[r] = v; }))),
       el('h4', { text: T('Konten für Ausgaben') }),
       el('div', { class: 'dv-grid' }, Object.entries(names).map(([c, n]) => inp('a-' + c, n, cur.costs[c], (d, v) => { d.costs[c] = v; }))),
       el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'dv-save', onclick: async e => { const b = e.currentTarget; b.disabled = true; try { if (datev) await saveDatev(); toast(T('Gespeichert.')); } catch (x) { toast(x.message, 8000); } finally { b.disabled = false; } } }, T('Angaben speichern')),

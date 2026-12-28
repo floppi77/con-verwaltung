@@ -19,13 +19,14 @@ import { whenText, zonedMs } from '../../tz';
 import { type Lang, keep, langOf, t, tf } from '../../i18n/i18n';
 import { euroL, namesRef, payRef, withAccount, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
-import { type CostType, type RegSettings, addedTax, euro, loadRegSettings, mealRule, personCost, singleNightPrice } from './registration';
+import type { Bill } from '../rechnung/leistung';
+import { type CostLine, type CostType, type RegSettings, addedTax, basePersonCost, euro, loadRegSettings, mealRule, netCost, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
 import { type CookSettings, cookSettings, deleteCookStmt, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
 import { daysText } from '../../tage';
 import { ownChanges } from './buchung';
 import { legalMail, payWayText, travelInfo, withdrawText } from './recht';
-import { amountLinks, payWays, transferOn } from '../../zahlwege';
+import { amountLinks, onlyWay, payWays, transferOn, wayChoice, wayIn, wayLines, wayName } from '../../zahlwege';
 import { dateLocale } from '../../land';
 
 /**
@@ -138,6 +139,8 @@ export async function usage(env: Env, con: ConRow, exceptReg = '') {
 type Usage = Awaited<ReturnType<typeof usage>>;
 /** Gesamtzahl Betten (alle Zimmer, mit eigener Bettenzahl je Zimmer). */
 const allBeds = (types: Map<string, TypeRow> | TypeRow[]) => [...(types instanceof Map ? types.values() : types)].reduce((a, t) => a + t.capacity, 0);
+/** Übernachtungsplätze der Con: die eingetragene Gesamtzahl, sonst die Belegung aller Zimmer. */
+export function nightCapacity(s: Pick<RegSettings, 'nightPlaces'>, types: Map<string, TypeRow> | TypeRow[]) { return s.nightPlaces ?? allBeds(types); }
 
 /* ---------- Eingaben prüfen ---------- */
 export interface PersonIn {
@@ -156,6 +159,8 @@ export interface PersonIn {
   kept?: number;
   /** gewählter Tarif (id aus den Einstellungen, '' = Normalpreis) */
   tariffId: string;
+  /** gewählter Zahlungsweg der Anmeldung (bei allen Personen gleich, '' = keiner gewählt): bestimmt den Rabatt */
+  payWay?: string;
   /** Essensfrage bei der Anmeldung: Mahlzeit (slot id) → isst mit ja/nein */
   mealAnswers: Record<string, boolean>;
   /** Selbstversorger: Mahlzeit (slot id) → „Ich koche/bestelle mit – was?“ (Text) bzw. null = nicht */
@@ -288,12 +293,13 @@ function formIn(b: Record<string, unknown>, s: RegSettings, con: ConRow, types: 
  * had: bisherige Personen beim Ändern – hat die Orga bewusst überbucht, geht alles, was nicht mehr Platz braucht als vorher. */
 export function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, persons: PersonIn[], had: PersonIn[] = []) {
   const hadNight = had.filter(p => p.stay === 'night'), hadDay = (d: string) => had.filter(p => p.stay === 'day' && p.days.includes(d)).length;
-  // Übernachtung: Betten je Zimmerart (mit Zimmerwahl) bzw. alle Betten zusammen (ohne Zimmerwahl)
+  // Übernachtung: Betten je Zimmerart (mit Zimmerwahl) bzw. alle Plätze zusammen (ohne Zimmerwahl oder mit Gesamtzahl)
   const need = new Map<string, number>();
   for (const p of persons) if (p.stay === 'night' && p.lodgingTypeId) need.set(p.lodgingTypeId, (need.get(p.lodgingTypeId) || 0) + 1);
-  for (const [t, n] of need) { if (n > hadNight.filter(p => p.lodgingTypeId === t).length && (use.byType.get(t) || 0) + n > (types.get(t)?.capacity || 0)) return false; }
+  if (s.nightPlaces == null) // mit Gesamtzahl keine Grenzen je Zimmerart
+    for (const [t, n] of need) { if (n > hadNight.filter(p => p.lodgingTypeId === t).length && (use.byType.get(t) || 0) + n > (types.get(t)?.capacity || 0)) return false; }
   const nights = persons.filter(p => p.stay === 'night').length;
-  if (nights > hadNight.length && use.nights + nights > allBeds(types)) return false;
+  if (nights > hadNight.length && use.nights + nights > nightCapacity(s, types)) return false;
   // Tagesgäste: je Tag höchstens maxDayGuests
   if (s.maxDayGuests !== null) {
     const add = new Map<string, number>();
@@ -304,7 +310,7 @@ export function fits(s: RegSettings, types: Map<string, TypeRow>, use: Usage, pe
 }
 // Buchungen von vor dem Einschalten der Zimmerwahl haben keine Zimmerart, belegen aber ein Bett.
 const nightsFull = (s: RegSettings, types: TypeRow[], use: Usage) =>
-  use.nights >= allBeds(types) || (s.roomChoice !== false && !types.some(t => (use.byType.get(t.id) || 0) < t.capacity));
+  use.nights >= nightCapacity(s, types) || (s.roomChoice !== false && s.nightPlaces == null && !types.some(t => (use.byType.get(t.id) || 0) < t.capacity));
 /** Alle Plätze belegt: Übernachtung (Belegung der Zimmer) und Tagesgäste an allen Tagen – oder das jeweilige Angebot gibt es nicht. */
 const allFull = (s: RegSettings, types: TypeRow[], use: Usage, days: string[]) =>
   (!s.overnight || nightsFull(s, types, use))
@@ -322,8 +328,14 @@ const BUSY = 'Gerade melden sich sehr viele gleichzeitig an. Bitte noch einmal a
 /** Kosten je Person. Helfer zahlen nichts (keine Zeilen); `waived` = was sie sonst gezahlt hätten (nur Vergleichswert). */
 export const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) => {
   const sum = (x: { sum: number }[]) => x.reduce((a, l) => a + l.sum, 0);
-  const full = persons.map(p => p.kept != null ? [{ label: 'Beitrag laut Anmeldung', qty: 1, unit: p.kept, sum: p.kept }] : personCost(s, types, p)), lines = full.map((l, i) => persons[i].helper ? [] : l);
-  return { lines, total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()) };
+  // Rabatt für den Zahlungsweg vor einer Steuer obendrauf (USA). Zahlt niemand, zählt er trotzdem mit: sonst fehlte er, wenn später doch jemand zahlt
+  const none = allHelpers(persons), off = wayLines(s, persons.find(p => p.payWay)?.payWay || '', persons.map(p => p.kept != null ? 0 : sum(netCost(s, types, p))), persons.map(p => !none && !!p.helper), persons.some(p => p.kept != null));
+  const full = persons.map((p, i) => p.kept != null ? [{ label: 'Beitrag laut Anmeldung', qty: 1, unit: p.kept, sum: p.kept }] : personCost(s, types, p, off[i] ? [{ label: off[i]!.label, qty: 1, unit: off[i]!.sum, sum: off[i]!.sum, tariff: true }] : [])), lines = full.map((l, i) => persons[i].helper ? [] : l);
+  return { lines, each: full.map(sum), total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()) };
+};
+/** Angaben einer Person für die Aufteilung nach Leistungen und Steuersätzen (rechnung/leistung.ts). */
+export const billOf = (s: RegSettings, types: Map<string, TypeRow>, p: PersonIn, lines: CostLine[]): Bill => {
+  const rule = mealRule(s, p.stay); return { stay: p.stay, nights: p.days.length, type: p.lodgingTypeId || '', fed: rule === 'required' || (rule === 'optional' && !!p.meals), lines, base: basePersonCost(s, types, p), kept: p.kept != null };
 };
 /** Sind alle Personen Helfer, ist die ganze Anmeldung kostenlos (registrations.helper). */
 export const allHelpers = (persons: Pick<PersonIn, 'helper'>[]) => persons.length > 0 && persons.every(p => p.helper);
@@ -344,17 +356,18 @@ const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-
 
 export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number; waived?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
-export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; room_group?: number; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string; cost_kept?: number | null }
+export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; room_group?: number; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string; pay_way?: string; cost_kept?: number | null }
 export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish, roomGroup: r.room_group || 0,
-  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper, kept: r.cost_kept ?? undefined });
+  minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', payWay: r.pay_way || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper, kept: r.cost_kept ?? undefined });
 
 async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: Lang = 'de') {
   const rowsLoad = env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>();
   const payer = rowsLoad.then(r => r.results[0] ? r.results[0].first_name + ' ' + r.results[0].last_name : ''); // steht auf Wunsch im Verwendungszweck
-  const [s, types, rows, name] = await Promise.all([Promise.all([loadRegSettings(env, con), payer]).then(([x, n]) => withTexts(env, con, x, origin, reg.ref_no, n)), typesOf(env, con), rowsLoad, payer]);
+  let all!: RegSettings; // alle Zahlungswege; s nennt nur den gewählten (nur der passt zum Betrag)
+  const [s, types, rows, name] = await Promise.all([Promise.all([loadRegSettings(env, con), payer, rowsLoad]).then(([x, n, p]) => { all = x; return withTexts(env, con, onlyWay(x, p.results[0]?.pay_way || ''), origin, reg.ref_no, n); }), typesOf(env, con), rowsLoad, payer]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
-  const c = costOf(s, tmap, persons), amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag
+  const c = costOf(all, tmap, persons), way = persons[0]?.payWay || '', amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag
   const cs = cookSettings(con);
   const [cook, slotList] = cs.selfCater ? await Promise.all([
     env.DB.prepare(`SELECT who, day, meal, kind, text FROM cook_entries
@@ -386,7 +399,9 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
     amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, agreed: s.payment !== false && reg.amount_override !== null && !reg.helper, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: (accountOf(s) || payWays(s, 0).length) && s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? s.ownPaymentText || '' : s.paymentText, // Konto steht dann in der Box darunter
     pay: s.payment !== false && reg.status === 'confirmed' && !reg.helper ? payCard(s, openAmount(reg), payRef(s, reg.ref_no, name)) : null,
-    ways: s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? payWays(s, openAmount(reg)) : [],
+    ways: s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? payWays(s, openAmount(reg), refText(s, reg.ref_no)) : [],
+    // gewählter Zahlungsweg; bezahlt steht er fest
+    payWay: way, payWayName: wayChoice(all).some(w => w.key === way) ? wayName(way, lang) : '', payWayFixed: !!reg.paid_ms,
     // Stornoregel: Text, ob gerade noch kostenlos; nach dem Stornieren: was mit dem Geld passiert
     cancelPolicy: (p => p ? { text: p.text, untilText: p.untilText, free: Date.now() <= p.untilMs, note: p.note } : null)(cancelPolicy(s, con, lang)),
     paidAmount: reg.paid_ms ? reg.paid_amount ?? amount : 0,
@@ -399,10 +414,10 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
 
 /* ---------- Mail ---------- */
 /** Wer angemeldet ist, mit Aufenthalt und Essen – je Person eine Zeile (Teile schon übersetzt bzw. Inhalt). */
-function peopleLines(con: ConRow, v: Awaited<ReturnType<typeof view>>, L: Lang): string {
+function peopleLines(con: ConRow, s: Pick<RegSettings, 'overnight'>, v: Awaited<ReturnType<typeof view>>, L: Lang): string {
   const day = (d: string) => L === 'en' ? new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' }) : dayTxt(d);
   return v.persons.map(p => '• ' + keep(p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '')) + ': ' +
-    [p.stay === 'night' ? p.typeName : tf('Tagesgast', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : daysText(p.days, day),
+    [p.stay === 'night' ? p.typeName : tf(s.overnight ? 'Tagesgast' : 'Teilnahme', L), p.stay === 'night' ? tf(p.days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, p.days.length) : daysText(p.days, day),
       p.meals ? tf('mit Essen', L) : '', DIET[p.diet] ? tf(DIET[p.diet], L) : '', p.minor ? tf('unter 18 – Aufsicht: {*}', L, p.guardian) : '',
       p.helper && !v.helper && modulesOf(con).zahlung ? tf('als Helfer kostenlos', L) : ''].filter(Boolean).map(keep).join(', ')).join('\n'); // Teile schon übersetzt bzw. Inhalt
 }
@@ -412,8 +427,8 @@ export async function contractText(env: Env, con: ConRow, regId: string, origin:
   if (!reg || reg.helper || !modulesOf(con).zahlung) return '';
   const v = await view(env, con, reg, origin);
   if (!(v.amount > 0)) return '';
-  const legal = legalMail(await loadRegSettings(env, con), L);
-  return 'Deine Anmeldung ' + keep(v.ref) + ':\n' + peopleLines(con, v, L) + '\nGesamtpreis: ' + keep(euroL(v.amount, L)) + (legal ? '\n\n' + keep(legal) : '');
+  const s = await loadRegSettings(env, con), legal = legalMail(s, L);
+  return 'Deine Anmeldung ' + keep(v.ref) + ':\n' + peopleLines(con, s, v, L) + '\nGesamtpreis: ' + keep(euroL(v.amount, L)) + (v.payWayName ? '\nZahlungsart: ' + keep(wayName(v.payWay, L)) : '') + (legal ? '\n\n' + keep(legal) : '');
 }
 
 async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, origin: string, kind: 'neu' | 'link' | 'geaendert' | 'storniert', L: Lang = 'de', changes: string[] = []) {
@@ -423,11 +438,11 @@ async function confirmMail(env: Env, con: ConRow, reg: RegRow, token: string, or
   const st = v.status === 'confirmed' ? 'Du bist angemeldet.' : v.status === 'waitlist' ? 'Du stehst auf der Warteliste. Wir melden uns, sobald ein Platz frei wird.'
     : v.status === 'pending' ? (!modulesOf(con).zahlung || !v.amount ? 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage oder mit einem Platz auf der Warteliste.'
       : 'Deine Anmeldung ist eingegangen. Wir sichten alle Anmeldungen und melden uns per Mail – mit einer Zusage und den Infos zur Zahlung oder mit einem Platz auf der Warteliste.') : 'Diese Anmeldung ist storniert.';
-  const people = peopleLines(con, v, L);
   const pol = v.cancelPolicy ? 'Stornierung bis ' + v.cancelPolicy.untilText + ' kostenfrei.' + (v.cancelPolicy.note ? '\n' + keep(v.cancelPolicy.note) : '') : '';
-  const rs = await loadRegSettings(env, con), legal = legalMail(rs, L); // Widerrufsrecht, Pauschalreise
+  const rs = onlyWay(await loadRegSettings(env, con), v.payWay), legal = legalMail(rs, L); // Widerrufsrecht, Pauschalreise
+  const people = peopleLines(con, rs, v, L);
   // schon (teilweise) gezahlt: statt der ganzen Summe nur den Rest verlangen
-  const payText = amountLinks(v.pay || v.ways.length ? withAccount(v.paymentText, rs, L) : v.paymentText, rs, v.paid ? v.openAmount : v.amount);
+  const payText = amountLinks(v.pay || v.ways.length ? withAccount(v.paymentText, rs, L) : v.paymentText, rs, v.paid ? v.openAmount : v.amount, v.ref);
   const zweck = namesRef(payText, v.payRef) ? '' : '\nVerwendungszweck: ' + keep(v.payRef);
   const dueLines = !v.paid ? 'Betrag: ' + v.amountText + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
     : v.openAmount > 0 ? 'Betrag: ' + v.amountText + '\nSchon gezahlt: ' + euro(v.paidAmount) + '\nNoch offen: ' + euro(v.openAmount) + zweck + (payText ? '\n\n' + keep(stripFormat(payText)) : '')
@@ -454,14 +469,14 @@ const later = (env: Env, job: Promise<unknown>) => { if (env.CTX) env.CTX.waitUn
 export async function signupForm(req: Request, env: Env, con: ConRow) {
   const [s, types, use] = await Promise.all([loadRegSettings(env, con).then(x => withTexts(env, con, x, new URL(req.url).origin)), typesOf(env, con), usage(env, con)]);
   const r = range(con), w = windowOf(s, con), state = stateOf(s, con), cs = settingsOf(con), L = await langOf(req, env);
-  const days = r.days.map(d => d.date), bedCount = allBeds(types);
+  const days = r.days.map(d => d.date), bedCount = nightCapacity(s, types);
   return json({
     con: { name: con.name, subtitle: con.subtitle, firstDay: con.first_day, lastDay: con.last_day, startTime: con.start_time, endTime: con.end_time,
       logoUrl: cs.logoUrl, startMs: r.startMs, endMs: r.endMs, timeZone: con.time_zone },
     state, message: STATE_MSG[state],
     cancelPolicy: cancelPolicy(s, con, L)?.text || '',
     // Rechtliches: Ort, Zahlungsart (zu Beginn), Widerrufshinweis und Pauschalreise-Formblatt (vor dem Absenden)
-    place: String(cs.place || ''), payWay: payWayText(s, L), withdrawText: withdrawText(s, L), travel: travelInfo(s, L),
+    place: String(cs.place || ''), payWay: payWayText(s, L), payChoice: wayChoice(s), withdrawText: withdrawText(s, L), travel: travelInfo(s, L),
     modules: modulesOf(con), // Pinnwand aus: kein „Zur Pinnwand“
     boardOpen: !(await boardClosed(env, con)), // Pinnwand nur für Angemeldete: „Zur Pinnwand“ erst mit Zugang
     // Einladungscon: ohne Einladungslink kein Formular, nur der Hinweis (mit „für alle offen ab“)
@@ -474,7 +489,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     prices: s.prices, salesTax: s.payment === false ? 0 : addedTax(s),
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: use.nights < bedCount && (use.byType.get(t.id) || 0) < t.capacity })),
-    roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
+    totalPlaces: s.nightPlaces != null, roomChoice: s.roomChoice !== false, singlePrice: singleNightPrice(s), genderDiverse: s.genderDiverse === true, roommateWish: s.roommateWish !== false, askGender: s.askGender !== false, askSmoker: s.askSmoker !== false,
     // Tarife/Ermäßigungen zur Auswahl (je Person höchstens einer)
     tariffs: (s.tariffs || []).map(t => ({ id: t.id, label: t.label, kind: t.kind, amount: t.amount, per: t.per, hint: t.hint })),
     // Selbstversorger: Art je Mahlzeit (kochen/bestellen/selbst) und Hinweise – für „Ich koche/bestelle mit“
@@ -534,6 +549,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
       fail(409, noFitMsg(f.persons.length));
     }
     const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), pids = f.persons.map(() => crypto.randomUUID());
+    const way = wayIn(body.payWay, s, invite?.helper && f.persons.length === 1 ? '' : undefined); f.persons.forEach(p => { p.payWay = way; });
     // Über eine Helfer-Einladung angemeldet: Die eingeladene Person (steht im Formular zuerst) ist kostenlos dabei, Begleitpersonen zahlen normal.
     // Gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung.
     f.persons.forEach((p, i) => { p.helper = i === 0 && !!invite?.helper; });
@@ -578,10 +594,10 @@ export async function usernameCheck(req: Request, env: Env, con: ConRow, url: UR
   return json({ ok: true, free: await usernameFree(env, u) });
 }
 export const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper, cost_kept, room_group)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper, cost_kept, room_group, pay_way)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.usernameWish || '', p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
-      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0, p.kept ?? null, p.roomGroup || 0);
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0, p.kept ?? null, p.roomGroup || 0, p.payWay || '');
 
 /* ---------- „Meine Anmeldung“ ---------- */
 export async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
@@ -613,6 +629,8 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     const keepNights = !s0.overnight && old.some(o => o.stay === 'night');
     const s: RegSettings = keepNights ? { ...s0, overnight: true } : s0;
     const f = formIn(body, s, con, types, !!reg.invite_ok);
+    // Zimmerwahl inzwischen aus: eine früher gewählte Zimmerart (und damit das zugewiesene Zimmer) bleibt stehen
+    if (s.roomChoice === false) for (const p of f.persons) if (p.stay === 'night') p.lodgingTypeId = (p.id && byId.get(p.id)?.lodging_type_id) || null;
     if (keepNights) for (const p of f.persons) {
       if (p.stay !== 'night') continue;
       const o = p.id ? byId.get(p.id) : undefined, same = (a: string[], b: string[]) => JSON.stringify([...a].sort()) === JSON.stringify([...b].sort());
@@ -628,6 +646,8 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     const pids = f.persons.map(p => (p.id && byId.has(p.id) ? p.id : crypto.randomUUID()));
     // Helfer bleibt, wen die Orga dazu gemacht hat; neue Begleitpersonen zahlen normal
     for (const p of f.persons) p.helper = !!(p.id && byId.get(p.id)?.helper);
+    const oldWay = old[0]?.pay_way || '', way = reg.paid_ms ? oldWay : wayIn(body.payWay, s, oldWay); // bezahlt: Der Weg steht fest
+    f.persons.forEach(p => { p.payWay = way; });
     const { total: amount, waived } = costOf(s, types, f.persons), helper = allHelpers(f.persons) ? 1 : 0, now = Date.now();
     // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
     const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
@@ -664,7 +684,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
       ...(f.persons.some(p => p.cookSet?.length) || old.some(o => !pids.includes(o.id)) ? [bump(env, con.id)] : []), // wer was kocht, steht auf der Pinnwand
     ]);
-    const changes = ownChanges(old.map(toIn), f.persons.map((p, i) => ({ ...p, id: pids[i] })), [reg.email, f.email], [(reg.note || '') !== (f.note || '') && 'Bemerkung an die Orga', f.billing !== undefined && (reg.billing || '') !== f.billing && 'Rechnungsadresse', !!reg.invite_ok !== f.inviteOk && (f.inviteOk ? 'Einladungen zu künftigen Cons: ja' : 'Einladungen zu künftigen Cons: nein')].filter((x): x is string => !!x), { types, mealsOn: s.meals.offered || old.some(o => !!o.meals), pay: s.payment !== false }, await langOf(req, env));
+    const changes = ownChanges(old.map(toIn), f.persons.map((p, i) => ({ ...p, id: pids[i] })), [reg.email, f.email], [(reg.note || '') !== (f.note || '') && 'Bemerkung an die Orga', f.billing !== undefined && (reg.billing || '') !== f.billing && 'Rechnungsadresse', way !== oldWay && 'Zahlungsart', !!reg.invite_ok !== f.inviteOk && (f.inviteOk ? 'Einladungen zu künftigen Cons: ja' : 'Einladungen zu künftigen Cons: nein')].filter((x): x is string => !!x), { types, mealsOn: s.meals.offered || old.some(o => !!o.meals), pay: s.payment !== false, selfStay: !s.overnight }, await langOf(req, env));
     return { reg, added, left: gone.length, mails, old, changes, names: f.persons.map((p, i) => ({ id: pids[i], first: p.firstName, last: p.lastName })) };
   });
   if (left) await reauthLive(env, [con.id]); // Pinnwand-Zugang endet: Live-Verbindungen neu prüfen
@@ -784,8 +804,8 @@ export async function registrationForInvoice(env: Env, con: ConRow, regId: strin
     env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), c = costOf(s, tmap, persons);
   const amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount;
-  const other = [...new Set(payWays(s, 0).map(w => w.name))]; // PayPal, Wero …: nennt die Rechnung neben dem Konto
-  return { reg, ways: other.length ? { names: other.join(', '), only: !transferOn(s) } : undefined, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
-    persons: persons.map((p, i) => ({ days: p.days, stay: p.stay, name: (p.firstName + ' ' + p.lastName).trim(), lines: c.lines[i] })),
+  const own = onlyWay(s, persons[0]?.payWay || ''), other = [...new Set(payWays(own, 0).map(w => w.name))]; // PayPal, Wero …: nennt die Rechnung neben dem Konto
+  return { reg, ways: other.length ? { names: other.join(', '), only: !transferOn(own) } : undefined, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
+    persons: persons.map((p, i) => ({ days: p.days, name: (p.firstName + ' ' + p.lastName).trim(), ...billOf(s, tmap, p, c.lines[i]) })),
     firstPerson: rows.results[0] ? { name: (rows.results[0].first_name + ' ' + rows.results[0].last_name).trim() } : { name: '' } };
 }

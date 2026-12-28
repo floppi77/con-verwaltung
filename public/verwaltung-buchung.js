@@ -10,8 +10,8 @@ export function editBooking(k, r) {
   let lfd = 0, timer = 0, seq = 0, busy = false, last = null;
   const persons = r.persons.map(p => ({ key: ++lfd, id: p.id, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname || '', email: p.email || '', stay: p.stay, days: [...p.days], old: p,
     lodgingTypeId: p.lodgingTypeId || '', meals: !!p.meals, diet: p.diet || 'normal', helper: !!p.helper, open: false }));
-  const st = { email: r.email };
-  const body = () => ({ updatedMs: r.updatedMs, email: st.email, persons: persons.map(p => ({ ...(p.id ? { id: p.id } : {}), firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email, stay: p.stay, days: p.days,
+  const st = { email: r.email, payWay: r.payWay || '' }, ways = list.payment === false ? [] : list.payChoice || [];
+  const body = () => ({ updatedMs: r.updatedMs, email: st.email, ...(st.payWay !== (r.payWay || '') ? { payWay: st.payWay } : {}), persons: persons.map(p => ({ ...(p.id ? { id: p.id } : {}), firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, email: p.email, stay: p.stay, days: p.days,
     ...(p.stay === 'night' ? { lodgingTypeId: p.lodgingTypeId || null } : {}), meals: p.meals, diet: p.diet, helper: !!p.helper })) });
 
   const result = el('div', { class: 'bk-result', role: 'status' }), list_ = el('div', { class: 'vw-sec' });
@@ -58,7 +58,7 @@ export function editBooking(k, r) {
       if (p.id && !confirm(tf('{*} aus dieser Anmeldung nehmen? Zimmer, Essen und Pinnwand-Zugang dieser Person entfallen beim Speichern.', fullName(p)))) return;
       persons.splice(i, 1); draw(); changed(); } }, T('Person entfernen'))) : null;
     const inp = (key, max, type) => el('input', { type: type || 'text', maxlength: max, value: p[key], autocomplete: 'off', oninput: e => { p[key] = e.target.value; changed(); } });
-    const stays = [['night', T('Übernachtung')], ['day', T('Tagesgast')]].filter(([v]) => v === p.stay || (p.old && v === p.old.stay) || (v === 'night' ? o.overnight : o.dayGuests));
+    const stays = [['night', T('Übernachtung')], ['day', o.overnight ? T('Tagesgast') : T('Teilnahme')]].filter(([v]) => v === p.stay || (p.old && v === p.old.stay) || (v === 'night' ? o.overnight : o.dayGuests));
     const rule = p.stay === 'night' ? o.nightMeals : o.dayMeals, types = list.lodgingTypes;
     return el('fieldset', { class: 'bk-person' }, el('legend', { text: fullName(p).trim() || T('Neue Person') }),
       stays.length > 1 ? field(T('Aufenthalt'), el('select', { onchange: e => { p.stay = e.target.value; p.days = p.days.filter(x => (p.stay === 'night' ? list.nights : list.days).includes(x)); draw(); changed(); } }, stays.map(([v, t]) => el('option', { value: v, selected: v === p.stay, text: t })))) : null,
@@ -90,6 +90,9 @@ export function editBooking(k, r) {
         if (persons.length >= 6) return toast(T('Höchstens 6 Personen pro Anmeldung.'));
         const f = persons[0]; persons.push({ key: ++lfd, firstName: '', lastName: '', nickname: '', email: '', stay: f.stay, days: [...f.days], lodgingTypeId: f.lodgingTypeId, meals: f.meals, diet: 'normal', helper: false, open: true });
         draw(); changed(); list_.lastElementChild.querySelector('details input').focus(); } }, ico('plus'), ' ', T('Person hinzufügen'))),
+      ways.length && !r.helper ? field(T('Zahlungsart'), el('select', { onchange: e => { st.payWay = e.target.value; changed(); } },
+        ways.some(w => w.key === st.payWay) ? null : el('option', { value: st.payWay, selected: true, text: st.payWay ? T(r.payWayName) : T('– nicht gewählt –') }),
+        ways.map(w => el('option', { value: w.key, selected: w.key === st.payWay, text: (w.own ? w.name : T(w.name)) + (w.discount ? ' (' + tf('{*} Rabatt', w.discount.kind === 'percent' ? String(w.discount.amount / 100).replace('.', window.CV?.lang === 'en' ? '.' : ',') + ' %' : euroTxt(w.discount.amount)) + ')' : '') }))), T('Bestimmt den Rabatt.')) : null, // i18n-ok: Name vom Server
       field(T('E-Mail der Anmeldung'), el('input', { type: 'email', maxlength: 254, value: st.email, autocomplete: 'off', oninput: e => { st.email = e.target.value; changed(); } })),
       el('div', { class: 'bk-foot' }, result, el('div', { class: 'actions' }, saveMail, saveOnly, el('button', { class: 'btn btn-ghost', type: 'button', onclick: close }, T('Abbrechen'))))));
   d.addEventListener('cancel', e => { e.preventDefault(); close(); });

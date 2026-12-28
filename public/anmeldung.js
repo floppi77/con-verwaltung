@@ -6,6 +6,7 @@ import { landOf } from './laender.js';
 import { nameList, roomName, roomSplitText } from './zimmerwunsch.js';
 import { T, tf, pluralT } from './verwaltung-i18n.js';
 import { flag, gapText, unflagAll } from './pflichtfelder.js';
+import { discountShares } from './zahlwege.js';
 const $ = id => document.getElementById(id);
 /** Vorschau: echte Seite, nichts wird gesendet. #vorschau (aus der Verwaltung) zeigt die Texte des Entwurfs, #vorschau-con (aus der Leiste) die gespeicherten. */
 const inPreview = () => /^#vorschau(-con)?$/.test(location.hash), PREVIEW = inPreview(), SAVED = location.hash === '#vorschau-con';
@@ -262,9 +263,30 @@ const tariffEffect = t => t.kind === 'percent' ? '−' + t.amount + ' %' : '−'
 /** Helfer, ohne Kosten: von der Orga festgelegt – oder die eingeladene Person einer Helfer-Einladung (steht zuerst). */
 const isHelper = p => !!p.helper || !!(invite && invite.helper && form && form.persons[0] === p);
 /** Kostenzeilen einer Person; in den USA kommt die Sales Tax als eigene Zeile dazu (wie src/module/anmeldung/registration.ts). */
-function personCost(p) {
-  const lines = reducedCost(p), tax = taxOn(lines.reduce((a, l) => a + l[1], 0), F.salesTax || 0);
+function personCost(p, off = 0) {
+  const net = reducedCost(p), lines = off > 0 ? [...net, ['Rabatt: ' + payPick().name, -off]] : net, tax = taxOn(lines.reduce((a, l) => a + l[1], 0), F.salesTax || 0);
   return tax > 0 ? [...lines, ['Sales Tax', tax]] : lines;
+}
+/** Gewählter Zahlungsweg – nur, wenn es für einen Weg Rabatt gibt. */
+const payChoice = () => (payOn() && F.payChoice) || [];
+const payPick = () => payChoice().find(w => w.key === form.payWay);
+/** Muss noch gewählt werden? Eine frühere Anmeldung ohne Wahl darf so bleiben. */
+const payOpen = () => payChoice().length > 0 && !payPick() && !(editing && !mine?.payWay) && !form.persons.every(isHelper);
+/** Kostenzeilen aller Personen, mit dem Rabatt für den Zahlungsweg (ein fester Betrag gilt nur einmal je Anmeldung). */
+function allCosts() {
+  const off = discountShares(payPick()?.discount, form.persons.map(p => reducedCost(p).reduce((a, l) => a + l[1], 0)), form.persons.map(isHelper));
+  return form.persons.map((p, i) => personCost(p, off[i]));
+}
+const discountText = d => (d.kind === 'percent' ? String(d.amount / 100).replace('.', window.CV?.lang === 'en' ? '.' : ',') + ' %' : euro(d.amount));
+/** „Wie möchtest du bezahlen?“ */
+function payChoiceCard() {
+  const ways = payChoice(); if (!ways.length || form.persons.every(isHelper)) return null;
+  if (editing && mine.payWayFixed) return null; // schon bezahlt: Der Weg steht fest
+  return el('div', { class: 'card vw-sec', id: 'pay-choice', 'data-step': 4 }, el('div', { class: 'f' }, el('span', { class: 'lbl', id: 'pay-q', text: 'Wie möchtest du bezahlen?' }),
+    el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-labelledby': 'pay-q' }, ways.map(w => el('label', null,
+      el('input', { type: 'radio', name: 'payway', value: w.key, checked: form.payWay === w.key, onchange: () => { form.payWay = w.key; refreshCost(); } }),
+      el('span', null, el('b', { translate: w.own || w.key === 'paypal' || w.key === 'wero' ? 'no' : null, text: w.name }), w.discount ? el('small', { translate: 'no', text: tf('{*} Rabatt', discountText(w.discount)) }) : null)))),
+    el('p', { class: 'help', text: editing && mine.status === 'confirmed' ? 'Der Betrag richtet sich nach deiner Wahl.' : 'Der Betrag richtet sich nach deiner Wahl. Bezahlt wird erst nach der Zusage, bis dahin kannst du sie ändern.' })));
 }
 /** Mit Tarif: Ermäßigung als eigene Zeile, höchstens so viel wie der Preis. */
 function reducedCost(p) {
@@ -286,7 +308,7 @@ function basePersonCost(p) {
     const t = F.lodgingTypes.find(x => x.id === p.lodgingTypeId);
     return t ? [[t.name + what + nn, n * (chosen ? t.priceNightMeals : t.priceNight)]] : [];
   }
-  return [['Tagesgast' + what + ', ' + n + (n === 1 ? ' Tag' : ' Tage'), n * (chosen ? F.prices.dayGuestMeals : F.prices.dayGuest)]];
+  return [[(F.selfStay ? 'Teilnahme' : 'Tagesgast') + what + ', ' + n + (n === 1 ? ' Tag' : ' Tage'), n * (chosen ? F.prices.dayGuestMeals : F.prices.dayGuest)]];
 }
 
 /* ---------- Start ---------- */
@@ -299,7 +321,8 @@ async function start() {
   if (m || mi || mo) { try { history.replaceState(null, '', location.pathname); } catch { /* egal */ } }
   try {
     F = await api('anmeldung');
-    if (F.overnight && F.dayGuests && F.roomChoice !== false && !F.lodgingTypes.length) F.overnight = false; // noch keine Zimmerart angelegt: Übernachtung wäre eine Sackgasse
+    F.selfStay = !F.overnight; // vor der nächsten Zeile merken: nur dann kümmert sich wirklich jeder selbst
+    if (F.overnight && F.dayGuests && !F.totalPlaces && !F.lodgingTypes.length) F.overnight = false; // noch keine Zimmer angelegt: Übernachtung wäre eine Sackgasse
     document.title = 'Anmeldung · ' + F.con.name; $('con-name').textContent = F.con.name;
     $('con-when').textContent = 'Anmeldung · ' + dTxt(F.con.firstDay) + (F.con.lastDay !== F.con.firstDay ? ' – ' + dTxt(F.con.lastDay) : '');
     if (F.con.logoUrl) $('con-logo').src = F.con.logoUrl;
@@ -419,9 +442,9 @@ function syncSteps(f) {
 }
 function showForm(edit) {
   step = 1; stepMax = edit ? 4 : 1; editing = !!edit;
-  form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
+  form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, payWay: mine.payWay || '', billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
     persons: mine.persons.map(p => ({ id: p.id, helper: !!p.helper, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, hasPassword: !!p.hasPassword, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, roomGroup: p.roomGroup || 0, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
-    : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
+    : { email: invite ? invite.email : '', note: '', inviteOk: null, consent: false, payWay: '', billing: blankBilling(), // Einladungen: aktiv Ja oder Nein, nichts vorausgewählt
         persons: [Object.assign(blankPerson(), invite && invite.persons[0] ? { firstName: invite.persons[0].firstName, lastName: invite.persons[0].lastName, nickname: invite.persons[0].nickname || '' } : {})] };
   // Entwurf von diesem Gerät (nicht beim Bearbeiten, nicht mit Einladung – die bringt eigene Angaben mit)
   draftBack = false;
@@ -550,6 +573,7 @@ function gapsOf(f, edit, consentBox, inviteEl) {
       add((lbl ? lbl.textContent.replace(/\s+/g, ' ').trim() : rs[0].closest('[role=radiogroup]')?.getAttribute('aria-label') || 'Auswahl') + who, rs[0]);
     }
   });
+  if (payOpen()) add('Zahlungsart', f.querySelector('#pay-choice input'));
   if (!edit && !F.privacyOff && !form.consent) add('Datenschutzhinweis bestätigen', consentBox);
   if (form.inviteOk !== true && form.inviteOk !== false) add('Einladungen zu künftigen Cons (Ja oder Nein)', inviteEl);
   return out;
@@ -601,7 +625,7 @@ function formEl(edit) {
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
     go.disabled = true;
-    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), ...(edit ? {} : { consent: F.privacyOff || !!form.consent }), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal', roomGroup: roomGroupOf(p) })) }; // nicht angezeigte Auswahl: Standard
+    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, ...(payPick() ? { payWay: form.payWay } : {}), ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), ...(edit ? {} : { consent: F.privacyOff || !!form.consent }), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal', roomGroup: roomGroupOf(p) })) }; // nicht angezeigte Auswahl: Standard
     try {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
@@ -637,6 +661,7 @@ function formEl(edit) {
         el('p', { class: 'help', text: 'Bitte eins auswählen. Jede Einladung hat einen Abmelde-Link, und du kannst das hier jederzeit ändern.' })),
       askErr),
     travelCard(),
+    payChoiceCard(),
     // Direkt vor dem Absenden: was gebucht wird, was es kostet und die Pflichthinweise (§ 312j Abs. 2 BGB)
     payOn() ? el('div', { class: 'card vw-sec', id: 'cost', 'data-step': 4 }, costEl()) : null,
     draftHelp ? step1(draftHelp) : null,
@@ -689,6 +714,7 @@ function personEl(p, i) {
     usernameField(p, i),
     F.minors ? minorEl(p, i, rerender) : null),
     el('div', { class: 'pstep', 'data-step': 2 },
+    F.selfStay && i === 0 && F.nights.length ? el('p', { class: 'help', text: 'Eine Übernachtung ist nicht dabei – darum kümmerst du dich selbst.' }) : null,
     both ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Wie kommst du?' }),
       el('div', { class: 'seg', role: 'radiogroup', 'aria-label': 'Wie kommst du?' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, [['night', 'Mit Übernachtung'], ['day', 'Als Tagesgast']].map(([v, t]) =>
         el('label', null, el('input', { type: 'radio', name: 'stay' + i, value: v, checked: p.stay === v, onchange: () => { p.stay = v; p.days = null; rerender(); } }), t)))) : null,
@@ -703,13 +729,13 @@ function personEl(p, i) {
       types.length ? el('div', { class: 'rooms-pick', role: 'radiogroup', 'aria-label': 'Zimmer' + (i ? ' – ' + (p.firstName || 'Person ' + (i + 1)) : '') }, types.map(t => el('label', null,
         el('input', { type: 'radio', name: 'room' + i, value: t.id, checked: p.lodgingTypeId === t.id, disabled: !t.available && waitLeft() === 0 && p.lodgingTypeId !== t.id, onchange: () => { p.lodgingTypeId = t.id; refreshCost(); } }),
         el('span', null, el('b', { text: t.name }), el('small', null, el('span', { text: t.beds + (t.beds === 1 ? ' Person' : ' Personen') + ' pro Zimmer' }), F.singlePrice ? null : [' · ', el('span', { text: euro(t.priceNight) + ' pro Nacht' + (r === 'required' ? ' inkl. Verpflegung' : '') }), ...(r === 'optional' ? [' · ', el('span', { text: 'mit Verpflegung ' + euro(t.priceNightMeals) })] : [])])),
-        t.available || ownPlace(p)?.lodgingTypeId === t.id ? null : el('small', { class: 'full', text: FULL_TXT() })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer.' }), F.salesTax && !F.singlePrice ? el('p', { class: 'help', text: 'Zu den Preisen kommt Sales Tax (' + rateText(F.salesTax, window.CV?.lang === 'en') + '). In der Übersicht unten ist sie enthalten.' }) : null,
+        t.available || ownPlace(p)?.lodgingTypeId === t.id ? null : el('small', { class: 'full', text: FULL_TXT() })))) : el('p', { class: 'help', text: 'Zurzeit gibt es keine Zimmer. Bitte schau später noch einmal vorbei oder frag die Orga.' }), F.salesTax && !F.singlePrice ? el('p', { class: 'help', text: 'Zu den Preisen kommt Sales Tax (' + rateText(F.salesTax, window.CV?.lang === 'en') + '). In der Übersicht unten ist sie enthalten.' }) : null,
       F.roommateWish === false ? null : field('Wunsch-Zimmerpartner', inp(() => p.roommateWish, v => { p.roommateWish = v; }, { max: 100, ph: 'Vor- und Nachname, mehrere mit Komma' }), wishHint, 'optional')) : null,
     p.stay === 'night' ? roomFacts(p, i) : null,
     tariffEl(p, i)),
     el('div', { class: 'pstep', 'data-step': 3 },
     r === 'none' ? null : el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Verpflegung' }),
-      r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
+      r === 'required' ? el('p', { class: 'help', text: p.stay === 'night' ? 'Verpflegung ist bei der Übernachtung dabei.' : F.selfStay ? 'Die Verpflegung ist bei der Teilnahme dabei.' : 'Für Tagesgäste ist Verpflegung dabei.' })
         : el('label', { class: 'switch' }, el('span', null, el('b', { text: 'Mit Verpflegung' }), el('small', { text: 'Mahlzeiten an den gewählten Tagen' })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': 'Mit Verpflegung', checked: p.meals, onchange: e => { p.meals = e.target.checked; rerender(); } }))),
     r !== 'none' && (r === 'required' || p.meals) && (F.meals.veg || F.meals.vegan) ? el('div', { class: 'f' }, el('span', { class: 'lbl', text: 'Ernährung' }),
@@ -799,7 +825,7 @@ function minorEl(p, i, rerender) {
       el('datalist', { id: listId }, others.map(n => el('option', { value: n })))) : null);
 }
 /** Summe aller Personen in Cent (Helfer und noch Unvollständiges: 0) */
-const costTotal = () => payOn() ? form.persons.flatMap(personCost).reduce((a, l) => a + l[1], 0) : 0;
+const costTotal = () => payOn() ? allCosts().flat().reduce((a, l) => a + l[1], 0) : 0;
 /** Beschriftung des Knopfs: Sobald es etwas kostet, muss er das unmissverständlich sagen – sonst kommt kein Vertrag zustande (§ 312j Abs. 3 BGB). */
 function goLabel(edit) {
   const total = costTotal();
@@ -821,10 +847,10 @@ function travelCard() {
     t.law ? el('p', null, el('a', { href: t.law.url, target: '_blank', rel: 'noopener', text: t.law.label })) : null);
 }
 /** Hinweise unter dem Gesamtpreis: Zahlungsart, Stornieren, Widerrufsrecht. */
-const costNotes = () => [F.payWay ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: F.payWay })) : null,
+const costNotes = () => [payChoice().length ? (payPick() ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: payPick().name })) : payOpen() ? el('p', { class: 'help', text: 'Zahlungsart noch wählen: Danach richtet sich der Rabatt.' }) : null) : F.payWay ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: F.payWay })) : null,
   F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null, F.withdrawText ? el('p', { class: 'help', id: 'withdraw', text: F.withdrawText }) : null];
 function costEl() {
-  const rows = [], all = form.persons.map(personCost);
+  const rows = [], all = allCosts();
   // Tarif noch nicht gewählt (z. B. nach dem Wiederherstellen eines Entwurfs): Betrag steht noch nicht fest
   const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null && !isHelper(p);
   let total = 0;
@@ -851,10 +877,10 @@ function costEl() {
 function costSum() {
   if (!payOn()) return null;
   if (form.persons.every(isHelper)) return el('b', { text: 'Kostenlos' });
-  const all = form.persons.map(personCost), sum = all.flat().reduce((a, l) => a + l[1], 0);
+  const all = allCosts(), sum = all.flat().reduce((a, l) => a + l[1], 0);
   if (stepMax === 1) return null; // vor dem Schritt „Aufenthalt“ steht noch kein Preis fest
   const noDays = form.persons.find(p => !(p.days || daysFor(p.stay)).length);
-  const note = noDays ? (noDays.stay === 'night' ? 'Nächte noch wählen' : 'Tage noch wählen') : all.some((x, i) => !x.length && !isHelper(form.persons[i])) ? 'Zimmer noch wählen' : (F.tariffs || []).length && form.persons.some(p => p.tariffId == null && !isHelper(p)) ? 'Tarif noch wählen' : '';
+  const note = noDays ? (noDays.stay === 'night' ? 'Nächte noch wählen' : 'Tage noch wählen') : all.some((x, i) => !x.length && !isHelper(form.persons[i])) ? 'Zimmer noch wählen' : (F.tariffs || []).length && form.persons.some(p => p.tariffId == null && !isHelper(p)) ? 'Tarif noch wählen' : payOpen() && sum ? 'Zahlungsart noch wählen' : '';
   return [el('span', { text: 'Gesamt' }), ' ', el('b', { text: sum || !note ? euro(sum) : '–' }), note ? el('small', { text: note }) : null];
 }
 function refreshCost() { const c = $('cost'), b = $('cost-sum'), g = $('reg-go'); if (g) g.textContent = goLabel(editing); if (c) c.replaceChildren(...costEl()); if (b) b.replaceChildren(...[costSum()].flat().filter(Boolean)); const w = $('wait-note'); if (w) w.replaceChildren(...waitNote()); refreshRooms(); }
@@ -924,6 +950,7 @@ function costCard(m) {
         m.persons.filter(p => p.helper).map(p => el('div', { class: 'cost-row' }, el('span', null, whoName(m.persons, p, 0) + ': ', el('span', { text: 'Helfer, ohne Kosten' })), el('span', { text: euro(0) }))),
         m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', null, whoName(m.persons, p, 0) + ': ', el('span', { text: l.tariff || l.tax ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') }), l.tariff || l.tax ? null : ' × ' + l.qty), el('span', { text: euro(l.sum) })))) : m.agreed ? el('p', { class: 'help', text: 'Diesen Betrag hat die Orga für dich festgelegt.' }) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: euro(m.amount) }))),
+      m.payWayName && !m.helper && m.amount > 0 ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('b', { text: m.payWayName }), !m.payWayFixed && m.canEdit ? [' ', el('span', { text: '– ändern kannst du sie unten unter „Anmeldung ändern“.' })] : null) : null,
       m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' – noch offen: ' + euro(m.openAmount) })),
           payText(m)]
         : m.paid ? el('div', { class: 'banner ok' }, el('b', { text: 'Zahlung ist eingegangen. Danke!' }))
@@ -959,6 +986,7 @@ function payWays(m) {
         el('p', { class: 'help', text: w.link ? 'Öffnet PayPal in einem neuen Fenster. Bitte prüfe dort Empfänger, Betrag und Währung und schreib den Verwendungszweck in die Nachricht.' : 'Bitte schreib den Verwendungszweck in die Nachricht.' }))
       : w.kind === 'wero' ? way(w.name, w.to ? el('div', { class: 'pay-rows' }, payCopy('Senden an', w.to, w.to)) : null, w.link ? go(w.link, 'Mit Wero bezahlen') : null,
         el('p', { class: 'help', text: 'In deiner Banking- oder Wero-App. Bitte gib den Betrag ein und schreib den Verwendungszweck in die Nachricht.' }))
+      : w.kind === 'card' ? el('section', { class: 'pay-way' }, el('h4', { text: 'Karte' }), go(w.link, 'Mit Karte bezahlen'), el('p', { class: 'help' }, el('span', { text: w.filled ? 'Öffnet die Seite des Anbieters in einem neuen Fenster. Bitte prüfe dort den Betrag.' : 'Öffnet die Seite des Anbieters in einem neuen Fenster. Bitte gib dort den Betrag ein und, wenn es geht, den Verwendungszweck.' }), ' ', el('span', { translate: 'no', text: new URL(w.link).hostname })))
       : way(w.name, w.link ? go(w.link, 'Zur Zahlung') : el('p', { translate: 'no', text: w.info }), w.link ? el('p', { class: 'help', translate: 'no', text: new URL(w.link).hostname }) : null)));
 }
 function saveQr(svg) {
@@ -996,7 +1024,7 @@ function showMine(o = {}) {
           !accountsOn() || p.hasPassword ? null : el('small', { class: 'help', style: 'display:block;margin:2px 0 0;font-weight:400', text: p.email ? 'Der Zugang zur Pinnwand geht direkt dorthin.'
             : m.canEdit ? 'Der Zugang zur Pinnwand kommt per Mail an dich. Soll er direkt an diese Person gehen: unten „Anmeldung ändern“ und Adresse eintragen.' : 'Der Zugang zur Pinnwand kommt per Mail an dich.' }))] : null,
         p.usernameWish && !p.hasAccount ? [el('dt', { text: 'Benutzername (Wunsch)' }), el('dd', { text: p.usernameWish })] : null,
-        el('dt', { text: p.stay === 'night' ? 'Übernachtung' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : daysTxt(p.days) }),
+        el('dt', { text: p.stay === 'night' ? 'Übernachtung' : F.selfStay ? 'Teilnahme' : 'Tagesgast' }), el('dd', { text: p.stay === 'night' ? p.typeName + ' · ' + nightsTxt(p.days) : daysTxt(p.days) }),
         rule(p.stay) !== 'none' ? [el('dt', { text: 'Essen' }), el('dd', { text: p.meals ? 'ja' + (p.diet === 'veg' ? ', vegetarisch' : p.diet === 'vegan' ? ', vegan' : '') : 'nein' })] : null,
         p.roommateWish ? [el('dt', { text: 'Zimmerwunsch' }), el('dd', { text: p.roommateWish })] : null,
         (split => (split ? [el('dt', { text: 'Zimmeraufteilung' }), el('dd', { translate: 'no', text: split })] : null))(roomSplitText(m.persons, p, (x, k) => whoName(m.persons, x, k))),

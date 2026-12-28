@@ -125,7 +125,8 @@ export async function pushTo(env: Env, personIds: string[], msg: PushMsg, origin
   } catch (e) { console.error('push', e); return 0; }
 }
 /** An eine Liste von Abos senden (höchstens so viele, wie ein Aufruf Unteranfragen hat – Aufrufer teilen größere Mengen auf). */
-export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origin: string) {
+export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origin: string, table: 'push_subs' | 'staff_push' = 'push_subs') {
+  const drop = (s: PushSub) => env.DB.prepare(`DELETE FROM ${table} WHERE endpoint = ? AND token_hash = ?`).bind(s.endpoint, s.token_hash).run();
   // Öffentliche Demo: nichts an die Geräte anderer (wie bei Mails) – nur die Test-Benachrichtigung ans eigene Gerät geht
   if (!results.length || isDemo(env)) return 0;
   try {
@@ -136,7 +137,7 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
     let sent = 0;
     for (const s of results) {
       if (!isPushService(s.endpoint)) { // früher angenommene fremde Adresse: nie aufrufen, entfernen
-        await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();
+        await drop(s);
         continue;
       }
       try {
@@ -144,7 +145,7 @@ export async function pushSubs(env: Env, results: PushSub[], msg: PushMsg, origi
         const res = await fetch(s.endpoint, { method: 'POST', body, headers: {
           TTL: '86400', Urgency: 'high', 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream',
           Authorization: await vapidHeader(v, s.endpoint, from), Topic: (msg.tag || 'pinnwand').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 32) || 'pinnwand' } });
-        if (res.status === 404 || res.status === 410) await env.DB.prepare('DELETE FROM push_subs WHERE endpoint = ? AND token_hash = ?').bind(s.endpoint, s.token_hash).run();
+        if (res.status === 404 || res.status === 410) await drop(s);
         else if (res.ok) sent++;
         else console.warn('push', new URL(s.endpoint).host, res.status, (await res.text().catch(() => '')).slice(0, 200));
       } catch { /* einzelnes Gerät nicht erreichbar */ }

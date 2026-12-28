@@ -10,12 +10,13 @@ import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
 import { expenseCreate, expenseChange, expenseList, receiptDownload } from './module/ausgaben/ausgaben';
-import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungPdf, rechnungPreview, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
+import { myInvoicePdf, rechnungCancel, rechnungCreate, rechnungOverview, rechnungMarge, rechnungPdf, rechnungPreview, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
 import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board } from './module/pinnwand/board';
 import { changePin, identify, logoutPerson, me, orgaPeople, orgaSetPin, updateMe, peopleList, orgaCreatePerson, resolveName } from './module/pinnwand/people';
 import { decideReport, report, reports, rulesGet, rulesSave } from './module/pinnwand/meldungen';
+import { staffPush } from './module/pinnwand/push-orga';
 import { addPlayer, createTable, drawGroups, editTable, explain, join, joinWaitlist, leave, leaveWaitlist, removeSeat, setStatus, updateComment } from './module/pinnwand/tables';
 import { createKitchenLink, kitchenLinks, kitchenView, lockKitchenLink, showKitchenLink } from './module/essen/kuechenlink';
 import { createOrgaKey, deleteOrgaKey, listOrgaKeys, orgaLogin, saveRooms, printContact, saveSettings, saveSpots, showOrgaKey } from './orga';
@@ -162,6 +163,7 @@ const plain: Record<string, H> = {
   'POST melden': report,
   'GET orga/meldungen': reports,
   'POST orga/meldungen': decideReport,
+  'POST orga/push': staffPush,
   'POST orga/regeln': rulesSave,
   'POST orga/pruefung': checkCon,
   'GET orga/rundmail': mailingOverview,
@@ -220,6 +222,7 @@ const plain: Record<string, H> = {
   'POST orga/ausgaben/stornieren': (req, env, con) => expenseChange(req, env, con, 'cancel'),
   'GET orga/ausgaben/beleg': receiptDownload,
   'GET orga/rechnungen': rechnungOverview,
+  'GET orga/rechnungen/marge': rechnungMarge,
   'POST orga/rechnungen/aussteller': rechnungSaveIssuer,
   'POST orga/rechnungen/einstellungen': rechnungSaveCfg,
   'POST orga/rechnungen/vorschau': rechnungPreview,
@@ -233,7 +236,7 @@ const tableActions: Record<string, HId> = {
 };
 
 /** POSTs, nach denen sich die Pinnwand nicht ändert (kein Live-Signal nötig). */
-const QUIET = new Set(['melden', 'orga/regeln', 'identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/link/neu', 'konto/vergessen']);
+const QUIET = new Set(['melden', 'orga/push', 'orga/regeln', 'identify', 'name', 'me', 'me/pin', 'me/logout', 'seen', 'market/read', 'dm/read', 'push/subscribe', 'push/unsubscribe', 'push/test', 'push/einstellungen', 'me/email', 'pin-reset/request', 'pin-reset/confirm', 'orga/login', 'orga/keys', 'orga/keys/delete', 'orga/keys/show', 'orga/qr', 'konto/login', 'konto/sitzung', 'konto/einrichten', 'konto/einrichten/pruefen', 'konto/link', 'konto/link/neu', 'konto/vergessen']);
 
 /** Alles unter /api/c/<kürzel>/… */
 /** Feste Adressen einer Con (für den Test der Demo-Sperrliste). */

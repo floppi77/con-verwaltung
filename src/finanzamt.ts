@@ -11,6 +11,7 @@ import { isDemo } from './demo/demo-basis';
 import { ApiError, json } from './http';
 import { modulesOf } from './modulkatalog';
 import { A4, Pdf, type Page, wrap } from './pdf';
+import { type MarginReport, marginReport } from './marge';
 import { zonedParts } from './tz';
 import { type InvRow, cfgOf, archivedPdf, pdfName } from './module/rechnung/rechnung';
 import type { Snapshot, Variant } from './module/rechnung/layout';
@@ -19,7 +20,7 @@ import type { Snapshot, Variant } from './module/rechnung/layout';
 interface ConInfo { id: string; name: string; first_day: string; last_day: string; time_zone: string; slug: string; settings: string }
 export interface Pay { ref: string; name: string; amount: number; paidMs: number; refundMs: number | null; refundAmount: number | null; live: boolean; status: string; invoices: string[] }
 export interface Inv {
-  lines: Snapshot['lines']; addOn?: boolean; groups?: Snapshot['groups']; phase?: string; taxPoint?: string;
+  lines: Snapshot['lines']; margin?: boolean; addOn?: boolean; groups?: Snapshot['groups']; phase?: string; taxPoint?: string;
   gbp?: Snapshot['gbp']; jurisdiction?: string; advanceNumber?: string; id: string; number: string; kind: string; issuedMs: number; issueDate: string; periodFrom: string; periodTo: string; taxNote: string; recipient: string; company: string; vatId: string; ref: string; taxMode: string; taxRate: number; net: number; tax: number; gross: number;
   cancels: string; cancelledBy: string; paidDate: string; sentTo: string; sentMs: number | null; variant: string }
 export interface Report {
@@ -28,7 +29,7 @@ export interface Report {
   issuer: { name: string; taxNo: string; vatId: string };
   payments: Pay[]; invoices: Inv[]; expenses: Expense[];
   sum: ReturnType<typeof expenseTotals> & { waived: number; cashBalance: number; payCount: number; paid: number; refundCount: number; refunded: number; balance: number; openCount: number; open: number; helpers: number; noInvoiceCount: number; noInvoice: number;
-    invCount: number; creditCount: number; invGross: number; byTax: { rate: number | null; net: number; tax: number; gross: number }[] };
+    invCount: number; creditCount: number; invGross: number; byTax: { rate: number | null; travel?: boolean; net: number; tax: number; gross: number }[] };
 }
 
 const all = async <T>(env: Env, sql: string, ...b: unknown[]) => (await env.DB.prepare(sql).bind(...b).all<T>()).results;
@@ -115,7 +116,8 @@ export async function retentionSweep(env: Env, nowMs = Date.now()) {
     env.DB.prepare(`DELETE FROM payment_events WHERE con_id NOT IN (SELECT con_id FROM finance_holds)
       AND registration_id NOT IN (SELECT id FROM registrations UNION SELECT id FROM payment_records)
       AND registration_id IN (SELECT registration_id FROM payment_events GROUP BY registration_id HAVING MAX(recorded_ms) < ?)`)
-      .bind(Date.UTC(from,0,1)-3600000)]);
+      .bind(Date.UTC(from,0,1)-3600000),
+    env.DB.prepare(`DELETE FROM margin_records WHERE con_id NOT IN (SELECT con_id FROM finance_holds UNION SELECT id FROM cons UNION SELECT con_id FROM payment_records UNION SELECT con_id FROM expenses)`)]);
 
   return { invoices: Number(i.results[0].n), payments: Number(p.results[0].n), ...(e.results[0].n ? { expenses: e.results[0].n } : {}) };
 }
@@ -155,7 +157,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   payments.sort((a, b) => a.paidMs - b.paidMs || a.ref.localeCompare(b.ref));
   const invoices: Inv[] = invRows.map(r => {
     const s = JSON.parse(r.data) as Snapshot;
-    return { lines:s.lines, addOn:s.addOn, groups:s.groups, phase:s.phase, taxPoint:s.taxPoint, gbp:s.gbp, jurisdiction:s.jurisdiction, advanceNumber:s.advanceNumber,
+    return { lines:s.lines, margin:!!s.margin, addOn:s.addOn, groups:s.groups, phase:s.phase, taxPoint:s.taxPoint, gbp:s.gbp, jurisdiction:s.jurisdiction, advanceNumber:s.advanceNumber,
       id: r.id, number: r.number, kind: r.kind, issuedMs: r.issued_ms, issueDate: s.issueDate, periodFrom: s.periodFrom, periodTo: s.periodTo, taxNote: s.taxNote, recipient: s.recipient.name, company: s.recipient.company, vatId: s.recipient.vatId, ref: s.ref, taxMode: s.taxMode, taxRate: s.taxMode === 'rate' ? s.taxRate : 0,
       net: s.net, tax: s.tax, gross: s.gross, cancels: r.cancels_id ? numOf.get(r.cancels_id) || s.cancels?.number || '' : '', cancelledBy: r.cancelled_by ? numOf.get(r.cancelled_by) || '' : '', paidDate: s.paid?.date || '', sentTo: r.sent_to || '', sentMs: r.sent_ms, variant: s.variant };
   });
@@ -176,10 +178,10 @@ export async function collect(env: Env, conId: string): Promise<Report> {
     FROM registrations WHERE con_id = ?1 AND status = 'confirmed'`).bind(conId).first<{ n: number; waived:number }>() : null;
   const paid = payments.reduce((a, p) => a + p.amount, 0), refunds = payments.filter(p => p.refundMs), refunded = refunds.reduce((a, p) => a + (p.refundAmount ?? 0), 0);
   const noInv = payments.filter(p => !p.invoices.length);
-  const tax = new Map<string, { rate: number | null; net: number; tax: number; gross: number }>();
+  const tax = new Map<string, { rate: number | null; travel?: boolean; net: number; tax: number; gross: number }>();
   for (const inv of invoices) for (const i of inv.groups ?? [{...inv,rate:inv.taxMode === 'rate' ? inv.taxRate : null}]) {
-    const rate = i.rate, key = String(rate);
-    const t = tax.get(key) || { rate, net: 0, tax: 0, gross: 0 }; t.net += i.net; t.tax += i.tax; t.gross += i.gross; tax.set(key, t);
+    const rate = i.rate, travel = !!inv.margin && rate === null, key = travel ? 'reise' : String(rate);
+    const t = tax.get(key) || { rate, ...(travel ? { travel } : {}), net: 0, tax: 0, gross: 0 }; t.net += i.net; t.tax += i.tax; t.gross += i.gross; tax.set(key, t);
   }
   // Sprache und Schreibweise folgen der Rechnungsausführung der Con (Deutsch, Großbritannien, USA); ohne Con die der letzten Rechnung
   const variant: Variant = con ? cfgOf(con).variant : lastSnap?.variant ?? 'de';
@@ -258,9 +260,9 @@ function expenseStatus(e:Expense,de:boolean) {
 function expensesCsv(r: Report) {
   const x = TX[r.variant], de = r.variant === 'de';
   const iso = (ms: number | null) => ms ? new Date(ms).toISOString() : '';
-  return csv(x,[de ? ['Con','Belegdatum','Belegnummer','Empfänger','Kategorie','Notiz','Betrag','davon Umsatzsteuer','Währung','Status','Bezahlt am','Im Saldo als Ausgabe','Erfasst (UTC)','Zahlung erfasst (UTC)','Storniert (UTC)','Stornogrund','Belegdatei','SHA-256']
-    : ['Convention','Document date','Reference','Payee','Category','Note','Amount','VAT included','Currency','Status','Paid on','Included in paid costs','Recorded (UTC)','Payment recorded (UTC)','Cancelled (UTC)','Reason','Receipt file','SHA-256'],
-    ...r.expenses.map(e => [conCell(r),x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],e.note,money(x,e.amount),e.tax ? money(x,e.tax) : '',e.currency,
+  return csv(x,[de ? ['Con','Belegdatum','Belegnummer','Empfänger','Kategorie','Notiz','Betrag','davon Umsatzsteuer','davon für Übernachtungsgäste eingekauft','Währung','Status','Bezahlt am','Im Saldo als Ausgabe','Erfasst (UTC)','Zahlung erfasst (UTC)','Storniert (UTC)','Stornogrund','Belegdatei','SHA-256']
+    : ['Convention','Document date','Reference','Payee','Category','Note','Amount','VAT included','Bought in for overnight guests','Currency','Status','Paid on','Included in paid costs','Recorded (UTC)','Payment recorded (UTC)','Cancelled (UTC)','Reason','Receipt file','SHA-256'],
+    ...r.expenses.map(e => [conCell(r),x.date(e.date),e.number,e.payee,categories[e.category][de?0:1],e.note,money(x,e.amount),e.tax ? money(x,e.tax) : '',e.travel ? money(x,e.travel) : '',e.currency,
       expenseStatus(e,de),x.date(e.paidDate),money(x,e.paidDate && !e.cancelledMs ? e.amount : 0),iso(e.createdMs),iso(e.paidRecordedMs),
       iso(e.cancelledMs),e.cancelReason,receiptPath(e,de),e.hash])]);
 }
@@ -275,7 +277,7 @@ export function invoicesCsv(r: Report) {
   return csv(x, [[...(r.con.sample ? [x.sampleCsv] : []), ...x.invHead.map(h => h.replace('(EUR)', '(' + (r.currency ?? 'EUR') + ')')),
     ...(r.variant === 'de' ? ['Leistung von', 'Leistung bis', 'Steuerhinweis'] : ['Service from', 'Service to', 'Tax note']),
     ...(r.variant === 'de' ? ['Phase','Anzahlung','Steuerzeitpunkt','Steuergebiet','Steuer (GBP)','GBP-Kurs','Kursdatum','Quelle'] : ['Phase','Advance','Tax point','Jurisdiction','VAT (GBP)','GBP rate','Rate date','Source'])],
-    ...r.invoices.map(i => [...(r.con.sample ? [x.sample] : []), i.number, i.kind === 'cancellation' ? x.credit : x.invoice, i.issueDate ? x.date(i.issueDate) : dayOf(x, i.issuedMs, tz), i.recipient, i.company, i.vatId, i.ref, i.taxMode === 'rate' ? x.withTax : x.noTax, i.taxMode === 'rate' ? (i.groups ?? [{rate:i.taxRate}]).map(g=>String(g.rate).replace('.',x.dec)).join(' / ') : '',
+    ...r.invoices.map(i => [...(r.con.sample ? [x.sample] : []), i.number, i.kind === 'cancellation' ? x.credit : x.invoice, i.issueDate ? x.date(i.issueDate) : dayOf(x, i.issuedMs, tz), i.recipient, i.company, i.vatId, i.ref, i.taxMode === 'rate' ? x.withTax : x.noTax, i.taxMode === 'rate' ? (i.groups ?? [{rate:i.taxRate}]).filter(g=>g.rate !== null).map(g=>String(g.rate).replace('.',x.dec)).join(' / ') : '',
       money(x, i.net), money(x, i.tax), money(x, i.gross), i.cancels, i.cancelledBy, x.date(i.paidDate), i.sentTo, x.date(i.periodFrom), x.date(i.periodTo), i.taxNote, i.phase || 'regular', i.advanceNumber, i.taxPoint, i.jurisdiction,
       i.gbp ? money(x,i.gbp.amount) : '', String(i.gbp?.rate ?? '').replace('.',x.dec), i.gbp?.date, i.gbp?.source])]);
 }
@@ -285,7 +287,7 @@ function positionsCsv(r: Report) {
   return csv(x,[r.variant === 'de' ? ['Nummer','Position','Beschreibung','Menge','Einzelpreis brutto','Satz (%)','Netto','Steuer','Brutto','Währung','Gebuchte Tage bzw. Nächte']
     : ['Number','Item','Description','Quantity','Unit gross','Rate (%)','Net','Tax','Gross','Currency','Booked days or nights'],
     ...r.invoices.flatMap(i=>i.lines.map((l,n)=>[i.number,n+1,l.desc,l.qty,money(x,l.unit),
-      String(l.rate ?? (i.taxMode==='rate'?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,i.addOn ? l.total + (l.tax ?? 0) : l.total),r.currency,l.serviceDays?.join(' ')]))]);
+      String(l.rate ?? (i.taxMode==='rate'&&!i.margin?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,i.addOn ? l.total + (l.tax ?? 0) : l.total),r.currency,l.serviceDays?.join(' ')]))]);
 }
 async function eventsCsv(env: Env,r: Report) {
   const x = TX[r.variant];
@@ -357,7 +359,7 @@ export function summaryPdf(r: Report): Uint8Array {
   h2(x.secInv);
   kv(x.issued, String(s.invCount)); kv(x.credits, String(s.creditCount)); kv(x.invSum, eur(s.invGross), true);
   kv(x.noInv, s.noInvoiceCount + ' (' + eur(s.noInvoice) + ')');
-  if (s.byTax.length) { need(30); y += 8; for (const t of s.byTax) kv((t.rate === null ? x.noTax : x.taxRate(t.rate)) + ': ' + x.taxNet + ' ' + eur(t.net) + ', ' + x.taxTax + ' ' + eur(t.tax), x.taxGross + ' ' + eur(t.gross)); }
+  if (s.byTax.length) { need(30); y += 8; for (const t of s.byTax) if (t.travel) kv(de ? 'Reiseleistungen (Margenbesteuerung, Steuer nicht ausgewiesen)' : 'Travel services (margin scheme, VAT not shown)', x.taxGross + ' ' + eur(t.gross)); else kv((t.rate === null ? x.noTax : x.taxRate(t.rate)) + ': ' + x.taxNet + ' ' + eur(t.net) + ', ' + x.taxTax + ' ' + eur(t.tax), x.taxGross + ' ' + eur(t.gross)); }
   /* Tabellen */
   const table = (title: string, cols: { h: string; w: number; right?: boolean }[], rows: string[][]) => {
     if (!rows.length) return;
@@ -385,14 +387,24 @@ export function summaryPdf(r: Report): Uint8Array {
   foot(); p.text(R, H - 28, x.page + ' ' + pageNo, { size: 7, gray: 0.45, align: 'right' });
   return pdf.build();
 }
+/** Abrechnung der Marge als Tabelle: eine Zeile je Anmeldung, dazu die Summe (Aufzeichnungen nach § 25 Abs. 5 UStG, § 23 Abs. 9 UStG 1994). */
+export function marginCsv(r: MarginReport, variant: Variant, conName: string, sample: boolean) {
+  const x = TX[variant], de = variant === 'de', m = (n: number | undefined) => n === undefined ? '' : money(x, n), part = de ? ['geplant', 'tatsächlich'] : ['planned', 'actual'];
+  const head = de ? ['Con', 'Anmeldung', 'Übernachtungsgäste', 'Preis der Reiseleistung', ...part.flatMap(p => ['Einkauf ' + p, 'Marge ' + p, 'Bemessungsgrundlage ' + p, 'Umsatzsteuer ' + p]), 'Änderung der Bemessungsgrundlage', 'Änderung der Umsatzsteuer', 'Steuersatz (%)']
+    : ['Convention', 'Registration', 'Overnight guests', 'Price of travel service', ...part.flatMap(p => ['Purchase cost ' + p, 'Margin ' + p, 'Taxable amount ' + p, 'VAT ' + p]), 'Change in taxable amount', 'Change in VAT', 'Rate (%)'];
+  const row = (ref: string, guests: number, q: { plan: MarginReport['plan']; real: MarginReport['real'] }) => [(sample ? x.sample + ' – ' : '') + conName, ref, guests, m(q.plan.price), ...[q.plan, q.real].flatMap(z => [m(z?.cost), m(z?.margin), m(z?.base), m(z?.tax)]),
+    q.real ? m(q.real.base - q.plan.base) : '', q.real ? m(q.real.tax - q.plan.tax) : '', String(r.rate).replace('.', x.dec)];
+  return csv(x, [head, ...r.rows.map(q => row(q.ref, q.guests, q)), row(de ? 'Summe' : 'Total', r.guests, r)]);
+}
+export const marginFile = (variant: Variant) => variant === 'de' ? 'Margen-Abrechnung.csv' : 'Margin-statement.csv';
 const b64 = (bytes: Uint8Array) => { let s = ''; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000)); return btoa(s); };
 
 /** Admin: Zusammenstellung einer Con. Die Rechnungs-PDFs kommen einzeln (Signieren kostet Rechenzeit), die Oberfläche packt alles in eine ZIP-Datei. */
 export async function financeExport(env: Env, conId: unknown) {
   const r = await collect(env, String(conId ?? ''));
-  const x = TX[r.variant];
+  const x = TX[r.variant], margin = await marginReport(env, r.con.id);
   return json({ base: fileBase(r), sample: r.con.sample, variant: r.variant, currency: r.currency, names: x.names, readmeName: x.readmeName, readme: r.con.sample ? x.sampleReadme + '\r\n' : '', con: r.con, sum: r.sum, madeMs: r.madeMs, pdf: b64(summaryPdf(r)), eventsCsv: await eventsCsv(env,r), positionsCsv: positionsCsv(r), paymentsCsv: paymentsCsv(r), invoicesCsv: invoicesCsv(r),
-    expensesCsv: r.expenses.length ? expensesCsv(r) : '',
+    expensesCsv: r.expenses.length ? expensesCsv(r) : '', ...(margin ? { marginFile: marginFile(r.variant), marginCsv: marginCsv(margin, r.variant, r.con.name, r.con.sample) } : {}),
     receipts: r.expenses.filter(e=>e.receipt).map(e=>({id:e.id,path:receiptPath(e,r.variant==='de'),hash:e.hash,createdMs:e.createdMs})),
     invoices: r.invoices.map(i => ({ id: i.id, number: i.number, kind: i.kind })) });
 }

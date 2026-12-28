@@ -8,5 +8,32 @@ export function taxRateIn(v) {
 }
 /** Steuer auf einen Betrag in Cent, kaufmännisch gerundet. Gerechnet wird mit ganzen Zahlen (Satz in Zehntausendsteln). */
 export const taxOn = (cents, rate) => cents > 0 && rate > 0 ? Math.floor((cents * Math.round(rate * 10000) + 500000) / 1000000) : 0;
+/** In der Marge enthaltene Umsatzsteuer in Cent, kaufmännisch gerundet wie auf dem Server (euer.ts). */
+export const taxInMargin = (cents, rate) => rate > 0 ? cents - Math.round(cents * 100 / (100 + rate)) : 0;
 /** Satz zur Anzeige: „8,875 %“ bzw. „8.875%“ */
 export const rateText = (rate, en = false) => en ? rate + '%' : String(rate).replace('.', ',') + ' %';
+
+/* ---------- Ein Preis, mehrere Leistungen: Anteile mit eigenem Steuersatz (Rechnung und Gewinnrechnung) ---------- */
+/** Anteil in Hundertstel Prozent (3000 = 30 %) von einem Betrag in Cent, kaufmännisch gerundet. */
+const part = (cents, p) => Math.floor((cents * p + 5000) / 10000);
+const KEYS = ['meals', 'program', 'other'];
+export const splitHas = p => !!p && KEYS.some(k => p[k]?.amount > 0);
+/** Ist für Nächte oder Tage eine Aufteilung eingetragen? */
+export const splitOn = split => !!split && (splitHas(split.night) || splitHas(split.day));
+/**
+ * Preis einer Nacht oder eines Tages in Leistungen zerlegen. Verpflegung zählt nur, wenn sie im Preis steckt (fed).
+ * Der Rest ist die Übernachtung bzw. Teilnahme (key 'main'). Die Summe ist immer genau der Preis, nichts wird negativ.
+ */
+export function servicesOf(price, p, fed, mainRate) {
+  let rest = Math.max(0, price); const out = [];
+  const take = x => { const c = x?.amount > 0 ? Math.min(rest, x.kind === 'percent' ? part(price, x.amount) : x.amount) : 0; rest -= c; return c; };
+  const add = (key, cents, rate, name) => { if (cents > 0) out.push({ key, cents, rate, ...(name ? { name } : {}) }); };
+  if (fed) { const m = take(p?.meals), d = part(m, p?.meals?.drinks || 0); add(d ? 'food' : 'meals', m - d, p?.meals?.rate); add('drinks', d, p?.meals?.drinksRate); }
+  add('program', take(p?.program), p?.program?.rate); add('other', take(p?.other), p?.other?.rate, p?.other?.name);
+  return rest > 0 ? [{ key: 'main', cents: rest, rate: mainRate }, ...out] : out;
+}
+/** Betrag im Verhältnis der Gewichte verteilen: ganze Cent, Summe stimmt genau. Ist er höchstens so groß wie alle Gewichte zusammen, bekommt keins mehr als sein Gewicht. */
+export function shareOut(cents, weights) {
+  const all = weights.reduce((a, w) => a + w, 0); let run = 0, done = 0;
+  return weights.map(w => { run += w; const c = all > 0 ? Number((2n * BigInt(run) * BigInt(cents) + BigInt(all)) / (2n * BigInt(all))) - done : 0; done += c; return c; });
+}

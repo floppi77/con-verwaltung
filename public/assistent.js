@@ -154,7 +154,7 @@ const QUESTIONS = [
   { ids: ['pinnwand'], ic: '📌', title: 'Spieltisch-Pinnwand', desc: 'Tische eröffnen und mitspielen, live auf allen Handys – mit Warteliste, Räumen und Push-Nachrichten.',
     extras: [[['raeume'], 'Räume und Tischnummern, Tischaufsteller mit QR-Code'], [['spiele', 'wunschspiele'], 'Mitgebrachte Spiele und Wunschspiele'], [['flohmarkt'], 'Flohmarkt'], [['programm', 'meinplan'], 'Programm (Begrüßung, Turniere …) und „Mein Plan“']] },
   { ids: ['anmeldung'], ic: '📝', title: 'Anmeldung', desc: 'Anmeldeformular mit Plätzen, Warteliste, Preisen und Zahlung; Teilnehmerliste und Namensschilder.',
-    extras: [[['zahlung'], 'Kostenpflichtig: Preise, Tarife und Zahlung'], [['zimmer'], 'Mit Übernachtung und Zimmern']] },
+    extras: [[['zahlung'], 'Kostenpflichtig: Preise, Tarife und Zahlung'], [['zimmer'], 'Wir bieten Zimmer an (sonst kümmert sich jeder selbst um die Übernachtung)']] },
   { ids: ['essen'], ic: '🍽️', title: 'Essen', desc: 'Essensplan, Essensabfragen und eine Übersicht für die Küche mit Allergien.',
     extras: [[['selbstversorger', 'rezepte'], 'Selbstversorger: Kochen, Einkaufen, Rezepte']] },
 ];

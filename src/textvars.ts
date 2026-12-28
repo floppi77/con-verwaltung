@@ -158,7 +158,7 @@ export function pricesText(s: RegSettings, types: PriceType[], L: Lang = 'de'): 
     if (singleNightPrice(s) || !types.length) out.push(T('Übernachtung pro Nacht: {*}', one(s.prices.night, s.prices.nightMeals, night)));
     else out.push(T('Übernachtung pro Nacht:'), ...types.map(t => '– ' + t.name + ': ' + one(t.price_night, t.price_night_meals, night)));
   }
-  if (s.dayGuests) out.push(T('Tagesgäste pro Tag: {*}', one(s.prices.dayGuest, s.prices.dayGuestMeals, day)));
+  if (s.dayGuests) out.push(T(s.overnight ? 'Tagesgäste pro Tag: {*}' : 'Teilnahme pro Tag: {*}', one(s.prices.dayGuest, s.prices.dayGuestMeals, day)));
   if (addedTax(s)) out.push(T('Dazu kommt Sales Tax ({*}).', rateText(addedTax(s), L === 'en')));
   return out.join('\n');
 }
@@ -248,19 +248,19 @@ export const sampleName = (L: Lang = 'de') => 'Anna ' + (L === 'en' ? 'Example' 
 export const samplePerson = (s: RegSettings, L: Lang = 'de') => personValues({ Vorname: 'Anna', Nachname: L === 'en' ? 'Example' : 'Beispiel', Nummer: refNo(s, 42), Zweck: payRef(s, 42, sampleName(L)), Betrag: euroL(4200, L),
   Zahlung: paymentBlock({ amount: 4200, amount_override: null, paid_ms: null }, payRef(s, 42, sampleName(L)), s, c => euroL(c, L), L) });
 /** {Zahlung}: was zu überweisen ist – oder, bei Helfern / kostenlos / schon bezahlt, dass nichts zu tun ist. */
-export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; paid_amount?: number | null; helper?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
+export function paymentBlock(r: { amount: number; amount_override: number | null; paid_ms: number | null; paid_amount?: number | null; helper?: number; ref_no?: number }, ref: string, s: RegSettings, euro: (c: number) => string, L: Lang = 'de'): string {
   // Modul „Preise & Zahlung“ aus: kostenlos – auch für Anmeldungen, die noch aus der Zeit mit Preisen einen Betrag haben
   const amount = s.payment === false ? 0 : r.amount_override ?? r.amount, T = (x: string, ...a: (string | number)[]) => tf(x, L, ...a);
   const own = namesRef(s.paymentText, ref), zweck = own ? '' : '\n' + T('Verwendungszweck: {*}', ref);
   if (r.paid_ms && s.payment !== false) {
     const rest = Math.max(0, amount - (r.paid_amount ?? amount)); // seit der Zahlung teurer geworden
     if (!rest) return T('Deine Zahlung ist schon bei uns eingegangen – danke!');
-    return T(onlyTransfer(s) ? 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.' : 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte zahle sie nach.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, rest) : '');
+    return T(onlyTransfer(s) ? 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte überweise sie.' : 'Deine erste Zahlung ist eingegangen. Durch eine Änderung sind noch {*} offen – bitte zahle sie nach.', euro(rest)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, rest, r.ref_no ? refNo(s, r.ref_no) : '') : '');
   }
   const board = s.boardAccess !== false; // ohne Teilnehmer-Konten kein Pinnwand-Zugang per Mail
   if (r.helper || amount <= 0) return T(r.helper ? 'Als Helfer bist du kostenlos dabei' : 'Deine Teilnahme ist kostenlos') + T(' – du musst nichts überweisen.') + (board ? T(' Dein Zugang zur Pinnwand kommt in einer separaten E-Mail.') : '');
   // Mit eigenem Verwendungszweck ist der Text der Orga schon die ganze Anleitung („Bitte überweise …“) – davor steht dann nur der Betrag
-  return T(own ? 'Fälliger Betrag: {*}' : onlyTransfer(s) ? 'Bitte überweise {*}.' : 'Bitte bezahle {*}.', euro(amount)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, amount) : '') +
+  return T(own ? 'Fälliger Betrag: {*}' : onlyTransfer(s) ? 'Bitte überweise {*}.' : 'Bitte bezahle {*}.', euro(amount)) + zweck + (s.paymentText ? '\n\n' + amountLinks(s.paymentText, s, amount, r.ref_no ? refNo(s, r.ref_no) : '') : '') +
     '\n\n' + T(board ? 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung mit deinem Zugang zur Pinnwand.' : 'Sobald deine Zahlung bei uns eingegangen ist, bekommst du eine Bestätigung.') + (cancelText(s, L) ? '\n\n' + cancelText(s, L) : '');
 }
 
@@ -342,7 +342,7 @@ export async function pageTextPreview(req: Request, env: Env, con: ConRow) {
   const mail = !b.mailBody ? null : { subject: fillSubject(line(b.mailSubject, 120, 'einen Betreff', false), vals),
     text: fillText(multiline(b.mailBody, 8000), vals) + (payCard(s, 4200, payRef(s, 42, sampleName(L)))?.qr && usesPerson([multiline(b.mailBody, 8000)], ['Zahlung', 'Zahlungsinfo']) ? '\n\n' + payImageNote(L) : '') + '\n\n—\n' + tf('Deine Anmeldung ansehen, ändern oder stornieren:', L) + '\n' + origin + '/c/' + con.slug + '/anmeldung#t=…\n' + tf('Diesen Link bitte nicht weitergeben.', L) };
   const empty = [...new Set(Object.values(t).flatMap(tokens).map(k => BY.get(norm(k))!).filter(x => !x.person && !x.optional && !v[x.key]).map(x => '{' + x.key + '} ist leer: ' + (x.hint || 'kein Wert eingetragen.')))];
-  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: pay, ownPaymentText: ownPayText(s, v, 42, sampleName(L)), mail, pay: payCard(s, 4500, payRef(s, 42, sampleName(L))), ways: payWays(s, 4500),
+  return json({ infoText: fillText(t.infoText, v), privacyText: fillText(t.privacyText, v), paymentText: pay, ownPaymentText: ownPayText(s, v, 42, sampleName(L)), mail, pay: payCard(s, 4500, payRef(s, 42, sampleName(L))), ways: payWays(s, 4500, refNo(s, 42)),
     exampleRef: usesPerson([t.paymentText], ['Verwendungszweck']), ref: payRef(s, 42, sampleName(L)), privacyOff: s.privacyOff === true, empty });
 }
 

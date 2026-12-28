@@ -56,7 +56,7 @@ test('Ungültige Eingabe: Meldung steht sofort am Feld, nichts wird gespeichert'
 test('Papierkorb: Anmeldung löschen und zurückholen', async ({ open }) => {
   const name = id(), mail = name.toLowerCase() + '@example.org'; const T = admin();
   const day = (await api(C + 'anmeldung')).days[0];
-  await api(C + 'anmeldung', { email: mail, inviteOk: false, persons: [{ firstName: 'Paula', lastName: name, stay: 'day', days: [day] }] });
+  await api(C + 'anmeldung', { email: mail, inviteOk: false, payWay: 'transfer', persons: [{ firstName: 'Paula', lastName: name, stay: 'day', days: [day] }] });
   const reg = (await api(C + 'orga/anmeldung/liste', undefined, T)).registrations.find(r => r.email === mail);
   await api(C + 'orga/anmeldung/reg/' + reg.id + '/delete', { confirm: String(reg.refNo) }, T);
   const p = await open('admin', V + '#anmeldungen'); await p.locator('.fmore', { hasText: 'Mehr Filter' }).click(); await p.locator('.fchip', { hasText: 'Papierkorb' }).click();
@@ -137,7 +137,7 @@ test('Kontoauszug abgleichen: Beispiel einlesen, Zahlungen eintragen', async ({ 
 
 test('Datenauskunft: selbst anfordern, sie geht nur an die eigene Adresse', async ({ open }) => {
   const name = id(), mail = name.toLowerCase() + '@example.org', day = (await api(C + 'anmeldung')).days[0];
-  const reg = await api(C + 'anmeldung', { email: mail, inviteOk: false, persons: [{ firstName: 'Dora', lastName: name, stay: 'day', days: [day] }] });
+  const reg = await api(C + 'anmeldung', { email: mail, inviteOk: false, payWay: 'transfer', persons: [{ firstName: 'Dora', lastName: name, stay: 'day', days: [day] }] });
   const p = await open('gast', '/c/demo/anmeldung#t=' + reg.token); p.on('dialog', d => d.accept());
   await p.locator('summary', { hasText: 'Welche Daten sind über mich gespeichert?' }).click(); await clean(p);
   await p.locator('button', { hasText: 'Meine Daten anfordern' }).click(); await expect(p.locator('details.more [role=status]').first()).toContainText('Es wird keine Mail verschickt'); await clean(p);
@@ -877,4 +877,44 @@ test('Pinnwand: Filterzeile endet auf schmalen Handys am Rand, Textknöpfe unten
     await p.setViewportSize({ width, height: 700 }); expect(await p.locator('.f-row').evaluate(e => Math.round(e.getBoundingClientRect().right) - innerWidth), 'Breite ' + width).toBeLessThanOrEqual(0);
     if (touch || width <= 760) for (const id of ['#open-rules', '#open-device']) expect(await p.locator(id).evaluate(e => e.getBoundingClientRect().height), id + ' ' + width).toBeGreaterThanOrEqual(44);
   }
+});
+
+test('Übernachtung: Auswahl wechseln, Hinweis bei 0 Plätzen, ohne Zimmer keine „Tagesgäste“', async ({ open }) => {
+  const slug = await eigene(), p = await open('admin', '/c/' + slug + '/verwaltung#zimmer');
+  await expect(p.locator('#main .warn b', { hasText: '0 Plätze mit Übernachtung' })).toBeVisible(); await clean(p);
+  await p.locator('#main .seg label', { hasText: 'Jeder kümmert sich selbst darum' }).click();
+  await expect(p.getByLabel(/^Plätze pro Tag/)).toBeVisible(); await expect(p.locator('#main')).not.toContainText('Tagesgäste'); await clean(p);
+  await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden();
+  const g = await open('gast', '/c/' + slug + '/anmeldung'), name = id();
+  await g.locator('[data-k=email]').fill(name.toLowerCase() + '@example.org');
+  for (let n = 0; n < 7 && !await g.locator('.banner.ok').count(); n++) {
+    await g.evaluate(fill, name); await clean(g); await expect(g.locator('main')).not.toContainText('Tagesgast'); await next(g);
+  }
+  await expect(g.locator('.banner.ok')).toBeVisible();
+});
+
+test('Übernachtung: Gesamtzahl der Plätze eintragen, ohne Zimmer als Gast anmelden', async ({ open }) => {
+  const slug = await eigene(1, { dayGuests: false, admission: 'auto' }), p = await open('admin', '/c/' + slug + '/verwaltung#zimmer');
+  await p.locator('#main .seg label', { hasText: 'Gesamtzahl eintragen' }).click();
+  await p.getByLabel(/^Übernachtungsplätze insgesamt/).fill('12'); await expect(p.locator('#main')).toContainText('12 Plätze mit Übernachtung.'); await expect(p.locator('#main')).not.toContainText('Zimmerart bei der Anmeldung wählen'); await clean(p);
+  await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden();
+  await p.reload(); await expect(p.getByLabel(/^Übernachtungsplätze insgesamt/)).toHaveValue('12');
+  const g = await open('gast', '/c/' + slug + '/anmeldung'), name = id(), mail = name.toLowerCase() + '@example.org';
+  await g.locator('[data-k=email]').fill(mail);
+  for (let n = 0; n < 7 && !await g.locator('.banner.ok').count(); n++) { await g.evaluate(fill, name); await clean(g); await next(g); }
+  await expect(g.locator('.banner.ok')).toBeVisible();
+  const reg = (await api('c/' + slug + '/orga/anmeldung/liste', undefined, admin())).registrations.find(r => r.email === mail);
+  expect(reg.status).toBe('confirmed'); expect(reg.persons[0].stay).toBe('night');
+});
+
+test('Felder beim Tisch eröffnen: Gruppen statt „Selten gebraucht“, Schalter speichern', async ({ open }) => {
+  const { slug } = await laufend([]), p = await open('admin', '/c/' + slug + '/verwaltung#raeume');
+  const card = p.locator('#main details', { hasText: 'Felder beim Tisch eröffnen' });
+  await card.locator('summary').click();
+  await expect(p.locator('#main')).not.toContainText('Selten gebraucht');
+  await expect(card.locator('h4')).toHaveText(['Ort', 'Dauer', 'Zur Partie', 'Regeln', 'Eigene Felder']); await clean(p);
+  for (const n of ['Dauerspiele für alle', 'Schwierigkeit']) await card.getByRole('switch', { name: n }).check();
+  await p.locator('#savebar button.btn-primary').click(); await expect(p.locator('#savebar')).toBeHidden();
+  await p.reload();
+  for (const n of ['Dauerspiele für alle', 'Schwierigkeit']) await expect(p.locator('#main').getByRole('switch', { name: n, includeHidden: true })).toBeChecked();
 });

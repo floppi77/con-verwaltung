@@ -14,6 +14,7 @@ import { isDemo } from '../../demo/demo-basis';
 import { contactAddress } from '../../kontakt';
 import { rules } from '../../land';
 import { setStatus } from './tables';
+import { reportPush } from './push-orga';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 export const KINDS = ['table', 'chat', 'dm', 'market', 'marketmsg', 'game', 'other', 'privacy'] as const;
@@ -98,7 +99,8 @@ export async function report(req: Request, env: Env, con: ConRow) {
   await env.DB.prepare(`INSERT INTO reports (id, con_id, kind, target_id, excerpt, place, author_id, author_name, reason, text, reporter_name, reporter_email, lang, created_ms)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(id, con.id, kind, free ? null : String(b.targetId), t.excerpt.slice(0, 1500), t.place.slice(0, 120), t.authorId, t.authorName, reason, text, name, email, L, now).run();
-  // Die Meldung selbst ist gespeichert; Mails sind Zugabe und dürfen sie nicht scheitern lassen
+  // Die Meldung selbst ist gespeichert; Push und Mails sind Zugabe und dürfen sie nicht scheitern lassen
+  await reportPush(env, con, id, privacy, reason === 'intim');
   const ready = !isDemo(env) && !!(await mailCfg(env)), origin = new URL(req.url).origin;
   let mailed = false;
   if (ready && email && (await mailBudget(env)) > 0) {

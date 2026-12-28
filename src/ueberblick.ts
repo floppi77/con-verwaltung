@@ -68,7 +68,7 @@ export async function overview(req: Request, env: Env, con: ConRow) {
         const b = Math.min(t.beds, room.beds ?? t.max_beds ?? t.beds);
         beds += b; free += Math.max(0, b - (used.get(room.id) || 0));
       }
-      out.rooms = { noRoom: noRoom?.n || 0, beds, free };
+      out.rooms = { noRoom: noRoom?.n || 0, beds, free, ...(s.nightPlaces != null ? { places: s.nightPlaces } : {}) };
     }
   }
 

@@ -19,7 +19,7 @@ it('nennt, was neu ist – auf Deutsch und Englisch', async () => {
       const r = await call(C + 'anmeldung/meine', { email: 'a@example.org', inviteOk: false, persons: [{ ...gast('Anna'), id, ...person }], ...extra }, { ...own, headers: { cookie: 'cv_lang=' + lang } }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
     await save({}); await save({ allergies: 'Haselnuss', days: [day(31)] }); await bis(() => changed().length === 1);
     expect(changed()[0].subject).toBe('Anmeldung ' + ref + ' geändert – Q');
-    expect(changed()[0].body).toContain('Das ist neu:\n• Anna Test – Aufenthalt: Tagesgast am'); expect(changed()[0].body).toContain('• Anna Test – geändert: Allergien\n'); expect(changed()[0].body).not.toContain('Haselnuss');
+    expect(changed()[0].body).toContain('Das ist neu:\n• Anna Test – Aufenthalt: Teilnahme am'); expect(changed()[0].body).toContain('• Anna Test – geändert: Allergien\n'); expect(changed()[0].body).not.toContain('Haselnuss');
     // nur die Rechnungsadresse bzw. die Einwilligung: auch das ist eine Änderung
     const same = { allergies: 'Haselnuss', days: [day(31)] }, billing = { name: 'Anna Test', company: '', address: 'Weg 1\n12345 Ort', vatId: '', reference: '' };
     await save(same, { billing }); await bis(() => changed().length === 2); expect(changed()[1].body).toContain('Das ist neu:\n• Rechnungsadresse\n'); expect(changed()[1].body).not.toContain('Weg 1');

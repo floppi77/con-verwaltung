@@ -41,8 +41,9 @@ export function paymentParts(amount: number, paidMs: number, events: EventRow[])
 
 const PAID = 'g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0';
 /** tax: Steuersätze aus den Rechnungs-Einstellungen, wie sie nach dem Löschen der Con in con_kennzahlen stehen. */
-export const TAX_SQL = `CASE WHEN json_extract(settings, '$.rechnung.taxMode') = 'rate' THEN json_object('mode', 'rate', 'rate', json_extract(settings, '$.rechnung.taxRate'),
-  'night', json_extract(settings, '$.rechnung.nightRate'), 'day', json_extract(settings, '$.rechnung.dayRate')) ELSE '{"mode":"none"}' END`;
+export const TAX_SQL = `CASE WHEN json_extract(settings, '$.rechnung.taxMode') IN ('rate', 'margin') THEN json_object('mode', json_extract(settings, '$.rechnung.taxMode'), 'rate', json_extract(settings, '$.rechnung.taxRate'),
+  'night', json_extract(settings, '$.rechnung.nightRate'), 'day', json_extract(settings, '$.rechnung.dayRate'), 'split', json_extract(settings, '$.rechnung.split'),
+  'margin', json_extract(settings, '$.rechnung.margin')) ELSE '{"mode":"none"}' END`;
 
 export async function moneyFlows(env: Env): Promise<{ flows: Flow[]; cons: ConInfo[]; past: ConInfo[]; currency: Currency }> {
   const all = async <T>(sql: string) => (await env.DB.prepare(sql).all<T>()).results;

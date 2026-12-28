@@ -6,6 +6,7 @@ import { zonedParts } from '../../tz';
 import { isDemo } from '../../demo/demo-basis';
 import { collect } from '../../finanzamt';
 import { categories, expenseFile } from './records';
+import { cfgOf } from '../rechnung/rechnung';
 
 // handleConApi prüft das Modul. Auch mit Orga-Link kein Zugriff auf Finanzdaten.
 async function admin(req: Request, env: Env, con: ConRow) {
@@ -14,7 +15,7 @@ async function admin(req: Request, env: Env, con: ConRow) {
 export async function expenseList(req: Request, env: Env, con: ConRow) {
   await admin(req,env,con);
   const { expenses, sum, currency } = await collect(env,con.id);
-  return json({ expenses, sum, currency, demo: isDemo(env), today: zonedParts(Date.now(),con.time_zone).date });
+  return json({ margin: cfgOf(con).taxMode === 'margin', expenses, sum, currency, demo: isDemo(env), today: zonedParts(Date.now(),con.time_zone).date });
 }
 
 function text(value: unknown, limit: number, optional = false) {
@@ -54,16 +55,20 @@ export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   // enthaltene Umsatzsteuer, nur wenn sie als Vorsteuer abgezogen wird; sonst zählt der ganze Betrag als Ausgabe
   const tax = b.tax === undefined || b.tax === '' || b.tax === null ? 0 : b.tax;
   if (typeof tax !== 'number' || !Number.isSafeInteger(tax) || tax < 0 || tax >= amount || (tax && category === 'vat')) throw new ApiError(400,'Die enthaltene Umsatzsteuer muss kleiner als der Gesamtbetrag sein.');
+  // Reisevorleistung (Margenbesteuerung): dieser Teil bringt keine Vorsteuer, die enthaltene Umsatzsteuer kann nur aus dem Rest stammen
+  const travel = b.travel === undefined || b.travel === '' || b.travel === null ? 0 : b.travel;
+  if (typeof travel !== 'number' || !Number.isSafeInteger(travel) || travel < 0 || travel > amount || (travel && category === 'vat')) throw new ApiError(400,'Der Teil für Übernachtungsgäste darf nicht höher sein als der Gesamtbetrag.');
+  if (travel && tax && tax >= amount - travel) throw new ApiError(400,'Aus dem Teil für Übernachtungsgäste gibt es keine Vorsteuer. Bitte nur die Umsatzsteuer aus dem übrigen Betrag eintragen.');
   const payee = text(b.payee,120), number = text(b.number,80), note = text(b.note,500,true);
   const paid = b.paidDate ? date(b.paidDate,con) : '', issued = date(b.date,con);
   const { ext, hash, content } = await attachment(b.base64,env);
   const id = crypto.randomUUID(), now = Date.now();
   // Der eindeutige Index schützt auch bei gleichzeitigem Speichern oder Wiederholen.
   const insert = env.DB.prepare(`INSERT INTO expenses
-    (id,con_id,con_name,category,date,number,payee,note,amount,tax,currency,paid_date,paid_recorded_ms,created_ms,receipt,receipt_hash)
-    SELECT ?,id,name,?,?,?,?,?,?,?,?,?,?,?,?,? FROM cons WHERE id=? AND json_extract(settings,'$.modules.ausgaben')=1
+    (id,con_id,con_name,category,date,number,payee,note,amount,tax,travel,currency,paid_date,paid_recorded_ms,created_ms,receipt,receipt_hash)
+    SELECT ?,id,name,?,?,?,?,?,?,?,?,?,?,?,?,?,? FROM cons WHERE id=? AND json_extract(settings,'$.modules.ausgaben')=1
     AND COALESCE((SELECT json_extract(value,'$') FROM settings WHERE key='currency'),'EUR')=? ON CONFLICT DO NOTHING`)
-    .bind(id,category,issued,number,payee,note,amount,tax,currency(),paid,paid ? now : null,now,ext,hash,con.id,currency());
+    .bind(id,category,issued,number,payee,note,amount,tax,travel,currency(),paid,paid ? now : null,now,ext,hash,con.id,currency());
   const stmts = [insert];
   if (ext) stmts.push(env.DB.prepare('INSERT INTO expense_files SELECT id,? FROM expenses WHERE id=?').bind(content,id));
   const [result] = await env.DB.batch(stmts);

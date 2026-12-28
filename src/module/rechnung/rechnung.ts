@@ -15,7 +15,7 @@ import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { datePlus, zonedParts } from '../../tz';
 import { note } from '../protokoll/protokoll';
-import { refText, regOf, registrationForInvoice } from '../anmeldung/signup';
+import { refText, regOf, registrationForInvoice, typesOf } from '../anmeldung/signup';
 import { loadRegSettings } from '../anmeldung/registration';
 import { type InvLine, type Issuer, type Recipient, type Snapshot, type Variant, VARIANTS, invoicePdf } from './layout';
 import { checkCode } from './echtheit';
@@ -24,16 +24,19 @@ import { billingOf } from './billing';
 import { invoiceMail } from './mailtext';
 import { cleanAccountNo, cleanRouting, cleanSortCode, isQrIban } from '../../girocode';
 import { land, landChosen, rules } from '../../land';
-import { addedTax } from '../anmeldung/registration';
+import { addedTax, basePersonCost, mealRule } from '../anmeldung/registration';
+import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, coverOf, hasSplit, marginIn, ratedLines, scaled, splitIn, spread, travelOf } from './leistung';
 import { slipOf } from './zahlteil';
 import { isDemo } from '../../demo/demo-basis';
+import { marginCsv, marginFile } from '../../finanzamt';
+import { marginView } from '../../marge';
 import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 
 /* ---------- Einstellungen ---------- */
 const ISSUER_KEY = 'rechnung_aussteller';
 export interface IssuerCfg extends Issuer { numberPrefix: string }
 const EMPTY_ISSUER: IssuerCfg = { name: '', address: '', email: '', phone: '', website: '', taxNo: '', vatId: '', bank: '', iban: '', bic: '', footer: '', sortCode: '', accountNo: '', routing: '', numberPrefix: 'RE-{JJJJ}-' };
-export interface InvoiceCfg extends TaxOptions { variant: Variant; taxMode: 'none' | 'rate'; taxRate: number; taxNote: string; dueDays: number; intro: string; outro: string; auto: 'off' | 'confirm' | 'paid' }
+export interface InvoiceCfg extends TaxOptions { variant: Variant; taxMode: 'none' | 'rate' | 'margin'; taxRate: number; taxNote: string; dueDays: number; intro: string; outro: string; auto: 'off' | 'confirm' | 'paid'; split?: TaxSplit; margin?: MarginCfg }
 const DEFAULT_CFG: InvoiceCfg = { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: '', dueDays: 14, intro: '', outro: '', auto: 'off' };
 /** Vorgaben, solange nichts gespeichert ist: Ausführung und Steuersatz passend zum Land des Veranstalters. */
 const defaultCfg = (): InvoiceCfg => ({ ...DEFAULT_CFG, variant: land() === 'GB' ? 'en-GB' : land() === 'US' ? 'en-US' : 'de', taxRate: rules().tax.rate || DEFAULT_CFG.taxRate });
@@ -53,6 +56,16 @@ export function cfgOf(con: Pick<ConRow, 'settings'>): InvoiceCfg {
   const d = defaultCfg();
   return { ...d, ...r, variant: VARIANTS.includes(r.variant as Variant) ? r.variant as Variant : d.variant, auto: r.auto === 'confirm' || r.auto === 'paid' ? r.auto : 'off' };
 }
+/** Margenbesteuerung für Reiseleistungen kennt die App für Deutschland (§ 25 UStG) und Österreich (§ 23 UStG 1994). */
+const marginLand = () => land() === 'DE' || land() === 'AT';
+const isMargin = (c: InvoiceCfg) => c.taxMode === 'margin' && !!c.margin;
+/** Steuersätze für Kostenzeilen; Einkaufskosten zählen nur, solange die Margenbesteuerung eingeschaltet ist. */
+const ratesFor = (c: InvoiceCfg): Rates => ({ taxRate: c.taxRate, nightRate: c.nightRate, dayRate: c.dayRate, split: c.split, margin: isMargin(c) ? c.margin : null });
+/** Pflichtangabe auf der Rechnung: § 14a Abs. 6 UStG, § 23 Abs. 8 UStG 1994, englisch nach Art. 226 Nr. 13 MwStSystRL. */
+function marginNote(v: Variant, mixed: boolean) {
+  const own = land() === 'AT' ? 'Reiseleistungen/Sonderregelung' : 'Sonderregelung für Reisebüros';
+  return v === 'de' ? (mixed ? 'Für die Positionen ohne Steuerangabe gilt: ' : '') + own : (mixed ? 'For items without tax: ' : '') + 'Margin scheme – Travel agents (' + own + ')';
+}
 const issuerReady = (i: IssuerCfg) => !!(i.name.trim() && i.address.trim());
 
 export { cleanAccountNo, cleanRouting, cleanSortCode };
@@ -64,7 +77,7 @@ const ukVat = (variant: Variant) => variant === 'en-GB' && (land() === 'GB' || !
  *  (Art. 27 MWSTG; Finance Act 2008, Schedule 41, para. 2).
  */
 function needIssuerNo(variant: Variant, cfg: InvoiceCfg, i: IssuerCfg, amount: number) {
-  const c = land(), rate = cfg.taxMode === 'rate', vat = i.vatId.trim();
+  const c = land(), rate = cfg.taxMode !== 'none', vat = i.vatId.trim();
   if (c === 'DE' && (variant === 'de' || landChosen()) && !i.taxNo.trim() && !vat) throw new ApiError(400, 'Eine deutsche Rechnung braucht die Steuernummer oder USt-IdNr. des Ausstellers – bitte oben beim Aussteller eintragen.');
   if (c === 'AT' && rate && !vat && amount > 40000) throw new ApiError(400, 'Rechnungen über 400 € mit Umsatzsteuer brauchen in Österreich die UID-Nummer des Ausstellers – bitte oben beim Aussteller eintragen.');
   if (c === 'CH' && rate && !vat) throw new ApiError(400, 'Mehrwertsteuer darf nur ausweisen, wer im Register der Steuerpflichtigen eingetragen ist. Bitte die MWST-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
@@ -75,7 +88,8 @@ export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: Issue
   const w: string[] = [];
   if (land() === 'DE' && variant === 'de' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben. Bei Kleinunternehmern auf § 19 UStG hinweisen. Gemeinnützigkeit allein genügt nicht.');
   if (land() === 'AT' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben, in Österreich gehört er auf die Rechnung (§ 11 UStG).');
-  if (land() === 'AT' && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Mit Umsatzsteuer gehört in Österreich die UID-Nummer des Ausstellers auf die Rechnung, spätestens über 400 €. Bitte beim Aussteller eintragen.');
+  if (isMargin(cfg) && !cfg.margin!.stay && !Object.values(cfg.margin!.types || {}).some(Boolean)) w.push('Es fehlen die Einkaufskosten für die Übernachtung. Ohne sie zählt der ganze Preis als Marge.');
+  if (land() === 'AT' && cfg.taxMode !== 'none' && !issuer.vatId.trim()) w.push('Mit Umsatzsteuer gehört in Österreich die UID-Nummer des Ausstellers auf die Rechnung, spätestens über 400 €. Bitte beim Aussteller eintragen.');
   if (currency() === 'CHF' && issuerReady(issuer) && !slipOf(sampleSlip(issuer))) w.push('Für den Schweizer Zahlteil mit QR-Code fehlt etwas: Der Aussteller braucht eine Schweizer IBAN und eine Anschrift mit Postleitzahl und Ort in einer eigenen Zeile.');
   if (ukVat(variant) && cfg.taxMode === 'rate' && currency() !== 'GBP' && !cfg.gbpRate) w.push('Bei britischer VAT in Fremdwährung muss der Steuerbetrag auch in GBP ausgewiesen werden. Bitte vor dem Erstellen den GBP-Kurs eintragen.');
   if (ukVat(variant) && cfg.taxMode === 'rate' && !issuer.vatId.trim()) w.push('Eine britische Rechnung mit VAT braucht die VAT-Nummer des Ausstellers (VAT reg. no.). Bitte beim Aussteller eintragen – sonst fehlt sie auf der Rechnung.');
@@ -102,6 +116,14 @@ export interface InvRow { advance_for?: string | null; id: string; con_id: strin
 const summary = (r: InvRow) => ({ currency: JSON.parse(r.data).currency ?? 'EUR', id: r.id, number: r.number, kind: r.kind, phase: JSON.parse(r.data).phase, registrationId: r.registration_id ?? r.advance_for, issuedMs: r.issued_ms, total: r.total, recipient: r.recipient, variant: r.variant,
   cancelsId: r.cancels_id, cancelledBy: r.cancelled_by, sentMs: r.sent_ms, sentTo: r.sent_to });
 
+/** Preise der Con je Nacht und Tag, mit und ohne Verpflegung: für die Beispielrechnung der Aufteilung nach Leistung. */
+async function priceList(env: Env, con: ConRow, s: Awaited<ReturnType<typeof loadRegSettings>>) {
+  const types = await typesOf(env, con), map = new Map(types.map(t => [t.id, t])), seen = new Set<string>();
+  const of = (stay: 'night' | 'day') => (stay === 'night' && s.overnight === false ? [] : stay === 'day' && s.overnight !== false && !s.dayGuests ? [] : stay === 'night' ? types.map(t => t.id).concat('') : [''])
+    .flatMap(lodgingTypeId => (mealRule(s, stay) === 'optional' ? [false, true] : [mealRule(s, stay) === 'required']).map(meals => ({ fed: meals, type: lodgingTypeId, l: basePersonCost(s, map, { stay, days: [con.first_day], lodgingTypeId, meals })[0] })))
+    .filter(x => x.l?.sum > 0 && !seen.has(x.l.label) && seen.add(x.l.label)).map(x => ({ label: x.l.label, cents: x.l.unit, fed: x.fed, ...(x.type ? { type: x.type } : {}) }));
+  return { night: of('night'), day: of('day'), types: types.map(t => ({ id: t.id, name: t.name })) };
+}
 export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con), issuer = await loadIssuer(env), cfg = cfgOf(con);
   const { results } = await env.DB.prepare('SELECT * FROM invoices WHERE con_id = ? ORDER BY issued_ms DESC, seq DESC LIMIT 2000').bind(con.id).all<InvRow>();
@@ -114,7 +136,7 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
     ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; partial: number | null; email: string; amount: number; name: string; billing: string }>();
   const regs = await loadRegSettings(env, con);
   const warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer)]));
-  return json({ canEdit: who.admin, issuer, cfg, land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
+  return json({ canEdit: who.admin, issuer, cfg: who.admin ? cfg : { ...cfg, margin: undefined }, prices: await priceList(env, con, regs), land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
     fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
@@ -141,27 +163,39 @@ export async function rechnungSaveIssuer(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, issuer: next, ready: issuerReady(next) });
 }
 
+/** Abrechnung der Margenbesteuerung (nur Admins: enthält Einkaufskosten). */
+export async function rechnungMarge(req: Request, env: Env, con: ConRow) {
+  if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Abrechnung der Marge sieht nur ein Admin.');
+  const v = cfgOf(con).variant; return marginView(env, con, r => ({ name: marginFile(v), csv: marginCsv(r, v, con.name, isDemo(env)) }));
+}
+
 export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Rechnungs-Einstellungen ändert nur ein Admin.');
   const b = await readBody(req);
   const variant = VARIANTS.includes(b.variant as Variant) ? b.variant as Variant : 'de';
-  const rate = b.taxMode === 'rate' ? optionalRate(b.taxRate) : undefined;
-  if (b.taxMode === 'rate' && rate === undefined) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
+  const taxed = b.taxMode === 'rate' || b.taxMode === 'margin', rate = taxed ? optionalRate(b.taxRate) : undefined;
+  if (taxed && rate === undefined) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 100 % eintragen.');
   const dueDays = Number(b.dueDays ?? 14);
   if (!Number.isInteger(dueDays) || dueDays < 0 || dueDays > 365) throw new ApiError(400, 'Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.');
+  const margin = b.taxMode === 'margin';
+  if (margin && !marginLand()) throw new ApiError(400, 'Die Margenbesteuerung für Reiseleistungen gibt es hier nur für Deutschland und Österreich.');
   const added = addedTax(await loadRegSettings(env, con)); // USA: Der Satz kommt aus „Preise“, damit Anmeldung und Rechnung dasselbe rechnen
-  const next: InvoiceCfg = { ...taxOptions(added ? { ...b, taxMode: 'rate', dayRate: '', nightRate: '' } : b), variant, taxMode: added || b.taxMode === 'rate' ? 'rate' : 'none', taxRate: added || (b.taxMode === 'rate' ? rate! : defaultCfg().taxRate), taxNote: multiline(b.taxNote, 400), dueDays,
-    intro: multiline(b.intro, 600), outro: multiline(b.outro, 600), auto: b.auto === 'confirm' || b.auto === 'paid' ? b.auto : 'off' };
+  const next: InvoiceCfg = { ...taxOptions(added ? { ...b, taxMode: 'rate', dayRate: '', nightRate: '' } : taxed ? { ...b, taxMode: 'rate' } : b), variant, taxMode: added ? 'rate' : margin ? 'margin' : taxed ? 'rate' : 'none', taxRate: added || (taxed ? rate! : defaultCfg().taxRate), taxNote: multiline(b.taxNote, 400), dueDays,
+    intro: multiline(b.intro, 600), outro: multiline(b.outro, 600), auto: b.auto === 'confirm' || b.auto === 'paid' ? b.auto : 'off',
+    // Aufteilung nach Leistung: ohne Umsatzsteuer ruht sie, bleibt aber für später stehen; fehlt sie in der Anfrage, ebenso
+    split: added ? undefined : taxed && b.split !== undefined ? splitIn(b.split) : cfgOf(con).split || undefined,
+    margin: margin && !added ? marginIn(b.margin) : cfgOf(con).margin || undefined };
   // nur diesen Teil schreiben: gleichzeitig gespeicherte andere Einstellungen der Con bleiben
   await env.DB.prepare("UPDATE cons SET settings = json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.rechnung', json(?)), rev = rev + 1 WHERE id = ?").bind(JSON.stringify(next), con.id).run();
   return json({ ok: true, cfg: next });
 }
 
 /* ---------- Rechnung aufbauen ---------- */
-const LABEL_EN: Record<string, string> = { 'Übernachtung': 'Overnight stay', 'Tagesgast': 'Day guest' };
+const LABEL_EN: Record<string, string> = { 'Übernachtung': 'Overnight stay', 'Tagesgast': 'Day guest', 'Teilnahme': 'Participation', Verpflegung: 'Meals', Speisen: 'Food', 'Getränke': 'Drinks', Programm: 'Programme' };
 /** Zeile der Kostenübersicht („Haupthaus inkl. Verpflegung pro Nacht“) in der Sprache der Rechnung; Namen von Zimmerarten und Tarifen bleiben. */
 function lineText(label: string, v: Variant): string {
   if (v === 'de') return label;
+  const off = /^Rabatt: (.*)$/.exec(label); if (off) return 'Discount: ' + ({ 'Überweisung': 'Bank transfer', Karte: 'Card' }[off[1]] || off[1]);
   const m = /^(.*?)( inkl\. Verpflegung| mit Verpflegung)? pro (Nacht|Tag)$/.exec(label);
   if (!m) return label;
   return (LABEL_EN[m[1]] || m[1]) + (m[2] === ' inkl. Verpflegung' ? ' incl. meals' : m[2] ? ' with meals' : '') + (m[3] === 'Nacht' ? ' per night' : ' per day');
@@ -242,7 +276,8 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   const variant = o.variant && VARIANTS.includes(o.variant) ? o.variant : cfg.variant;
   const recipient = cleanRecipient(o.recipient as unknown as Record<string, unknown>);
   // Positionen wie auf der Anmeldeseite; weicht der Betrag ab (von Hand geändert), eine Pauschalzeile über den Betrag
-  const taxable = cfg.taxMode === 'rate';
+  const margin = isMargin(cfg), taxable = cfg.taxMode === 'rate' || margin, rates = ratesFor(cfg);
+  if (cfg.taxMode === 'margin' && !(margin && marginLand())) throw new ApiError(409, 'Die Margenbesteuerung passt nicht zum Land des Veranstalters. Bitte die Steuer in den Rechnungs-Einstellungen neu wählen.');
   if (ukVat(variant) && taxable && currency() !== 'GBP' && !cfg.gbpRate)
     throw new ApiError(400,'Bitte einen positiven GBP-Kurs mit Datum und Quelle angeben.');
   const baseRate = taxable ? cfg.taxRate : null;
@@ -254,17 +289,26 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   if (periodFrom > periodTo) throw new ApiError(400,'Ungültiges Belegdatum.');
   // USA: Steuer wurde bei der Anmeldung je Person aufgeschlagen. Die gewöhnliche Rechnung zeigt sie genauso (Preise netto, Steuer, Gesamt);
   // bei Teilrechnungen, eigenen Positionen oder festem Betrag steht der Endbetrag, die Steuer wird herausgerechnet.
-  const own = manualLines(o.items, d.amount, taxable), all = d.persons.flatMap(p => p.lines), added = d.exact && all.some(l => l.tax);
+  const own = manualLines(o.items, d.amount, taxable, margin), all = d.persons.flatMap(p => p.lines), added = d.exact && all.some(l => l.tax);
   const addOn = added && taxable && !own && !o.advance && !prior;
+  const flat = variant === 'de' ? 'Teilnahme an „' + con.name + '“' : 'Participation in “' + con.name + '”';
+  // Nach Leistungen aufgeteilt: Ein abweichender Betrag verteilt sich im selben Verhältnis auf die Steuersätze
+  const shares = !own && taxable && !added && !d.exact && hasSplit(rates) ? scaled(rates, d.persons, d.amount) : [];
+  const rateOf = (x: number | string | null) => x === TRAVEL ? null : x as number | null; // Reiseleistung: keine Steuer ausweisen
   let lines: InvLine[] = own ?? (d.exact && (!added || addOn)
-    ? d.persons.flatMap(p => p.lines.filter(l => !l.tax).map(l => ({
+    ? d.persons.flatMap(p => (taxable ? ratedLines(rates, p) : p.lines.filter(l => !l.tax).map(l => ({ ...l, rate: null }))).map(l => ({
         serviceDays: o.periodFrom || o.periodTo ? undefined : p.days.slice().sort(),
-        rate: taxable ? (p.stay === 'night' ? cfg.nightRate : cfg.dayRate) ?? cfg.taxRate : null, desc: (d.persons.length > 1 ? p.name + ' – ' : '') + lineText(l.label, variant), qty: l.qty, unit: l.unit, total: l.sum })))
-    : [{ desc: variant === 'de' ? 'Teilnahme an „' + con.name + '“' : 'Participation in “' + con.name + '”', qty: 1, unit: d.amount, total: d.amount, rate: baseRate }]);
+        rate: rateOf(l.rate), desc: (d.persons.length > 1 ? p.name + ' – ' : '') + lineText(l.label, variant), qty: l.qty, unit: l.unit, total: l.sum })))
+    : shares.length ? shares.map(x => ({ desc: flat, qty: 1, unit: x.gross, total: x.gross, rate: rateOf(x.rate) }))
+    : [{ desc: flat, qty: 1, unit: d.amount, total: d.amount, rate: baseRate }]);
   const issueDate = zonedParts(Date.now(), con.time_zone).date;
   let paid = d.reg.paid_ms ? { date: zonedParts(d.reg.paid_ms, con.time_zone).date, amount: d.reg.paid_amount ?? d.amount } : null;
   const de = variant === 'de';
   let groups = addOn ? addedTotals(lines, all.reduce((n, l) => n + (l.tax ? l.sum : 0), 0), d.amount) : totals(lines);
+  // Margenbesteuerung: Preis der Reiseleistung und der durch Einkauf gedeckte Teil. Beides steht nur im Datensatz, nicht auf der Rechnung.
+  const travel = margin ? groups.find(g => g.rate === null)?.gross || 0 : 0;
+  let cover = travel ? coverOf(own ? spread(travelOf(rates, d.persons, d.amount).trips, travel) : travelOf(rates, d.persons, d.amount).trips) : 0;
+  if (prior && !!prior.groups?.some(g => g.rate === null) && !!prior.margin !== !!travel) throw new ApiError(409, 'Die Anzahlung passt nicht mehr. Bitte zuerst die Anzahlung stornieren.');
   if (o.advance) {
     if (prior || !paid || paid.amount <= 0 || paid.amount >= d.amount || d.reg.refund_ms)
       throw new ApiError(409,'Für eine Anzahlung ist eine gebuchte Teilzahlung ohne Rückzahlung erforderlich.');
@@ -276,10 +320,11 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
       return { desc: (de ? 'Anzahlung für ' : 'Advance for ') + con.name, qty: 1, unit: part, total: part, rate: g.rate };
     }).filter(l => l.total);
     groups = totals(lines);
+    if (travel) cover = Math.round(cover * (groups.find(g => g.rate === null)?.gross || 0) / travel);
   } else if (prior) {
     if (!paid || paid.amount < prior.gross || d.reg.refund_ms || prior.currency !== currency())
       throw new ApiError(409,'Die Anzahlung passt nicht mehr. Bitte zuerst die Anzahlung stornieren.');
-    deductAdvance(lines,prior,de);
+    deductAdvance(lines,prior,de); cover -= prior.margin?.cover || 0;
     for (const a of prior.groups!) {
       const g = groups.find(x => x.rate === a.rate)!;
       g.gross -= a.gross; g.tax -= a.tax; g.net -= a.net;
@@ -293,8 +338,8 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     jurisdiction: variant === 'en-US' ? cfg.jurisdiction : undefined,
     ...(landChosen() ? { land: land() } : {}), ...(addOn ? { addOn: true } : {}),
     gbp: ukVat(variant) && taxable && currency() !== 'GBP' && cfg.gbpRate ? { rate: cfg.gbpRate, source: cfg.rateSource!, date: cfg.rateDate!, amount: Math.round(tax*cfg.gbpRate) } : undefined,
-    issuer: pickIssuer(issuer), recipient, lines, taxMode: cfg.taxMode, taxRate: cfg.taxRate,
-    taxNote: taxable ? '' : cfg.basis === 'small' ? (de ? rules().tax.smallNote : rules().tax.smallNoteEn) : cfg.taxNote,
+    issuer: pickIssuer(issuer), recipient, lines, taxMode: taxable && (!travel || groups.some(g => g.rate !== null)) ? 'rate' : 'none', taxRate: cfg.taxRate, ...(travel ? { margin: { rate: cfg.margin!.rate, cover } } : {}),
+    taxNote: travel ? marginNote(variant, groups.some(g => g.rate !== null)) : taxable ? '' : cfg.basis === 'small' ? (de ? rules().tax.smallNote : rules().tax.smallNoteEn) : cfg.taxNote,
     gross, net: gross-tax, tax, paid, intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}), ...(d.ways ? { ways: d.ways } : {}) };
   return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, warnings: invoiceWarnings(variant, cfg, issuer) };
 }
@@ -340,7 +385,7 @@ export async function cancelInvoice(env: Env, con: ConRow, id: string) {
   if (orig.cancelled_by) throw new ApiError(409, 'Diese Rechnung ist schon storniert.');
   const snap = JSON.parse(orig.data) as Snapshot, issuer = await loadIssuer(env), issueDate = zonedParts(Date.now(), con.time_zone).date;
   const credit: Omit<Snapshot, 'number'> = { ...snap, currency: snap.currency ?? 'EUR', kind: 'cancellation', issueDate, dueDate: '', gross: sign(snap.gross), net: sign(snap.net), tax: sign(snap.tax), paid: null,
-    groups: snap.groups?.map(g => ({ ...g, gross: -g.gross, net: -g.net, tax: -g.tax })),
+    groups: snap.groups?.map(g => ({ ...g, gross: -g.gross, net: -g.net, tax: -g.tax })), ...(snap.margin ? { margin: { ...snap.margin, cover: -snap.margin.cover } } : {}),
     gbp: snap.gbp && { ...snap.gbp, amount: -snap.gbp.amount },
     lines: snap.lines.map(l => ({ ...l, net: l.net == null ? undefined : -l.net, tax: l.tax == null ? undefined : -l.tax, unit: -l.unit, total: sign(l.total), qty: l.qty })), intro: '', outro: '', payInfo: '', cancels: { number: orig.number, date: snap.issueDate } };
   // Mengen bleiben positiv, Beträge negativ (Gutschrift)

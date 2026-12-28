@@ -83,7 +83,7 @@ const RULES: [RegExp, string][] = [
   // „Anna Albers – Aufenthalt: Do., 21.1. – So., 24.1. (3 Nächte) → …“ (Anmeldung bearbeiten)
   [/^(.+) – (Aufenthalt|Zimmerart|Essen|E-Mail): ([\s\S]+?)( → )([\s\S]+)$/, '$1 – @2: @3$4@5'],
   [/^(.+) – (Zimmerart): ([\s\S]+)$/, '$1 – @2: $3'],
-  [/^(.+) \((\d+) N(?:acht|ächte)\)$/, '$1 (#2{night|nights})'], [/^Tagesgast am (.+)$/, 'Day guest on $1'], [/^Nächte ab (.+)$/, 'Nights from $1'],
+  [/^(.+) \((\d+) N(?:acht|ächte)\)$/, '$1 (#2{night|nights})'], [/^Tagesgast am (.+)$/, 'Day guest on $1'], [/^Teilnahme am (.+)$/, 'Taking part on $1'], [/^Nächte ab (.+)$/, 'Nights from $1'],
   [/^(.+) ist neu dabei: ([\s\S]+)$/, '$1 was added: @2'], [/^(.+) ist nicht mehr dabei$/, '$1 was removed'],
   [/^(ja|nein) \((.*)\)$/, '@1 ($2)'],
   [/^an (\S+@\S+)$/, 'to $1'],

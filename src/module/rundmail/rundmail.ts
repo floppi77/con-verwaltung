@@ -5,6 +5,7 @@ import { line, multiline } from '../../rules';
 import { plain } from '../../richtext';
 import { EMAIL, mailBudget, mailDown, mailCfg, mailLeft, sendMail, sendWithImage } from '../../mail';
 import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
+import { onlyWay } from '../../zahlwege';
 import { euro, loadRegSettings } from '../anmeldung/registration';
 import { reserveOf } from '../einladungen/invites';
 import { type Kind, checkTexts, conVals, euroL, fillSubject, fillText, paymentBlock, paymentInfo, payRef, personValues, refNo, sampleName, samplePerson, usesPerson } from '../../textvars';
@@ -35,7 +36,7 @@ export const AUDIENCES = {
 export const DECISIONS = { zusage: 'Zusage mit Zahlungsaufforderung', warteliste: 'Warteliste (Absage)' } as const;
 type Audience = keyof typeof AUDIENCES | keyof typeof DECISIONS;
 
-interface Reg { id: string; email: string; status: string; ref_no: number; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; helper?: number }
+interface Reg { id: string; email: string; status: string; ref_no: number; amount: number; amount_override: number | null; paid_ms: number | null; paid_amount: number | null; helper?: number; pay_way?: string }
 const inAudience = (r: Reg, a: Audience) =>
   a === 'confirmed' || a === 'zusage' ? r.status === 'confirmed'
   : a === 'waitlist' || a === 'warteliste' ? r.status === 'waitlist'
@@ -181,14 +182,14 @@ export async function regMail(req: Request, env: Env, con: ConRow, id: string) {
   if (!preview && !(await mailCfg(env))) throw new ApiError(409, 'Der E-Mail-Versand ist noch nicht eingerichtet.', { noMail: true });
   const subject = line(b.subject, 120, 'einen Betreff'), body = multiline(b.body, 8000);
   if (!body.trim()) fail(400, 'Bitte einen Text schreiben.');
-  const reg = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>();
+  const reg = await env.DB.prepare("SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper, (SELECT pay_way FROM registrants p WHERE p.registration_id = registrations.id ORDER BY p.sort LIMIT 1) AS pay_way FROM registrations WHERE id = ? AND con_id = ? AND status != 'purged'").bind(id, con.id).first<Reg>();
   if (!reg) return fail(404, 'Diese Anmeldung gibt es nicht mehr.');
   const people = (await env.DB.prepare('SELECT first_name, last_name, email FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<{ first_name: string; last_name: string; email: string | null }>()).results;
   const to = String(b.to ?? reg.email).trim().toLowerCase();
   const who = to === reg.email.toLowerCase() ? people[0] : people.find(p => (p.email || '').toLowerCase() === to);
   if (!who) fail(400, 'An diese Adresse geht es nur, wenn sie zur Anmeldung gehört.');
   if (!preview && (await mailBudget(env)) <= 0) fail(429, 'Das Tageskontingent für Mails ist aufgebraucht. Bitte morgen noch einmal.');
-  const origin = new URL(req.url).origin, s = await loadRegSettings(env, con);
+  const origin = new URL(req.url).origin, s = onlyWay(await loadRegSettings(env, con), reg.pay_way || '');
   const L = await defaultLang(env), common = await mailValues(env, con, s, origin, reg.ref_no, L, fullName(people[0]));
   const person = personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, who, L, fullName(people[0])));
   checkTexts('rundmail', [subject, body], common, [{ who: to, vals: person }]);
@@ -238,10 +239,10 @@ export async function processMailings(env: Env, max = MAILING_BATCH): Promise<{ 
       if (!mailings.has(r.mailing_id)) mailings.set(r.mailing_id, await env.DB.prepare('SELECT subject, body, audience, origin FROM mailings WHERE id = ?').bind(r.mailing_id).first());
       if (!cons.has(r.con_id)) cons.set(r.con_id, await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(r.con_id).first<ConRow>());
       const m = mailings.get(r.mailing_id), con = cons.get(r.con_id);
-      const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
+      const reg = await env.DB.prepare('SELECT id, email, status, ref_no, amount, amount_override, paid_ms, paid_amount, helper, (SELECT pay_way FROM registrants p WHERE p.registration_id = registrations.id ORDER BY p.sort LIMIT 1) AS pay_way FROM registrations WHERE id = ?').bind(r.registration_id).first<Reg>();
       if (!m || !con || !reg || !inAudience(reg, m.audience)) { await done('skipped'); res.skipped++; continue; }
       if ((await mailBudget(env)) <= 0) { await done('queued'); break; }
-      const s = await loadRegSettings(env, con);
+      const s = onlyWay(await loadRegSettings(env, con), reg.pay_way || ''); // gewählter Zahlungsweg: nur der passt zum Betrag
       const first = await env.DB.prepare('SELECT first_name, last_name FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1').bind(reg.id).first<{ first_name: string; last_name: string }>();
       const L = await defaultLang(env), common = await mailValues(env, con, s, m.origin, reg.ref_no, L, fullName(first));
       const vals = { ...common, ...personValues(valsOf(reg, { ...s, paymentText: common.Zahlungsinfo }, first || undefined, L)) };

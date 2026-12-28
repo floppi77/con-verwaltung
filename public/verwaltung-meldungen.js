@@ -4,6 +4,7 @@ import { REASONS } from './melden.js';
 import { rulesTemplate } from './regeln-vorlage.js';
 import { askTemplate, templateMark, templateNote } from './vorlagen-hinweis.js';
 import { landCode } from './laender.js';
+import { pushCard } from './verwaltung-push.js';
 import { T, tf } from './verwaltung-i18n.js';
 
 const KIND = { table: 'Tisch', chat: 'Nachricht im Tisch-Chat', dm: 'Private Nachricht', market: 'Angebot im Flohmarkt', marketmsg: 'Nachricht zum Flohmarkt', game: 'Mitgebrachtes Spiel', other: 'Allgemeine Meldung', privacy: 'Datenschutz-Beschwerde' }; // i18n-ok: erst beim Anzeigen übersetzt
@@ -11,7 +12,7 @@ const DONE = { removed: ['Entfernt', 'warn'], kept: ['Bleibt stehen', ''], answe
 
 export function meldungenSection(kit) {
   const { el, api, toast, help, field, render, confirmDialog } = kit;
-  let data = null, err = '', open = '', showDone = false;
+  let data = null, err = '', open = '', showDone = false, push = null;
   const drafts = new Map(); // angefangene Begründungen je Meldung
   const when = ms => new Date(ms).toLocaleString(window.CV?.locale || 'de-DE', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' });
   async function load() { try { data = await api('orga/meldungen'); err = ''; } catch (e) { err = e.message; } render(); }
@@ -48,6 +49,8 @@ export function meldungenSection(kit) {
             el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { open = ''; render(); } }, T('Später'))))
         : el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-primary btn-sm', type: 'button', onclick: () => { open = r.id; render(); } }, free ? T('Antworten') : T('Entscheiden'))));
   }
+  // Zurück zur Seite (z. B. über die Benachrichtigung): Neues gleich zeigen – nicht, während jemand gerade entscheidet
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && data && !open && document.getElementById('rep-push-card')) load(); });
   return { id: 'meldungen', group: 'pin', ic: '🚩', title: T('Meldungen'), sub: T('Gemeldete Beiträge prüfen und entscheiden'),
     render: () => {
       if (!data && !err) load();
@@ -58,6 +61,7 @@ export function meldungenSection(kit) {
         el('div', { class: 'card vw-sec' }, help(T('Teilnehmende können Tische, Nachrichten und Angebote melden. Bitte zügig ansehen: Verbotenes muss weg, sobald ihr davon wisst. Entschiedene Meldungen löscht die App nach einem halben Jahr.')),
           el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { data = null; render(); } }, T('Neu laden')),
             data.admin ? el('a', { class: 'btn btn-ghost btn-sm', href: '#rechtliches' }, data.rules ? T('Regeln ändern') : T('Regeln festlegen')) : null)),
+        (push ||= pushCard({ ...kit, admin: () => data.admin }))(),
         o.length ? o.map(card) : el('div', { class: 'card' }, el('p', { class: 'help', style: 'margin:0', text: T('Keine offenen Meldungen.') })),
         d.length ? el('details', { class: 'more', open: showDone ? true : null, ontoggle: e => { showDone = e.target.open; } }, el('summary', { text: tf('Entschieden ({*})', d.length) }), el('div', { class: 'vw-sec', style: 'margin-top:10px' }, d.map(card))) : null);
     }, refresh: () => { data = null; } };

@@ -126,7 +126,7 @@ async function doRegistrations(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM registrants WHERE con_id = ? AND sort > 0').bind(con.id),
     env.DB.prepare('DELETE FROM access_mails WHERE registration_id IN (SELECT id FROM registrations WHERE con_id = ?)').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
-      allergies = '', roommate_wish = '', room_group = 0, person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', cost_kept = NULL, username_wish = '', helper = 0 WHERE con_id = ?`).bind(con.id),
+      allergies = '', roommate_wish = '', room_group = 0, person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', tariff_id = '', pay_way = '', cost_kept = NULL, username_wish = '', helper = 0 WHERE con_id = ?`).bind(con.id),
     env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, waived = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE con_id = ?').bind(con.id), // Zahlungsart und Beleg (eigene Anweisung: der Zahlungsverlauf hält oben noch den alten Stand fest)
@@ -178,10 +178,11 @@ async function keepCosts(env: Env, con: ConRow) {
   const { results } = await env.DB.prepare(`SELECT p.*, g.amount + g.waived AS reg_sum FROM registrants p JOIN registrations g ON g.id = p.registration_id
     WHERE p.con_id = ? AND p.registration_id IN (SELECT registration_id FROM registrants WHERE con_id = ? AND tariff_id != '')`).bind(con.id, con.id).all<PersonRow & { registration_id: string; reg_sum: number }>();
   if (!results.length) return [];
-  const [s, types] = await Promise.all([loadRegSettings(env, con), typesOf(env, con)]), tmap = new Map(types.map(t => [t.id, t])), regs = new Map<string, { id: string; cost: number; sum: number }[]>();
-  for (const r of results) regs.set(r.registration_id, [...(regs.get(r.registration_id) || []), { id: r.id, cost: costOf(s, tmap, [{ ...toIn(r), helper: false }]).total, sum: r.reg_sum }]);
-  return [...regs.values()].filter(ps => ps.reduce((a, p) => a + p.cost, 0) === ps[0].sum)
-    .flatMap(ps => ps.map(p => env.DB.prepare('UPDATE registrants SET cost_kept = ? WHERE id = ?').bind(p.cost, p.id)));
+  const [s, types] = await Promise.all([loadRegSettings(env, con), typesOf(env, con)]), tmap = new Map(types.map(t => [t.id, t])), regs = new Map<string, typeof results>();
+  for (const r of results) regs.set(r.registration_id, [...(regs.get(r.registration_id) || []), r]);
+  // je Anmeldung zusammen rechnen: Ein fester Rabatt für den Zahlungsweg gilt nur einmal
+  return [...regs.values()].flatMap(ps => { const each = costOf(s, tmap, ps.map(toIn)).each;
+    return each.reduce((a, x) => a + x, 0) !== ps[0].reg_sum ? [] : ps.map((p, k) => env.DB.prepare('UPDATE registrants SET cost_kept = ? WHERE id = ?').bind(each[k], p.id)); });
 }
 async function doSensitive(env: Env, con: ConRow) {
   await env.DB.batch([

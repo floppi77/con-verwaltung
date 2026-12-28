@@ -61,6 +61,9 @@
 .vw-crumb{display:none}
 .vw-sec{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .vw-sec h3{margin:0;font-size:16px}
+/* Felder beim Tisch eröffnen: Gruppen am PC nebeneinander, am Handy untereinander */
+.tf-groups{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:22px 24px;align-items:start}
+.tf-group{align-content:start}
 /* Warnungen: feste Signalfarbe, auch bei Farbschemen mit grüner oder blauer Zweitfarbe */
 .warn{background:var(--warn-soft);color:var(--text);border-radius:12px;padding:10px 14px;font-size:14px;line-height:1.45}
 .warn ul,.okbox ul{margin:4px 0 0;padding-left:18px}
@@ -929,6 +932,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 
 /* Zahlungswege (Texte): je Weg ein Schalter, darunter seine Felder */
 .pay-ways .way{border:1px solid var(--border);border-radius:14px;padding:4px 14px}.pay-ways .way.on{border-color:var(--border-strong)}.pay-ways .way-b{padding:4px 0 14px}.pay-ways .way .pay-acc{margin:0}
+.way-dis{display:flex;gap:8px;max-width:240px}.way-dis>input{flex:1 1 90px;min-width:0}.way-dis>select{width:auto;flex:none}
 .way-o{display:grid;gap:6px;justify-items:end;padding-bottom:12px;border-bottom:1px solid var(--border)}.way-o .cols{width:100%}
 /* Verbrauch (Einstellungen › System): Balken für heute, Säulen für 7 Tage */
 .vb-head,.vb-top,.vb-sub{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;justify-content:space-between}.vb-head{align-items:center}.vb-head .btn{margin-left:auto}
@@ -1015,3 +1019,44 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .nl-msg{margin:0;font-size:13px;line-height:1.45}
 .nl-msg:not(.warn){color:var(--muted)}
 @media (prefers-reduced-motion:no-preference){.nl-btn .spin{animation:nl-spin .8s linear infinite}@keyframes nl-spin{to{transform:rotate(360deg)}}}
+/* Rechnungen › Preise nach Leistungen aufteilen */
+.sp-stay{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;padding-top:14px;border-top:1px solid var(--border)}
+.sp-stay h4,.sp-sum h5{margin:0;font-size:15px}.sp-sum h5{font-size:14px;margin-bottom:8px}
+.sp-leg{margin:0;min-width:0;padding:10px 14px 14px;border:1px solid var(--border);border-radius:12px}
+.sp-leg>legend{padding:0 6px;font-weight:700;font-size:14px}.sp-leg>*+.sp-two,.sp-leg>.f+.sp-two{margin-top:12px}
+.sp-two{display:flex;flex-wrap:wrap;gap:12px}.sp-two>.f{flex:1 1 170px;min-width:0;margin:0}
+.mg{width:100%;max-width:520px;border-collapse:collapse;font-size:14px}.mg th,.mg td{padding:7px 4px;text-align:right;font-variant-numeric:tabular-nums}.mg tbody th{text-align:left;font-weight:400;overflow-wrap:anywhere}.mg tbody tr{border-top:1px solid var(--border)}.mg .mg-sum>*{font-weight:700}
+.sv-exs{display:flex;flex-wrap:wrap;gap:10px}.sv-ex{flex:1 1 240px;min-width:0;padding:10px 12px;border-radius:12px;background:var(--surface-2);font-size:14px}
+.sv-h,.sv-l{display:flex;gap:10px;justify-content:space-between}.sv-h{margin-bottom:6px}.sv-l>:first-child,.sv-h>:first-child{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.sv-l>span:last-child,.sv-h>b:last-child{flex:none;min-width:64px;text-align:right;font-variant-numeric:tabular-nums}.sv-r{flex:none;color:var(--muted)}
+.sp-leg>summary{font-weight:700;font-size:14px;cursor:pointer;min-height:28px;display:flex;align-items:center}.sp-leg>summary::before{content:'+';width:18px;font-size:18px}.sp-leg[open]>summary::before{content:'–'}details.sp-leg:not([open]){padding-bottom:10px}
+
+/* Fenster „Foto zuschneiden“ (zuschnitt.js): Bühne oben, Knöpfe darunter; im flachen Querformat daneben */
+.zs-dlg{width:min(900px,calc(100vw - 16px));height:min(900px,calc(100vh - 16px));height:min(900px,calc(100dvh - 16px));max-width:none;max-height:none;overflow:hidden}
+.zs-wrap{display:flex;flex-direction:column;height:100%}
+.zs-stage{flex:1;min-height:120px;min-width:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:var(--surface-2);touch-action:none;user-select:none;-webkit-user-select:none}
+.zs-pic{position:relative;flex:none}
+.zs-pic canvas{display:block;width:100%;height:100%}
+.zs-clip{position:absolute;inset:0;overflow:hidden;pointer-events:none}
+.zs-shade{position:absolute;box-shadow:0 0 0 4000px rgb(0 0 0/.55)}
+.zs-frame{position:absolute;outline:2px solid var(--mark);box-shadow:0 0 0 3px rgb(255 255 255/.85)}
+.zs-move{position:absolute;inset:0;width:100%;padding:0;border:0;background:transparent;cursor:move;touch-action:none}
+.zs-h{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;padding:0;border:0;background:transparent;touch-action:none;cursor:pointer}
+.zs-h::after{content:'';position:absolute;inset:13px;border-radius:50%;background:var(--mark);border:2px solid #fff;box-shadow:0 0 4px rgb(0 0 0/.6)}
+.zs-edge::after{inset:16px}
+.zs-h:focus-visible,.zs-move:focus-visible{outline:3px solid var(--mark);outline-offset:-3px}
+.zs-side{display:flex;flex-direction:column;min-height:0;max-height:65%}
+.zs-tools{display:grid;gap:8px;padding:10px 12px;overflow-y:auto;min-height:0}
+.zs-row{display:flex;gap:8px;flex-wrap:wrap}
+.zs-row .btn{flex:1 1 130px;white-space:normal;line-height:1.2}
+.zs-tilt{display:grid;gap:2px;font-size:14px}
+.zs-tilt input{width:100%;min-height:32px;accent-color:var(--mark)}
+.zs-done{flex:none;padding:10px 12px;border-top:1px solid var(--border)}
+@media (min-width:760px){.zs-wrap{flex-direction:row}.zs-side{width:330px;flex:none;max-height:none;justify-content:space-between}}
+@media (orientation:landscape) and (max-height:560px){
+  .zs-wrap{flex-direction:row}
+  .zs-side{width:min(300px,45%);flex:none;max-height:none;justify-content:space-between}
+  .zs-tools{gap:6px;padding:8px 10px}
+  .zs-done{padding:8px 10px}
+  .zs-row .btn{flex-basis:110px;padding:0 8px}
+}

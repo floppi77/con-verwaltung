@@ -2,6 +2,31 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.95.0 – 28. Dezember 2026
+
+### Neu
+
+- **Übernachtung:** Cons ohne eigene Zimmer: „Jeder kümmert sich selbst darum“, alle melden sich nur für Tage an.
+- **Plätze:** Statt aus den Zimmern zählt auf Wunsch eine eingetragene Gesamtzahl, solange die Zimmer noch nicht feststehen.
+- **Kartenzahlung:** Neuer Zahlungsweg über den Zahlungslink eines Anbieters; bei Stripe mit Betrag und Anmeldenummer.
+- **Rabatt je Zahlungsweg:** In Prozent oder als fester Betrag; die Anmeldung fragt dann, wie jemand bezahlen möchte.
+- **Steuersätze je Leistung:** Zimmer, Speisen, Getränke, Programm und eine eigene Leistung lassen sich auf Rechnungen getrennt versteuern.
+- **Margenbesteuerung:** Für eingekaufte Zimmer und Essen in Deutschland und Österreich, mit Pflichthinweis auf der Rechnung.
+- **Abrechnung der Marge:** Vergleicht geplante und tatsächliche Einkaufskosten, auch als Tabelle in den Daten fürs Finanzamt.
+- **Belege:** Bonfotos lassen sich zuschneiden und drehen, die App schlägt den Ausschnitt vor und verkleinert große Fotos.
+- **Raumplan:** Auch Raumfotos lassen sich beim Hochladen zuschneiden und drehen.
+- **Meldungen:** Orga und Admins bekommen auf Wunsch eine Push-Nachricht, je Gerät einschaltbar unter „Meldungen“.
+
+### Behoben
+
+- **Übernachtung & Zimmer:** Die Seite warnt, wenn es ohne Zimmer 0 Plätze gibt. Gäste sehen dann keine Übernachtung mehr, die nicht zu haben ist.
+
+### Sonstiges
+
+- **Felder beim Tisch eröffnen:** Nach Ort, Dauer, Partie, Regeln und eigenen Feldern geordnet, nichts mehr unter „Selten gebraucht“.
+
+<br>
+
 ## 0.94.1 – 27. Dezember 2026
 
 ### Behoben

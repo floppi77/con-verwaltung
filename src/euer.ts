@@ -13,19 +13,25 @@ import type { Env } from './env';
 import { type Category, type ConInfo, type Flow, moneyFlows } from './geldfluss';
 import { ApiError, json } from './http';
 import { spanOf } from './guv';
+import { rememberMargin } from './marge';
 import { type Lang, t } from './i18n/i18n';
 import { categories } from './module/ausgaben/records';
-import { type PersonRow, costOf, toIn, typesOf } from './module/anmeldung/signup';
+import { type PersonRow, billOf, costOf, toIn, typesOf } from './module/anmeldung/signup';
+import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, byRate, coverOf, hasSplit, ratesIn, scaled, travelOf } from './module/rechnung/leistung';
 import { loadRegSettings } from './module/anmeldung/registration';
 
-/** Steuersatz in Prozent, null = ohne Umsatzsteuer, 'offen' = nicht sicher zu bestimmen. */
-export type Rate = number | null | 'offen';
+/**
+ * Steuersatz in Prozent, null = ohne Umsatzsteuer, 'offen' = nicht sicher zu bestimmen.
+ * Margenbesteuerung: 'reise' = Teil des Reisepreises, den der Einkauf deckt (ohne Steuer), 'marge:19' = die Marge, in der 19 % stecken.
+ */
+export type Rate = number | null | 'offen' | typeof TRAVEL | `marge:${number}`;
+export const marginRate = (r: Rate): number | null => typeof r === 'string' && r.startsWith('marge:') ? Number(r.slice(6)) : null;
 export interface TaxGroup { rate: Rate; gross: number; tax?: number }
 export interface TaxPart { rate: Rate; gross: number; net: number; tax: number }
-interface TaxCfg { mode: 'none' | 'rate'; rate?: number; night?: number | null; day?: number | null }
+interface TaxCfg { mode: 'none' | 'rate' | 'margin'; rate?: number; night?: number | null; day?: number | null; split?: TaxSplit | null; margin?: MarginCfg | null }
 
 /** Enthaltene Steuer, gerundet wie auf der Rechnung: Netto kaufmännisch gerundet, Steuer = Brutto − Netto. */
-export const taxIn = (gross: number, rate: Rate) => typeof rate === 'number' ? gross - Math.round(gross * 100 / (100 + rate)) : 0;
+export const taxIn = (gross: number, rate: Rate) => { const r = typeof rate === 'number' ? rate : marginRate(rate); return r ? gross - Math.round(gross * 100 / (100 + r)) : 0; };
 /** Verteilung, wenn von der ganzen Anmeldung `paid` Cent bezahlt sind. */
 export function stand(groups: TaxGroup[], paid: number): TaxPart[] {
   const total = groups.reduce((a, g) => a + g.gross, 0);
@@ -44,26 +50,34 @@ export function split(groups: TaxGroup[], before: number, after: number): TaxPar
 }
 
 const parse = <T>(s: string | null | undefined, or: T): T => { try { return s ? JSON.parse(s) as T : or; } catch { return or; } };
-const ratesOf = (c: TaxCfg) => c.mode !== 'rate' ? [null] : [...new Set([c.night ?? c.rate!, c.day ?? c.rate!])];
+const asRates = (c: TaxCfg): Rates => ({ taxRate: c.rate!, nightRate: c.night, dayRate: c.day, split: c.split, margin: c.mode === 'margin' ? c.margin : null });
+/** Reiseleistung → gedeckter Teil und Marge; alles andere bleibt. */
+const margeParts = (rate: number, price: number, cover: number): TaxGroup[] => [{ rate: TRAVEL as Rate, gross: cover }, { rate: `marge:${rate}` as Rate, gross: price - cover }].filter(x => x.gross);
+const ratesOf = (c: TaxCfg): Rate[] => c.mode === 'none' ? [null] : ratesIn(asRates(c));
+/** Einstellungen zur Steuer einer Con (aus geldfluss.ts, TAX_SQL) → Rechensätze; null ohne Margenbesteuerung. */
+export const marginRates = (tax: string | null): Rates | null => { const c = parse<TaxCfg | null>(tax, null); return c?.mode === 'margin' && c.margin ? asRates(c) : null; };
 
 /** Für jede Anmeldung mit Zahlungen: ihre Steuersätze mit Beträgen. */
 async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo[]): Promise<{ of: Map<string, TaxGroup[]>; numbers: Map<string, string[]> }> {
   const pays = flows.filter(f => f.kind !== 'cost') as Extract<Flow, { kind: 'pay' | 'refund' }>[], of = new Map<string, TaxGroup[]>(), numbers = new Map<string, string[]>();
   const { results: inv } = await env.DB.prepare(`SELECT COALESCE(registration_id, advance_for) AS reg, number, json_extract(data, '$.phase') AS phase, json_extract(data, '$.taxMode') AS mode, json_extract(data, '$.taxRate') AS rate,
-      json_extract(data, '$.groups') AS groups, json_extract(data, '$.gross') AS gross, json_extract(data, '$.tax') AS tax FROM invoices
+      json_extract(data, '$.groups') AS groups, json_extract(data, '$.gross') AS gross, json_extract(data, '$.tax') AS tax, json_extract(data, '$.margin') AS margin FROM invoices
     WHERE kind = 'invoice' AND cancelled_by IS NULL AND COALESCE(registration_id, advance_for) IS NOT NULL ORDER BY issued_ms, seq`)
-    .all<{ reg: string; number: string; phase: string | null; mode: string; rate: number; groups: string | null; gross: number; tax: number }>();
+    .all<{ reg: string; number: string; phase: string | null; mode: string; rate: number; groups: string | null; gross: number; tax: number; margin: string | null }>();
   const byReg = new Map<string, typeof inv>(); for (const i of inv) byReg.set(i.reg, [...(byReg.get(i.reg) || []), i]);
   const cfg = new Map([...past, ...cons].map(c => [c.id, parse<TaxCfg | null>(c.tax, null)])), exist = new Set(cons.map(c => c.id));
-  const anyRate = [...cfg.values()].some(c => c?.mode === 'rate') || inv.some(i => i.mode === 'rate');
+  const anyRate = [...cfg.values()].some(c => c && c.mode !== 'none') || inv.some(i => i.mode === 'rate' || i.margin);
   const kept = new Map((await env.DB.prepare('SELECT id, groups FROM payment_tax').all<{ id: string; groups: string }>()).results.map(x => [x.id, parse<TaxGroup[]>(x.groups, [])]));
   const mixed = new Map<string, Set<string>>(); // Con → Anmeldungen, deren Aufteilung auf zwei Sätze berechnet werden muss
   for (const p of pays) {
     if (of.has(p.id) || mixed.get(p.con)?.has(p.id)) continue;
     const own = byReg.get(p.id) || []; if (own.length) numbers.set(p.id, own.map(i => i.number));
     const merged = new Map<Rate, TaxGroup>();
-    for (const i of own) for (const g of parse<TaxGroup[] | null>(i.groups, null) ?? [{ rate: i.mode === 'rate' ? i.rate : null, gross: i.gross, tax: i.tax }]) {
-      const m = merged.get(g.rate) || { rate: g.rate, gross: 0, tax: 0 }; m.gross += g.gross; m.tax! += g.tax || 0; merged.set(g.rate, m);
+    for (const i of own) for (const x of parse<TaxGroup[] | null>(i.groups, null) ?? [{ rate: i.mode === 'rate' ? i.rate : null, gross: i.gross, tax: i.tax }]) {
+      const mg = x.rate === null ? parse<{ rate: number; cover: number } | null>(i.margin, null) : null;
+      for (const g of mg ? margeParts(mg.rate, x.gross, mg.cover) : [x]) { // in der Marge steckt die Steuer, auf der Rechnung steht sie nicht
+        const m: TaxGroup = merged.get(g.rate) || { rate: g.rate, gross: 0, ...(mg ? {} : { tax: 0 }) }; m.gross += g.gross; if (!mg) m.tax! += g.tax || 0; merged.set(g.rate, m);
+      }
     }
     if (own.some(i => i.phase !== 'advance')) { of.set(p.id, [...merged.values()]); continue; }
     // Keine (vollständige) Rechnung: Einstellungen der Con
@@ -74,23 +88,30 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
     else if (merged.size) of.set(p.id, [...merged.values()].map(({ rate, gross }) => ({ rate, gross }))); // nur Anzahlungsrechnung da: ihr Verhältnis
     else of.set(p.id, [{ rate: rates || anyRate ? 'offen' : null, gross: 0 }]); // Con gelöscht; hat nie jemand Umsatzsteuer ausgewiesen, war es ohne
   }
-  for (const [id, regs] of mixed) { // Übernachtung und Tagesgast mit verschiedenen Sätzen: aus den Kostenzeilen, wie auf der Rechnung
-    const con = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(id).first<ConRow>())!, c = cfg.get(id)!;
+  for (const [id, regs] of mixed) { // mehrere Sätze (Übernachtung/Tagesgast oder nach Leistung): aus den Kostenzeilen, wie auf der Rechnung
+    const con = (await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(id).first<ConRow>())!, c = asRates(cfg.get(id)!);
     const [s, types, people, amounts] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
       env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(id).all<PersonRow & { registration_id: string }>(),
       env.DB.prepare('SELECT id, amount, amount_override FROM registrations WHERE con_id = ?').bind(id).all<{ id: string; amount: number; amount_override: number | null }>()]);
     const tmap = new Map(types.map(t => [t.id, t])), byR = new Map<string, PersonRow[]>(); for (const p of people.results) byR.set(p.registration_id, [...(byR.get(p.registration_id) || []), p]);
     for (const r of amounts.results) if (regs.has(r.id)) {
-      const persons = (byR.get(r.id) || []).map(toIn), cost = costOf(s, tmap, persons), sums = new Map<Rate, number>();
-      persons.forEach((p, i) => { const rate = (p.stay === 'night' ? c.night : c.day) ?? c.rate!; for (const l of cost.lines[i]) sums.set(rate, (sums.get(rate) || 0) + l.sum); });
+      const persons = (byR.get(r.id) || []).map(toIn), cost = costOf(s, tmap, persons), bills = persons.map((p, i) => billOf(s, tmap, p, cost.lines[i])), sums = byRate(c, bills);
+      if (c.margin) {
+        const amount = r.amount_override ?? r.amount, x = travelOf(c, bills, amount), price = x.byRate.get(TRAVEL) || 0;
+        if (amount <= 0 || (c.margin.own && bills.some(b => b.kept && b.lines.length && !b.base.length))) of.set(r.id, [{ rate: 'offen', gross: 0 }]);
+        else of.set(r.id, [...x.byRate].flatMap(([rate, gross]) => rate === TRAVEL ? margeParts(c.margin!.rate, price, coverOf(x.trips)) : [{ rate: rate as Rate, gross }])); // Reihenfolge wie auf der Rechnung
+        continue;
+      }
       const exact = r.amount_override === null && cost.total === r.amount && cost.total > 0; // Betrag von Hand geändert oder Preise seither anders: nicht sicher
-      of.set(r.id, sums.size === 1 ? [{ rate: [...sums.keys()][0], gross: 0 }] : exact ? [...sums].map(([rate, gross]) => ({ rate, gross })) : [{ rate: 'offen', gross: 0 }]);
+      const lost = hasSplit(c) && bills.some(b => b.kept && b.lines.length && !b.base.length); // Preis nicht mehr bekannt: Anteile unklar
+      const share = !exact && hasSplit(c) ? scaled(c, bills, r.amount_override ?? r.amount) : []; // mit Aufteilung gilt ihr Verhältnis, auch auf der Rechnung
+      of.set(r.id, lost ? [{ rate: 'offen', gross: 0 }] : sums.size === 1 ? [{ rate: [...sums.keys()][0], gross: 0 }] : exact ? [...sums].map(([rate, gross]) => ({ rate, gross })) : share.length ? share : [{ rate: 'offen', gross: 0 }]);
     }
   }
   return { of, numbers };
 }
 
-/** Con mit zwei Steuersätzen (Übernachtung und Tagesgast)? Nur dann muss die Aufteilung einzelner Zahlungen festgehalten werden. */
+/** Con mit mehreren Steuersätzen (Übernachtung und Tagesgast oder nach Leistung)? Nur dann muss die Aufteilung einzelner Zahlungen festgehalten werden. */
 const twoRates = (con: ConInfo | undefined) => { const c = parse<TaxCfg | null>(con?.tax, null); return !!c && ratesOf(c).length > 1; };
 async function splitsOf(env: Env, conId: string, regId: string | null) {
   const { flows, cons, past } = await moneyFlows(env);
@@ -106,6 +127,7 @@ export async function rememberSplit(env: Env, con: Pick<ConRow, 'id' | 'slug'>, 
     const rows = await splitsOf(env, con.id, regId);
     if (rows.length) await env.DB.prepare(`INSERT INTO payment_tax (id, con_id, groups) SELECT json_extract(value, '$[0]'), ?1, json_extract(value, '$[1]') FROM json_each(?2) WHERE 1
       ON CONFLICT(id) DO UPDATE SET groups = excluded.groups`).bind(con.id, JSON.stringify(rows.map(([id, g]) => [id, JSON.stringify(g)]))).run();
+    await rememberMargin(env, con.id, regId);
   } catch (e) { console.error('Steueraufteilung', con.slug, e); }
 }
 
@@ -138,7 +160,7 @@ export function euerOf(rows: Entry[]): Euer {
     const g = inc.get(r.rate) || { rate: r.rate, net: 0, tax: 0, gross: 0 }; g.net += r.net; g.tax += r.tax; g.gross += r.gross; inc.set(r.rate, g);
     if (r.rate === null) untaxed.add(r.con);
   }
-  const rank = (r: Rate) => r === 'offen' ? -2 : r === null ? -1 : r, income = [...inc.values()].sort((a, b) => rank(b.rate) - rank(a.rate));
+  const rank = (r: Rate) => r === 'offen' ? -3 : r === null ? -2 : r === TRAVEL ? -1 : typeof r === 'number' ? r : marginRate(r)! - .5, income = [...inc.values()].sort((a, b) => rank(b.rate) - rank(a.rate));
   const costs = [...cost].map(([category, net]) => ({ category, net })).sort((a, b) => b.net - a.net), sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
   const incomeNet = sum(income.map(x => x.net)), vatIn = sum(income.map(x => x.tax)), costNet = sum(costs.map(x => x.net));
   return { income, incomeNet, vatIn, incomeSum: incomeNet + vatIn, costs, costNet, vatPaid, vatOffice, costSum: costNet + vatPaid + vatOffice,
@@ -159,7 +181,7 @@ const KIND = { pay: 'Einnahme', refund: 'Rückzahlung', cost: 'Ausgabe' }, KIND_
 /** Deutsch: Strichpunkt und Dezimalkomma; Englisch: Komma und Dezimalpunkt. */
 export function journalCsv(rows: Entry[], currency: string, sample: boolean, lang: Lang = 'de') {
   const de = lang === 'de', dec = de ? ',' : '.', kinds = de ? KIND : KIND_EN;
-  const rate = (r: Rate) => r === 'offen' ? (de ? 'ungeklärt' : 'unclear') : r === null ? '' : String(r).replace('.', dec); // i18n-ok: beide Sprachen hier
+  const rate = (r: Rate) => r === 'offen' ? (de ? 'ungeklärt' : 'unclear') : r === null ? '' : r === TRAVEL ? (de ? 'Reiseleistung (Einkauf)' : 'Travel service (cost)') : typeof r === 'number' ? String(r).replace('.', dec) : (de ? 'Marge ' : 'Margin ') + String(marginRate(r)).replace('.', dec); // i18n-ok: beide Sprachen hier
   const head = de ? ['Nr.', 'Datum', 'Art', 'Con', 'Beleg', 'Name', 'Kategorie', 'Rechnung', 'Steuersatz (%)', 'Netto', 'Umsatzsteuer', 'Brutto', 'Währung'] // i18n-ok: beide Sprachen hier
     : ['No.', 'Date', 'Type', 'Convention', 'Reference', 'Name', 'Category', 'Invoice', 'VAT rate (%)', 'Net', 'VAT', 'Gross', 'Currency'];
   const list = rows.map((r, i) => [String(i + 1), de ? r.day.split('-').reverse().join('.') : r.day, kinds[r.kind], r.con, r.ref, r.name, r.category ? categories[r.category][de ? 0 : 1] : de ? 'Teilnahmebeitrag' : 'Participation fee', r.invoices.join(', '), rate(r.rate), eur(r.net, dec), eur(r.tax, dec), eur(r.gross, dec), currency]); // i18n-ok: beide Sprachen hier
@@ -188,7 +210,7 @@ export async function saveDatev(env: Env, b: Record<string, unknown>) {
   const account = (v: unknown, what: string) => { const t = digits(v); if (t && (!new RegExp('^\\d{' + length + '}$').test(t) || !Number(t))) throw new ApiError(400, what + ': Das Konto muss genau ' + length + ' Ziffern haben.'); return t; };
   const obj = (v: unknown) => (v && typeof v === 'object' ? v : {}) as Record<string, unknown>, income: DatevCfg['income'] = {}, costs: DatevCfg['costs'] = {};
   const bank = account(b.bank, 'Bankkonto');
-  for (const [k, v] of Object.entries(obj(b.income)).slice(0, 20)) if (/^(ohne|offen|\d{1,2}(\.\d{1,4})?)$/.test(k)) { const a = account(v, 'Teilnahmebeiträge'); if (a) income[k] = a; }
+  for (const [k, v] of Object.entries(obj(b.income)).slice(0, 20)) if (/^(ohne|offen|reise|(marge:)?\d{1,2}(\.\d{1,4})?)$/.test(k)) { const a = account(v, 'Teilnahmebeiträge'); if (a) income[k] = a; }
   for (const k of Object.keys(categories) as Category[]) { const a = account(obj(b.costs)[k], categories[k][0]); if (a) costs[k] = a; }
   const next: DatevCfg = { consultant, client, length, bank, income, costs };
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(KEY, JSON.stringify(next)).run();
@@ -219,7 +241,7 @@ const quoted = (s: string) => '"' + s + '"', bookText = (s: string) => s.replace
 export function datevMissing(cfg: DatevCfg, rows: Entry[]): string[] {
   const out = new Set<string>(); if (!cfg.consultant) out.add('Beraternummer'); if (!cfg.client) out.add('Mandantennummer'); if (!cfg.bank) out.add('Bankkonto');
   for (const r of rows) if (r.kind === 'cost') { if (!cfg.costs[r.category!]) out.add(categories[r.category!][0]); }
-    else if (!cfg.income[rateKey(r.rate)]) out.add('Teilnahmebeiträge ' + (r.rate === null ? 'ohne Umsatzsteuer' : r.rate === 'offen' ? 'mit ungeklärtem Steuersatz' : 'mit ' + rateText(r.rate as number) + ' %'));
+    else if (!cfg.income[rateKey(r.rate)]) out.add('Teilnahmebeiträge ' + (r.rate === null ? 'ohne Umsatzsteuer' : r.rate === 'offen' ? 'mit ungeklärtem Steuersatz' : r.rate === TRAVEL ? 'aus Reiseleistungen, durch Einkauf gedeckt' : typeof r.rate === 'number' ? 'mit ' + rateText(r.rate) + ' %' : 'aus Reiseleistungen, Marge mit ' + rateText(marginRate(r.rate)!) + ' %'));
   return [...out];
 }
 export function datevText(rows: Entry[], cfg: DatevCfg, from: string, to: string, now = new Date()): string {

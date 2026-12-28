@@ -63,7 +63,7 @@ export async function trashRestore(req: Request, env: Env, con: ConRow, id: stri
     await env.DB.batch([...guard, ...stmts,
       // Zugang zur Pinnwand wieder verbinden (beim Löschen entzogen), nur für bestätigte Anmeldungen
       ...(reg.status === 'confirmed' ? p.filter(x => x.person_id && x.account_id).map(x => env.DB.prepare('UPDATE people SET account_id = ? WHERE id = ? AND account_id = ?').bind(x.account_id, x.person_id, REVOKED)) : []),
-      env.DB.prepare('DELETE FROM payment_tax WHERE id = ?').bind(id),
+      env.DB.prepare('DELETE FROM payment_tax WHERE id = ?').bind(id), env.DB.prepare('DELETE FROM margin_records WHERE id = ?').bind(id),
       env.DB.prepare('DELETE FROM payment_records WHERE id = ?').bind(id), // beim Löschen als Nachweis festgehalten – jetzt zählt wieder die Anmeldung selbst
       env.DB.prepare('DELETE FROM trash WHERE id = ?').bind(id), bump(env, con.id)]);
     return { status: String(reg.status), confirmed: reg.status === 'confirmed', newRef: taken ? Number(reg.ref_no) : null, full };

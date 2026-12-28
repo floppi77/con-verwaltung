@@ -200,7 +200,7 @@ it('Zwei möchten zusammen, die dritte Person ist egal: die beiden bleiben zusam
 
 it('Änderungsmail: nennt, was neu ist (Persönliches ohne Inhalt); ohne Änderung keine Mail', async () => {
   const p = (first: string, g: number, x = {}) => ({ ...toIn({ id: first, first_name: first, last_name: 'Test', nickname: '', email: null, stay: 'night', days: '["2027-01-15"]', lodging_type_id: 't', lodging_id: null, meals: 1, diet: 'normal', allergies: '', roommate_wish: '', person_id: null, checked_in_ms: null, minor: 0, guardian: '' }), roomGroup: g, ...x });
-  const c = { types: new Map(), mealsOn: true, pay: true }, old = [p('Tina', 1), p('Max', 1), p('Lea', 0)], run = (next: any[], note = false, L: 'de' | 'en' = 'de') => ownChanges(old, next, ['a@x.de', 'a@x.de'], note ? ['Bemerkung an die Orga'] : [], c, L);
+  const c = { types: new Map(), mealsOn: true, pay: true, selfStay: false }, old = [p('Tina', 1), p('Max', 1), p('Lea', 0)], run = (next: any[], note = false, L: 'de' | 'en' = 'de') => ownChanges(old, next, ['a@x.de', 'a@x.de'], note ? ['Bemerkung an die Orga'] : [], c, L);
   expect(run(old)).toEqual([]);
   expect(run([p('Tina', 1), p('Max', 1), p('Lea', 2)])).toEqual(['Zimmeraufteilung: Zimmer A: Tina, Max · Zimmer B: Lea']);
   expect(run([p('Tina', 0), p('Max', 0), p('Lea', 0)])).toEqual(['Zimmeraufteilung: egal']);

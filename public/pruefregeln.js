@@ -7,7 +7,7 @@
  */
 import { accountIn, ibanOk, isQrIban, routingOk } from './konto.js';
 import { taxRateIn } from './steuer.js';
-import { wayProblems } from './zahlwege.js';
+import { discountProblems, wayProblems } from './zahlwege.js';
 const p = (key, text, ...args) => ({ key, text, args }), missing = (key, text, ...args) => ({ key, text, args, missing: true });
 /** Während das Jahr getippt wird, steht im Feld z. B. „0002-11-25“ – noch keine Angabe, die sich prüfen lässt. */
 const typed = s => !!s && s >= '2000';
@@ -30,7 +30,8 @@ export function regProblems(s, con = {}) {
       else if (c && s.publicFrom >= c) out.push(p('publicFrom', '„Für alle offen ab“ muss vor dem Anmeldeschluss liegen.'));
     }
   }
-  if (s.maxDayGuests != null && s.maxDayGuests !== '' && !whole(s.maxDayGuests, 0, 5000)) out.push(p('maxDayGuests', 'Tagesgäste pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.'));
+  if (s.maxDayGuests != null && s.maxDayGuests !== '' && !whole(s.maxDayGuests, 0, 5000)) out.push(p('maxDayGuests', s.overnight === false ? 'Plätze pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.' : 'Tagesgäste pro Tag: bitte eine Zahl von 0 bis 5000 oder leer lassen.'));
+  if (s.nightPlaces != null && s.nightPlaces !== '' && !whole(s.nightPlaces, 1, 5000)) out.push(p('nightPlaces', 'Übernachtungsplätze: bitte eine Zahl von 1 bis 5000 oder leer lassen.'));
   if (s.maxWaitlist != null && s.maxWaitlist !== '' && !whole(s.maxWaitlist, 0, 5000)) out.push(p('maxWaitlist', 'Warteliste: bitte eine Zahl von 0 (keine Warteliste) bis 5000 oder leer lassen (unbegrenzt).'));
   if (s.dayGuests === false && s.overnight === false) out.push(p('stay', 'Bitte Tagesgäste, Übernachtung oder beides anbieten.'));
   const iban = String(s.payIban || '').replace(/[\s-]/g, '').toUpperCase(), inText = iban && accountIn(s.paymentText);
@@ -47,7 +48,7 @@ export function regProblems(s, con = {}) {
   if ((iban || acc) && !String(s.payHolder || '').trim()) out.push(missing('payHolder', 'Bitte auch den Kontoinhaber eintragen.'));
   if (s.payBic && !/^[A-Z]{6}[A-Z0-9]{2}([A-Z0-9]{3})?$/i.test(String(s.payBic).replace(/\s/g, ''))) out.push((String(s.payBic).trim().length < 8 ? missing : p)('payBic', 'Der BIC hat 8 oder 11 Zeichen.'));
   if (taxRateIn(s.salesTax) === null) out.push(p('salesTax', 'Sales Tax: bitte einen Satz von 0 bis 25 % angeben (höchstens vier Nachkommastellen).'));
-  if (s.payment !== false) for (const [key, text, open] of wayProblems(s, s.currency)) out.push((open ? missing : p)(key, text));
+  if (s.payment !== false) for (const [key, text, open] of [...wayProblems(s, s.currency), ...discountProblems(s, s.currency)]) out.push((open ? missing : p)(key, text));
   const names = new Set();
   (s.tariffs || []).forEach((t, i) => {
     const label = String(t.label || '').replace(/\s+/g, ' ').trim(), low = label.toLowerCase();

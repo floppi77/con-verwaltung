@@ -216,12 +216,7 @@ export function pinSections(k) {
       field(T('Tische eröffnen ab'), from, T('Vorher kann niemand einen Tisch eröffnen.'), T('leer = sofort')),
       sw(T('Mitspielen nur während der Con'), onOff(d.signupOnlyDuring,
         T('Mitspielen und Warteliste erst ab Beginn bis zum Ende der Con. Wer einen Tisch eröffnet, belegt den eigenen Platz schon vorher; die Orga trägt jederzeit Leute ein.'),
-        T('Mitspielen geht, sobald ein Tisch eröffnet ist – auch schon vor der Con.')), () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; }),
-      // Dauerspiele (über mehrere Tage) gibt es immer – der Schalter regelt nur, wer sie eröffnen darf
-      k.rare('multiDayAll', f.multiDayAll !== true, [sw(T('Dauerspiele für alle'), onOff(f.multiDayAll === true,
-        T('Alle dürfen beim Tisch eröffnen ein Dauerspiel anlegen.'),
-        T('Nur Orga und Admins dürfen Dauerspiele eröffnen.')), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
-      help(T('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'))]));
+        T('Mitspielen geht, sobald ein Tisch eröffnet ist – auch schon vor der Con.')), () => d.signupOnlyDuring, v => { d.signupOnlyDuring = v; }));
   }
   /** Raumpläne zeigen erst etwas mit Tisch-Feld, Räumen und Tischen. Fehlt etwas: Schalter gesperrt (aus) bzw. Hinweis (an). */
   function roomPlanSwitch(f) {
@@ -240,28 +235,40 @@ export function pinSections(k) {
   }
   function tableFieldsCard() {
     const f = cd().tableFields;
-    const rooms = k.mods().raeume !== false, on = [rooms && f.room !== false && T('Raum'), rooms && f.spot === true && T('Tisch'), f.duration !== false && T('Spieldauer'), f.description !== false && T('Hinweise'), f.level === true && T('Schwierigkeit'), f.explains === true && T('Regeln'),
+    const rooms = k.mods().raeume !== false, on = [rooms && f.room !== false && T('Raum'), rooms && f.spot === true && T('Tisch'), rooms && f.roomPlan === true && T('Raumpläne'), f.duration !== false && T('Spieldauer'), f.multiDayAll === true && T('Dauerspiele für alle'), f.level === true && T('Schwierigkeit'), f.description !== false && T('Hinweise'), (f.explains === true || f.explainer === true) && T('Regeln'),
       ...['extra', 'extra2', 'extra3'].map(x => f[x] && f[x].on && f[x].label.trim())].filter(Boolean);
+    // Reihenfolge im Aufbau = sichtbare Reihenfolge (Tastatur und Vorleser)
+    const group = (title, ...kids) => el('div', { class: 'vw-sec tf-group', role: 'group', 'aria-label': title }, el('h4', { class: 'sub-h', text: title }), ...kids);
     return k.foldCard('rt-felder', el('h3', { text: T('Felder beim Tisch eröffnen') }), on.join(', '), { keep: true },
         help(T('Was beim Eröffnen eines Tisches abgefragt und auf den Karten gezeigt wird. Ausgeschaltete Felder verschwinden; bestehende Tische behalten ihre Angaben.')),
-        k.mods().raeume === false ? null : sw(T('Raum'), T('Auswahl aus der Raumliste'), () => f.room, v => { f.room = v; }),
-        k.mods().raeume === false ? null : sw(T('Tisch'), onOff(f.spot === true, T('Auswahl aus der Tischliste; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.'), T('Kein Tisch-Feld beim Eröffnen.')), () => f.spot === true, v => { f.spot = v; }),
-        sw(T('Spieldauer'), T('Aus: alle Partien gelten als ca. 2 Stunden'), () => f.duration, v => { f.duration = v; }),
-        sw(T('Hinweise zur Partie'), T('Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)'), () => f.description, v => { f.description = v; }),
-        k.rare('level', f.level !== true, sw(T('Schwierigkeit'), T('leicht, mittel oder schwer – hilft beim Spielpartner-Finden'), () => f.level === true, v => { f.level = v; })),
-        k.mods().raeume === false ? null : k.rare('roomPlan', f.roomPlan !== true, roomPlanSwitch(f)),
-        sw(T('Ich erkläre die Regeln'), T('Schalter beim Eröffnen; auf der Karte steht „Regeln werden erklärt“. Solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte.'), () => f.explains === true, v => { f.explains = v; }),
-        sw(T('Regelerklärer benötigt'), T('Schalter beim Eröffnen; auf der Karte steht „Regelerklärer benötigt“. Wer die Regeln kennt, trägt sich dort ein (auch ohne mitzuspielen) – dann steht dort „Regeln werden erklärt“ und alle am Tisch bekommen eine Benachrichtigung.'), () => f.explainer === true, v => { f.explainer = v; }),
-        // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
-        [['extra', T('Z. B. „Treffpunkt“ oder „Bitte mitbringen“'), T('z. B. Treffpunkt')], ['extra2', T('Z. B. „Sprache“ oder „Regeln erklärt?“'), T('z. B. Sprache')], ['extra3', T('Z. B. „Level“ oder „Altersempfehlung“'), T('z. B. Level')]].map(([x, sub, ph], i) => {
-          if (!f[x]) f[x] = { on: false, label: '', required: false };
-          if (i && !f[x].on && !(f[i === 1 ? 'extra' : 'extra2'] || {}).on) return []; // Feld 2 und 3 erst, wenn das vorige benutzt wird
-          const nodes = [sw(tf('Eigenes Feld {*}', (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : '')), sub, () => f[x].on, v => { f[x].on = v; }),
-            f[x].on ? el('div', { class: 'sub' },
-              field(T('Beschriftung'), k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph, rule: x })),
-              sw(T('Pflichtfeld'), T('Ohne Angabe lässt sich kein Tisch eröffnen'), () => f[x].required, v => { f[x].required = v; })) : null];
-          return nodes;
-        }).flat());
+        el('div', { class: 'tf-groups' },
+          !rooms ? null : group(T('Ort'),
+            sw(T('Raum'), T('Auswahl aus der Raumliste'), () => f.room, v => { f.room = v; }),
+            sw(T('Tisch'), onOff(f.spot === true, T('Auswahl aus der Tischliste; belegte Tische sind markiert, ein Tisch trägt zur selben Zeit nur eine Partie.'), T('Kein Tisch-Feld beim Eröffnen.')), () => f.spot === true, v => { f.spot = v; }),
+            roomPlanSwitch(f)),
+          group(T('Dauer'),
+            sw(T('Spieldauer'), T('Aus: alle Partien gelten als ca. 2 Stunden'), () => f.duration, v => { f.duration = v; }),
+            // Dauerspiele (über mehrere Tage) gibt es immer – der Schalter regelt nur, wer sie eröffnen darf
+            sw(T('Dauerspiele für alle'), onOff(f.multiDayAll === true,
+              T('Alle dürfen beim Tisch eröffnen ein Dauerspiel anlegen.'),
+              T('Nur Orga und Admins dürfen Dauerspiele eröffnen.')), () => f.multiDayAll === true, v => { f.multiDayAll = v; }),
+            help(T('Dauerspiele laufen über mehrere Tage (z. B. Schnitzeljagd, Kennenlern-Bingo) und stehen an jedem ihrer Tage oben auf der Pinnwand.'))),
+          group(T('Zur Partie'),
+            sw(T('Schwierigkeit'), T('leicht, mittel oder schwer – hilft beim Spielpartner-Finden'), () => f.level === true, v => { f.level = v; }),
+            sw(T('Hinweise zur Partie'), T('Freitext, z. B. „mit Erweiterung“ oder die Beschreibung einer Rollenspielrunde (bis 1500 Zeichen)'), () => f.description, v => { f.description = v; })),
+          group(T('Regeln'),
+            sw(T('Ich erkläre die Regeln'), T('Schalter beim Eröffnen; auf der Karte steht „Regeln werden erklärt“. Solche Tische schlägt „Runde suchen“ zuerst vor, wer eine Regelerklärung möchte.'), () => f.explains === true, v => { f.explains = v; }),
+            sw(T('Regelerklärer benötigt'), T('Schalter beim Eröffnen; auf der Karte steht „Regelerklärer benötigt“. Wer die Regeln kennt, trägt sich dort ein (auch ohne mitzuspielen) – dann steht dort „Regeln werden erklärt“ und alle am Tisch bekommen eine Benachrichtigung.'), () => f.explainer === true, v => { f.explainer = v; })),
+          // drei eigene Felder, jedes einzeln an/aus, mit eigener Beschriftung
+          group(T('Eigene Felder'), ...[['extra', T('Z. B. „Treffpunkt“ oder „Bitte mitbringen“'), T('z. B. Treffpunkt')], ['extra2', T('Z. B. „Sprache“ oder „Regeln erklärt?“'), T('z. B. Sprache')], ['extra3', T('Z. B. „Level“ oder „Altersempfehlung“'), T('z. B. Level')]].map(([x, sub, ph], i) => {
+            if (!f[x]) f[x] = { on: false, label: '', required: false };
+            if (i && !f[x].on && !(f[i === 1 ? 'extra' : 'extra2'] || {}).on) return []; // Feld 2 und 3 erst, wenn das vorige benutzt wird
+            const nodes = [sw(tf('Eigenes Feld {*}', (i + 1) + (f[x].on && f[x].label.trim() ? ': ' + f[x].label.trim() : '')), sub, () => f[x].on, v => { f[x].on = v; }),
+              f[x].on ? el('div', { class: 'sub' },
+                field(T('Beschriftung'), k.text(() => f[x].label, v => { f[x].label = v; }, { max: 20, ph, rule: x })),
+                sw(T('Pflichtfeld'), T('Ohne Angabe lässt sich kein Tisch eröffnen'), () => f[x].required, v => { f[x].required = v; })) : null];
+            return nodes;
+          }).flat())));
   }
   /** Liste der Räume bzw. Tische: Reihenfolge, Umbenennen, Löschen mit Umzug der Partien. */
   function placeCard(kind) {

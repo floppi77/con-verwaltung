@@ -17,7 +17,7 @@ export const KEEP_DAYS = 7;
 export const KEEP_MONTHS = 6;
 const DAY = 864e5, CHUNK = 200;
 /** Nie in der Sicherung: Sitzungen und Sperren, Zugänge der Admins, Protokoll, Zählwerke und die Sicherung selbst. */
-const SKIP = new Set(['d1_migrations', 'backups', 'backup_parts', 'trash', 'erased', 'incidents', 'lockouts', 'sessions', 'account_sessions', 'person_sessions', 'pin_resets',
+const SKIP = new Set(['d1_migrations', 'backups', 'backup_parts', 'trash', 'erased', 'incidents', 'lockouts', 'sessions', 'account_sessions', 'person_sessions', 'staff_push', 'pin_resets',
   'reg_guard', 'demo_outbox', 'data_requests', 'admin', 'admins', 'audit_log',
   // große Dateien: Raumplan-Bilder, Rechnungs-PDFs und Belege
   'room_plans', 'invoice_files', 'expense_files']);

@@ -28,7 +28,7 @@ export const LAND = {
     replyDays: 0,
     withdraw: 'Ein Widerrufsrecht besteht nicht: Es geht um Unterkunft, Verpflegung und Freizeitgestaltung zu einem festen Termin (§ 312g Abs. 2 Nr. 9 BGB).',
     keepYears: 8, keepText: 'In Deutschland sind es für Rechnungen und Belege meist 8 Jahre, für Bücher und Aufzeichnungen 10 Jahre (§ 147 AO).',
-    tax: { name: 'Umsatzsteuer', rate: 19, rates: '19 % allgemein, 7 % für kurzfristige Übernachtungen', small: 'Kleinunternehmer (§ 19 UStG)', smallNote: 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.', smallNoteEn: 'Small business exemption under section 19 German VAT Act.' },
+    tax: { name: 'Umsatzsteuer', rate: 19, rates: '19 % allgemein, 7 % für kurzfristige Übernachtungen und für Speisen (nicht für Getränke)', small: 'Kleinunternehmer (§ 19 UStG)', smallNote: 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.', smallNoteEn: 'Small business exemption under section 19 German VAT Act.' },
     prefix: 'RE-{JJJJ}-', cash: 'Einnahmenüberschussrechnung', datev: true,
     travel: { law: '§§ 651a ff. BGB' },
   },

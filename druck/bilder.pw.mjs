@@ -8,7 +8,7 @@ const NEXT = JSON.parse(fs.readFileSync(path.join(OUT, '../../package.json'), 'u
 const auf = id => p => p.evaluate(x => document.getElementById(x).click(), id), tisch = /Tisch eröffnen|Open a table|Open table/;
 /** Eine Testperson meldet sich an und bekommt die Zusage; zurück kommt die Adresse von „Meine Anmeldung“. */
 const meine = async lang => {
-  const day = (await api(K + 'anmeldung')).con.firstDay, r = await api(K + 'anmeldung', { email: 'anna.' + lang + '@example.invalid', inviteOk: false, persons: [{ firstName: 'Anna', lastName: 'Beispiel', stay: 'day', days: [day] }] });
+  const day = (await api(K + 'anmeldung')).con.firstDay, r = await api(K + 'anmeldung', { email: 'anna.' + lang + '@example.invalid', inviteOk: false, payWay: 'transfer', persons: [{ firstName: 'Anna', lastName: 'Beispiel', stay: 'day', days: [day] }] });
   const x = (await api(K + 'orga/anmeldung/liste?q=Beispiel', undefined, admin())).registrations.find(y => y.ref === r.ref);
   if (!x) throw new Error('Testanmeldung nicht gefunden: ' + r.ref); if (r.status !== 'confirmed') await api(K + 'orga/anmeldung/entscheiden', { ids: [x.id], decision: 'zusage', subject: 'Zusage', body: 'Hallo {Vorname}\n{Zahlung}' }, admin()).catch(e => console.log(e.message));
   return '/c/demo/anmeldung#t=' + r.token;
@@ -75,7 +75,7 @@ const BILDER = [
     for (const [i, first] of ['Tina', 'Max', 'Lea'].entries()) { if (i) await p.locator('button', { hasText: /Begleitperson hinzufügen|companion/ }).first().click(); const x = p.locator('.person').nth(i); await x.locator('[data-k=first]').fill(first); await x.locator('[data-k=last]').fill('Beispiel'); }
     await p.locator('.reg-next').click(); await p.locator('#rooms-card input[value=split]').check(); const s = p.locator('#rooms-card select'); await s.nth(0).selectOption('1'); await s.nth(1).selectOption('1');
     await p.evaluate(() => { document.getElementById('rooms-card').scrollIntoView(); scrollBy(0, -90); }); }],
-  ['h-meine', 'gast', meine, HD, p => p.evaluate(() => { document.querySelector('.pay-ways').closest('.card').scrollIntoView(); scrollBy(0, -70); })],
+  ['h-meine', 'gast', meine, HD, p => p.evaluate(() => { document.querySelector('.pay-ways, .pay').closest('.card').scrollIntoView(); scrollBy(0, -70); })],
   ['h-ankunft', 'admin', V + 'ankunft', HD],
   ['h-kueche', 'gast', kueche, HD],
   ['h-verwaltung', 'admin', '/c/demo/verwaltung', HD],

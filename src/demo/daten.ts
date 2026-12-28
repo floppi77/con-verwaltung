@@ -29,7 +29,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.94.0';
+export const DEMO_DATA_VERSION = '0.95.0';
 
 /** Die Helfer zahlen nichts. Die Con zahlt für sie an die Herberge, die Küche und für die Anreise. */
 async function seedExpenses(add: (sql: string, ...args: unknown[]) => void, conId: string, today: string, now: number, team: string[]) {
@@ -98,7 +98,8 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     boardRules: { text: RULES_DE, contact: 'orga@example.invalid (nur ein Beispiel)' },
     // Rechnungen: in der Demo eingeschaltet, alles ausdrücklich als MUSTER gekennzeichnet (Aussteller siehe unten)
     modules: { rechnung: true, ausgaben: true },
-    rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
+    // Die Aufteilung nach Leistung ruht ohne Umsatzsteuer; wer in der Demo „Mit Umsatzsteuer“ wählt, sieht sie gleich ausgefüllt
+    rechnung: { variant: 'de', taxMode: 'none', taxRate: 19, nightRate: 7, margin: { rate: 19, stay: 2800, meals: 900 }, split: { night: { meals: { kind: 'fixed', amount: 1500, rate: 7, drinks: 3000, drinksRate: 19 } }, day: { meals: { kind: 'fixed', amount: 1200, rate: 7, drinks: 3000, drinksRate: 19 } } }, taxNote: 'MUSTER: Hier stünde z. B. der Hinweis „Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.“', dueDays: 14, auto: 'off',
       intro: 'MUSTER-Rechnung mit erfundenen Daten – bitte nichts überweisen. Vielen Dank für Ihre Anmeldung zur Demo-Con. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:', outro: 'Das ist nur ein Muster, damit du siehst, wie eine Rechnung aussieht.' } };
   add(`INSERT INTO cons (id, slug, name, subtitle, first_day, last_day, start_time, end_time, time_zone, status, settings, created_ms, rev)
        VALUES (?, ?, 'Demo-Con', 'Zum Ausprobieren – wird jede Nacht zurückgesetzt', ?, ?, '15:00', '14:00', ?, 'active', ?, ?, ?)`,
@@ -127,6 +128,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     payHolder: 'Demo-Verein', payIban: 'DE66 0000 0000 0000 0000 42', payBic: '',
     // Nur Adressen, die es nicht geben kann – ein PayPal.Me-Name würde zu einem echten Konto führen
     payPaypal: true, paypalTo: 'kasse@demo-con.invalid', payWero: true, weroTo: 'kasse@demo-con.invalid', payOther: true, otherWays: [{ name: 'Bar vor Ort', info: 'Am Einlass, bitte möglichst passend.' }],
+    wayDiscounts: { transfer: { kind: 'percent' as const, amount: 200 } }, // so fragt die Anmeldung nach der Zahlungsart
     meals: { offered: true, overnight: 'included' as const, dayGuests: 'optional' as const, veg: true, vegan: true },
     prices: { dayGuest: 1000, dayGuestMeals: 2200, night: 0, nightMeals: 0 },
     tariffs: [{ id: 'kind', label: 'Kind 6–13 Jahre', kind: 'percent' as const, amount: 50, per: 'unit' as const, hint: '' },

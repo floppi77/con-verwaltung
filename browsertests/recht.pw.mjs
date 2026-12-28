@@ -47,7 +47,7 @@ test('Rechtliches: Pauschalreise „Ja“ nur mit vollständigen Angaben, Hinwei
 
 test('Englisch: Kosten ohne deutsche Reste, Beträge in englischer Schreibweise', async ({ open }) => {
   const slug = await eigene(), day = (await api('c/' + slug + '/anmeldung')).con.firstDay, r = await api('c/' + slug + '/anmeldung', { email: 'kosten@example.org', inviteOk: false, persons: ['Kai', 'Kim'].map(firstName => ({ firstName, lastName: 'Zahl', stay: 'day', days: [day] })) });
-  const p = await open('gast', '/c/' + slug + '/anmeldung#t=' + r.token, { lang: 'en' }), cost = p.locator('.cost'); await expect(cost).toContainText('Kai: Day guest × 1'); await expect(cost.locator('.sum')).toHaveText(/Total\s*€39\.98/); await expect(cost).not.toContainText(/Tagesgast|,98/);
+  const p = await open('gast', '/c/' + slug + '/anmeldung#t=' + r.token, { lang: 'en' }), cost = p.locator('.cost'); await expect(cost).toContainText('Kai: Participation × 1'); await expect(cost.locator('.sum')).toHaveText(/Total\s*€39\.98/); await expect(cost).not.toContainText(/Tagesgast|,98/);
 });
 
 test('Anmeldung: fehlende Aufsichtsperson fällt schon beim „Weiter“ auf, nicht erst nach dem Absenden', async ({ open }) => {

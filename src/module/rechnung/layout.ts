@@ -21,6 +21,7 @@ export interface Snapshot {
   land?: string;                                           // Land des Veranstalters beim Ausstellen (nur wenn ausdrücklich gewählt)
   addOn?: boolean;                                         // USA: Steuer aufgeschlagen – Einzelpreise und Positionsbeträge sind netto
   groups?: import('./tax').Group[];
+  margin?: { rate: number; cover: number };                // Margenbesteuerung: Die Gruppe ohne Satz ist die Reiseleistung; cover = durch Einkauf gedeckt (nie auf der Rechnung)
   phase?: 'advance' | 'final' | 'regular'; advanceNumber?: string;
   taxPoint?: string; jurisdiction?: string; gbp?: { rate: number; source: string; date: string; amount: number };
   v: 1; currency?: import('../../currency').Currency; variant: Variant; kind: 'invoice' | 'cancellation'; number: string; issueDate: string; // JJJJ-MM-TT in der Zeitzone der Con
@@ -209,6 +210,7 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   y += 4;
   if (s.taxMode === 'rate') {
     if (s.groups?.length) for (const g of s.groups) {
+      if (s.margin && g.rate === null) { sumRow(v === 'de' ? 'Reiseleistungen' : 'Travel services', money(g.gross, v)); continue; }
       const rate = rateText(g.rate ?? 0);
       sumRow(t.net + ' (' + rate + '%)', money(g.net,v));
       sumRow(fill(t.tax,{r:rate}), money(g.tax,v));

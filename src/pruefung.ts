@@ -62,7 +62,7 @@ export async function pruefeCon(env: Env, con: ConRow, regOverride?: RegSettings
 
     // Rechtliches (Verwaltung › Rechtliches)
     if (paid && s.overnight && !s.travel?.status && rules().travel) tip('Noch nicht entschieden, ob die Con eine Pauschalreise ist. Übernachtung und Programm zu einem Gesamtpreis können dazu führen.', 'rechtliches', 'Rechtliches');
-    if (paid && !transferOn(s) && payWays(s, 0).every(w => w.kind !== 'other')) tip('Bezahlen geht nur mit PayPal oder Wero. Nicht alle haben das: Bietet am besten auch Überweisung an. Kosten dürft ihr für einen Zahlungsweg nur verlangen, wenn es auch einen üblichen kostenlosen gibt.', 'zahlung', 'Zahlung');
+    if (paid && !transferOn(s) && payWays(s, 0).every(w => w.kind !== 'other')) tip('Überweisung ist ausgeschaltet. Nicht alle haben PayPal, Wero oder eine passende Karte: Bietet am besten auch Überweisung an.', 'zahlung', 'Zahlung');
     if (paid && !payWayText(s, 'de')) must('Es steht nirgends, wie man bezahlen kann.', 'zahlung', 'Zahlung');
     if (mods.pinnwand && !boardRules(con).text) tip('Es gibt noch keine Regeln für die Pinnwand. Eine Vorlage liegt bereit.', 'rechtliches', 'Rechtliches');
 

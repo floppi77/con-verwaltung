@@ -55,14 +55,14 @@ export function addedTotals(lines: InvLine[], tax: number, amount: number): Grou
   for (const l of lines) { run += l.total; const next = Math.round(tax * run / net); l.net = l.total; l.tax = next - given; given = next; }
   return [{ rate: lines[0].rate ?? null, net, tax, gross: amount }];
 }
-export function manualLines(raw: unknown, amount: number, taxable: boolean): InvLine[] | undefined {
+export function manualLines(raw: unknown, amount: number, taxable: boolean, travel = false): InvLine[] | undefined {
   if (raw == null || (Array.isArray(raw) && !raw.length)) return;
   if (!Array.isArray(raw) || raw.length > 100) throw new ApiError(400,'Ungültige Rechnungspositionen.');
   const lines = raw.map(x => {
     const desc = multiline(x?.desc, 150), qty = Number(x?.qty), unit = Number(x?.unit), rate = optionalRate(x?.rate);
-    if (!desc || !Number.isInteger(qty) || qty < 1 || qty > 10000 || !Number.isSafeInteger(unit) || unit < 1 || unit > 100000000 || (taxable && rate === undefined))
+    if (!desc || !Number.isInteger(qty) || qty < 1 || qty > 10000 || !Number.isSafeInteger(unit) || unit < 1 || unit > 100000000 || (taxable && !travel && rate === undefined))
       throw new ApiError(400,'Ungültige Rechnungspositionen.');
-    return { desc, qty, unit, total: qty * unit, rate: taxable ? rate : null };
+    return { desc, qty, unit, total: qty * unit, rate: taxable ? rate ?? null : null }; // travel: ohne Satz = Reiseleistung
   });
   if (lines.reduce((n,l) => n+l.total,0) !== amount) throw new ApiError(400,'Die Positionen müssen zusammen den Anmeldebetrag ergeben.');
   return lines;

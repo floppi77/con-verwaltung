@@ -2,6 +2,31 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.95.0 – 28 December 2026
+
+### New
+
+- **Overnight stay:** Cons without their own rooms: “Everyone arranges their own”, guests register for days only.
+- **Places:** Instead of the rooms, a total number you enter can count while the rooms are not fixed yet.
+- **Card payment:** New payment option via a provider’s payment link; with Stripe including amount and registration number.
+- **Discount per payment method:** As a percentage or fixed amount; registration then asks how someone would like to pay.
+- **Tax rates per service:** Room, food, drinks, programme and one service of your own can be taxed separately on invoices.
+- **Margin scheme:** For bought-in rooms and food in Germany and Austria, with the required note on the invoice.
+- **Margin statement:** Compares planned and actual purchase costs, also as a table in the data for the tax office.
+- **Receipts:** Photos of receipts can be cropped and rotated, the app suggests the crop and shrinks large photos.
+- **Room plan:** Photos of rooms can also be cropped and rotated when uploading.
+- **Reports:** Organisers and admins can get a push notification, switched on per device under “Reports”.
+
+### Fixed
+
+- **Overnight stay & rooms:** The page warns if there are 0 places without rooms. Guests no longer see an overnight stay that is not available.
+
+### Other
+
+- **Fields when opening a table:** Grouped by place, duration, game, rules and custom fields, nothing under “Rarely used” any more.
+
+<br>
+
 ## 0.94.1 – 27 December 2026
 
 ### Fixed

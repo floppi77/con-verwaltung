@@ -38,6 +38,10 @@ it('Kosten: je Fall ein Preis – ohne, mit (wählbar) oder inkl. Verpflegung (i
   const none: RegSettings = { ...s, meals: { ...s.meals, offered: false } };
   expect(mealRule(none, 'day')).toBe('none');
   expect(registrationCost(none, types, [{ stay: 'day', days: ['a'], meals: true }]).total).toBe(1500);
+  // Ohne eigene Übernachtung: gleiche Beträge, nur heißt die Zeile „Teilnahme“
+  const self = registrationCost({ ...inc, overnight: false }, types, [{ stay: 'day', days: ['a', 'b'], meals: false }]);
+  expect(self.total).toBe(registrationCost(inc, types, [{ stay: 'day', days: ['a', 'b'], meals: false }]).total);
+  expect(self.persons[0][0].label).toBe('Teilnahme inkl. Verpflegung pro Tag');
 });
 
 it('Anmeldung 9a: Einstellungen, Zimmerarten mit Zimmern, nur für die Orga, Vorlage', async () => {
@@ -50,7 +54,7 @@ it('Anmeldung 9a: Einstellungen, Zimmerarten mit Zimmern, nur für die Orga, Vor
   expect(a.settings).toMatchObject({ enabled: false, refPrefix: 'SOMMER26', dayGuests: true, overnight: true });
   expect(a.days).toEqual([day(30), day(31), day(32)]);
   expect(a.nights).toEqual([day(30), day(31)]);
-  expect(a.warnings.join(' ')).toMatch(/keine Zimmerart/);
+  expect(a.warnings.join(' ')).toMatch(/keine Zimmerart.*0 Plätze mit Übernachtung/);
 
   // Einstellungen prüfen
   const base = { enabled: true, opensAt: day(1) + ' 10:00', closesAt: day(20) + ' 23:59', maxDayGuests: 80, infoText: 'Willkommen!\n\nAnreise ab 14 Uhr.',

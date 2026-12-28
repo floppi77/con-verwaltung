@@ -43,7 +43,7 @@ export const MODULE_INFO: ModuleInfo[] = [
   { id: 'anmeldung', area: 'Anmeldung', ic: '📝', title: 'Anmeldung', needs: [],
     desc: 'Anmeldeformular mit Begleitpersonen, Plätzen, Warteliste, Preisen, Zahlung und Stornoregel; Anmeldungen bearbeiten, Ankunft abhaken, Listen und Namensschilder. Aus: Die Con nutzt nur die Pinnwand.' },
   { id: 'zimmer', area: 'Anmeldung', ic: '🛏️', title: 'Übernachtung & Zimmer', needs: ['anmeldung'],
-    desc: 'Anmeldung mit Übernachtung: Zimmerarten, Belegung, Zimmerwahl und Zimmerplan, auf Wunsch automatisch verteilt. Aus: nur Tagesgäste.' },
+    desc: 'Anmeldung mit Übernachtung: Zimmerarten, Belegung, Zimmerwahl und Zimmerplan, auf Wunsch automatisch verteilt. Aus: Jeder kümmert sich selbst um die Übernachtung.' },
   { id: 'zahlung', area: 'Anmeldung', ic: '💶', title: 'Preise & Zahlung', needs: ['anmeldung'],
     desc: 'Preise je Nacht oder Tag, mit und ohne Verpflegung, Tarife (z. B. Kinder, Mitglieder), Zahlungsinfo mit Verwendungszweck und QR-Code, „bezahlt“ abhaken oder mit dem Kontoauszug abgleichen, Stornoregel und Zahlungserinnerung. Aus: Die Teilnahme ist kostenlos – das Konto für die Pinnwand kommt schon mit der Zusage.' },
   { id: 'konten', area: 'Anmeldung', ic: '🪪', title: 'Teilnehmer-Konten', needs: ['anmeldung', 'pinnwand'],

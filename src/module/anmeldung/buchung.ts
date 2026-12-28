@@ -1,3 +1,4 @@
+import { wayIn, wayName } from '../../zahlwege';
 import type { Env } from '../../env';
 import { ApiError, json, readBody } from '../../http';
 import { type ConRow, bump, range, reauthLive, requireOrga } from '../../con';
@@ -78,19 +79,19 @@ function personOf(raw: Record<string, unknown>, i: number, old: PersonIn | undef
 /* ---------- Beschreibung „vorher → jetzt“ ---------- */
 const dayText = (d: string, L: Lang) => new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'short', day: 'numeric', month: L === 'en' ? 'short' : 'numeric', timeZone: 'UTC' });
 /** „Do., 21.1. – So., 24.1. (3 Nächte)“; mit Lücke „Nächte ab Do., 21.1. und Sa., 23.1.“ */
-export function stayText(p: Pick<PersonIn, 'stay' | 'days'>, L: Lang): string {
+export function stayText(p: Pick<PersonIn, 'stay' | 'days'>, L: Lang, selfStay = false): string {
   const days = [...p.days].sort(), list = days.map(d => dayText(d, L));
   const and = list.length > 1 ? list.slice(0, -1).join(', ') + tf(' und ', L) + list[list.length - 1] : list[0] || '';
-  if (p.stay === 'day') return days.length > 2 ? tf('Tagesgast', L) + ' ' + daysText(days, d => dayText(d, L)) : tf('Tagesgast am {*}', L, and);
+  if (p.stay === 'day') return days.length > 2 ? tf(selfStay ? 'Teilnahme' : 'Tagesgast', L) + ' ' + daysText(days, d => dayText(d, L)) : tf(selfStay ? 'Teilnahme am {*}' : 'Tagesgast am {*}', L, and);
   const run = days.every((d, i) => !i || datePlus(days[i - 1], 1) === d);
   return run ? dayText(days[0], L) + ' – ' + dayText(datePlus(days[days.length - 1], 1), L) + ' (' + tf(days.length === 1 ? '{*} Nacht' : '{*} Nächte', L, days.length) + ')' : tf('Nächte ab {*}', L, and);
 }
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const mealText = (p: PersonIn, L: Lang) => p.meals ? tf('mit Essen', L) + (DIET[p.diet] ? ' (' + tf(DIET[p.diet], L) + ')' : '') : tf('ohne Essen', L);
 const nameOf = (p: PersonIn) => p.firstName + ' ' + p.lastName + (p.nickname ? ' (' + p.nickname + ')' : '');
-type Ctx = { types: Map<string, TypeRow>; mealsOn: boolean; pay: boolean };
+type Ctx = { types: Map<string, TypeRow>; mealsOn: boolean; pay: boolean; selfStay: boolean };
 const typeText = (c: Ctx, id: string | null, L: Lang) => (id && c.types.get(id)?.name) || tf('ohne Zimmerart', L);
-export const bookingText = (p: PersonIn, c: Ctx, L: Lang) => [p.stay === 'night' && p.lodgingTypeId ? typeText(c, p.lodgingTypeId, L) : '', stayText(p, L), c.mealsOn ? mealText(p, L) : '', p.helper ? tf(c.pay ? 'als Helfer kostenlos' : 'als Helfer', L) : ''].filter(Boolean).join(', ');
+export const bookingText = (p: PersonIn, c: Ctx, L: Lang) => [p.stay === 'night' && p.lodgingTypeId ? typeText(c, p.lodgingTypeId, L) : '', stayText(p, L, c.selfStay), c.mealsOn ? mealText(p, L) : '', p.helper ? tf(c.pay ? 'als Helfer kostenlos' : 'als Helfer', L) : ''].filter(Boolean).join(', ');
 export function changesOf(old: PersonIn[], next: PersonIn[], mail: [string, string], c: Ctx, L: Lang): string[] {
   const out: string[] = [], byId = new Map(old.map(p => [p.id, p])), kept = new Set(next.map(p => p.id));
   if (mail[0] !== mail[1]) out.push(tf('E-Mail der Anmeldung: {*} → {*}', L, mail[0], mail[1]));
@@ -99,7 +100,7 @@ export function changesOf(old: PersonIn[], next: PersonIn[], mail: [string, stri
     if (!o) { out.push(tf('{*} ist neu dabei: {*}', L, n, bookingText(p, c, L))); continue; }
     if (nameOf(o) !== n) out.push(tf('Name: {*} → {*}', L, nameOf(o), n));
     if ((o.email || '') !== (p.email || '')) out.push(tf('{*} – E-Mail: {*} → {*}', L, n, o.email || '–', p.email || '–'));
-    if (o.stay !== p.stay || !sameDays(o.days, p.days)) out.push(tf('{*} – Aufenthalt: {*} → {*}', L, n, stayText(o, L), stayText(p, L)));
+    if (o.stay !== p.stay || !sameDays(o.days, p.days)) out.push(tf('{*} – Aufenthalt: {*} → {*}', L, n, stayText(o, L, c.selfStay), stayText(p, L, c.selfStay)));
     if (p.stay === 'night' && o.lodgingTypeId !== p.lodgingTypeId) out.push(o.stay === 'night' ? tf('{*} – Zimmerart: {*} → {*}', L, n, typeText(c, o.lodgingTypeId, L), typeText(c, p.lodgingTypeId, L)) : tf('{*} – Zimmerart: {*}', L, n, typeText(c, p.lodgingTypeId, L)));
     if (o.meals !== p.meals || (p.meals && o.diet !== p.diet)) out.push(tf('{*} – Essen: {*} → {*}', L, n, mealText(o, L), mealText(p, L)));
     if (!o.helper !== !p.helper) out.push(tf(p.helper ? (c.pay ? '{*} ist jetzt als Helfer kostenlos dabei' : '{*} ist jetzt als Helfer dabei') : (c.pay ? '{*} zahlt wieder normal (nicht mehr Helfer)' : '{*} ist nicht mehr Helfer'), L, n));
@@ -166,6 +167,8 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     if (new Set(ids).size !== ids.length) fail(400, 'Eine Person steht doppelt in der Anmeldung.');
     const next = raw.map((p, i) => ({ ...personOf(p || {}, i, p?.id ? oldIn.get(String(p.id)) : undefined, s, con, types), id: ids[i] }));
     normalizeRoomGroups(next); // z. B. nur noch eine Übernachtung: keine Zimmeraufteilung mehr
+    const oldWay = old[0]?.payWay || '', way = b.payWay === undefined ? oldWay : wayIn(b.payWay, s, oldWay), wayNew = way !== oldWay;
+    next.forEach(p => { p.payWay = way; });
     const email = b.email === undefined ? reg.email : String(b.email ?? '').trim().toLowerCase();
     if (!EMAIL.test(email) || email.length > 254) fail(400, 'Bitte eine gültige E-Mail-Adresse eingeben.');
     if (email !== reg.email && await env.DB.prepare("SELECT 1 FROM registrations WHERE con_id = ? AND email = ? AND status NOT IN ('cancelled', 'purged') AND id != ?").bind(con.id, email, reg.id).first())
@@ -173,19 +176,20 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
 
     const gone = rows.filter(r => !ids.includes(r.id)), added = next.some(p => !byId.has(p.id!));
     const places = added || gone.length > 0 || next.some(p => !sameBooking(oldIn.get(p.id)!, p));
-    const booking = places || next.some(p => !oldIn.get(p.id)!.helper !== !p.helper), help = { was: !!reg.helper, now: allHelpers(next) };
+    const booking = places || wayNew || next.some(p => !oldIn.get(p.id)!.helper !== !p.helper), help = { was: !!reg.helper, now: allHelpers(next) };
     // Betrag nur neu rechnen, wenn sich Nächte, Tage, Zimmerart, Essen oder Personen ändern (sonst bliebe ein Tippfehler im Namen nicht folgenlos)
-    const sums = places ? costOf(s, types, next) : booking ? helperSums(reg, s, types, next) : { total: reg.amount, waived: reg.waived || 0 }, calc = sums.total;
+    const sums = places || wayNew ? costOf(s, types, next) : booking ? helperSums(reg, s, types, next) : { total: reg.amount, waived: reg.waived || 0 }, calc = sums.total;
     // Von Hand festgelegt bleibt festgelegt – außer es zahlt niemand (mehr)
     const fixed = help.now || help.was ? null : reg.amount_override;
     const payOn = s.payment !== false, before = payOn ? reg.amount_override ?? reg.amount : 0, after = payOn ? fixed ?? calc : 0;
-    const ctx: Ctx = { types, pay: payOn, mealsOn: s.meals.offered || old.some(p => p.meals) };
-    const changes = (l: Lang) => changesOf(old, next, [reg.email, email], ctx, l);
+    const ctx: Ctx = { types, selfStay: !s.overnight, pay: payOn, mealsOn: s.meals.offered || old.some(p => p.meals) };
+    const changes = (l: Lang) => [...changesOf(old, next, [reg.email, email], ctx, l), ...(wayNew ? [oldWay ? tf('Zahlungsart: {*} → {*}', l, wayName(oldWay, l), wayName(way, l)) : tf('Zahlungsart: {*}', l, wayName(way, l))] : [])];
     if (save && !changes('de').length) fail(400, 'Es wurde nichts geändert.');
 
     const warnings: string[] = [], W = (x: string, ...a: (string | number)[]) => warnings.push(tf(x, lang, ...a));
     if (booking && payOn && fixed !== null) W('Der Betrag ist von Hand festgelegt und bleibt {*}.', euroL(fixed, lang));
-    if (payOn && fixed === null && 'drift' in sums && sums.drift) W('Die Preise haben sich seit der Anmeldung geändert – gerechnet wurde mit den jetzigen.');
+    const oldCost = wayNew && !places ? costOf(s, types, old) : null, drift = 'drift' in sums ? sums.drift : !!oldCost && oldCost.total + oldCost.waived !== reg.amount + (reg.waived || 0);
+    if (payOn && fixed === null && drift) W('Die Preise haben sich seit der Anmeldung geändert – gerechnet wurde mit den jetzigen.');
     for (const p of next) if (booking && p.tariffId && !(s.tariffs || []).some(t => t.id === p.tariffId)) W('Den Tarif von {*} gibt es nicht mehr – gerechnet wird mit dem Normalpreis.', nameOf(p));
     // Fürs Zimmer nötig: Teilnehmende müssen es angeben, beim Bearbeiten fällt es sonst niemandem auf
     if (s.askGender !== false) for (const p of next) if (p.stay === 'night' && !p.gender && oldIn.get(p.id)?.stay !== 'night') W('Bei {*} fehlt noch das Geschlecht für die Zimmerverteilung – bitte in der Anmeldung nachtragen.', nameOf(p));

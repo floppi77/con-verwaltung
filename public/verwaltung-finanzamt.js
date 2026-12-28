@@ -23,6 +23,7 @@ export function finanzamtSection(k) {
     try {
       const r = await rootApi('admin/finanzamt', { conId: g.conId }), files = [[r.names.summary, fromBase64(r.pdf)], [r.names.payments, r.paymentsCsv], [r.names.invoices, r.invoicesCsv]];
       const de = r.variant === 'de', archive = [];
+      if (r.marginCsv) files.push([r.marginFile, r.marginCsv]);
       if (r.expensesCsv) files.push([de?'Ausgaben.csv':'Expenses.csv',r.expensesCsv]);
       files.push([de ? 'Positionen.csv' : 'Items.csv', r.positionsCsv], [de ? 'Zahlungsverlauf.csv' : 'Payment-history.csv', r.eventsCsv]);
       let i = 0;

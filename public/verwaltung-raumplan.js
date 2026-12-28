@@ -2,12 +2,14 @@
 // Server: src/module/pinnwand/raumplan.ts. Das Bild verkleinert der Browser vorher (höchstens 1600 Pixel, WebP bzw. JPEG).
 import { sketchButton } from './verwaltung-raumskizze.js';
 import { T, tf } from './verwaltung-i18n.js';
+import { cropDialog } from './zuschnitt.js';
 const MAX_SIDE = 1600, MAX_BYTES = 1_500_000;
 
-/** Bilddatei → verkleinertes WebP/JPEG (neu gezeichnet: Ortsangaben und andere Metadaten aus Fotos fallen dabei weg). */
-async function shrink(file) {
-  if (!/^image\/(jpeg|png|webp|gif|bmp|heic|heif)$/i.test(file.type || '')) throw new Error(T('Bitte ein Bild wählen (JPEG, PNG oder WebP).'));
-  const img = await createImageBitmap(file).catch(() => { throw new Error(T('Dieses Bild kann der Browser nicht öffnen. Bitte als JPEG oder PNG speichern.')); });
+/** Bilddatei → verkleinertes WebP/JPEG (neu gezeichnet: Ortsangaben und andere Metadaten aus Fotos fallen dabei weg). crop: Ergebnis von cropDialog. */
+async function shrink(file, crop) {
+  let img;
+  if (crop.whole) img = await createImageBitmap(file).catch(() => { throw new Error(T('Dieses Bild kann der Browser nicht öffnen. Bitte als JPEG oder PNG speichern.')); });
+  else { img = document.createElement('canvas'); crop.draw(img, Math.min(1, MAX_SIDE / Math.max(crop.width, crop.height))); }
   const f = Math.min(1, MAX_SIDE / Math.max(img.width, img.height));
   const w = Math.max(50, Math.round(img.width * f)), h = Math.max(50, Math.round(img.height * f));
   const c = document.createElement('canvas'); c.width = w; c.height = h;
@@ -34,7 +36,10 @@ export function planEditor(k, room) {
   const pick = btn(r.planRev ? T('Bild ersetzen') : T('Raumplan hochladen'), r.planRev ? 'btn-ghost btn-sm' : 'btn-primary btn-sm', () => { if (r.planSketch && !confirm(tf('Ein hochgeladenes Bild ersetzt die gezeichnete Skizze von „{*}“. Trotzdem ein Bild hochladen?', r.name))) return; file.click(); });
   file.addEventListener('change', () => busy(pick, async () => {
     const f = file.files && file.files[0]; if (!f) return;
-    const s = await shrink(f);
+    file.value = ''; // dieselbe Datei nach „Abbrechen“ noch einmal wählen können
+    if (!/^image\/(jpeg|png|webp|gif|bmp|heic|heif)$/i.test(f.type || '')) throw new Error(T('Bitte ein Bild wählen (JPEG, PNG oder WebP).'));
+    const crop = await cropDialog(el, f); if (!crop) return;
+    const s = await shrink(f, crop);
     await upload(tf('orga/raumplan/bild?raum={*}&w={*}&h={*}', r.id, s.w, s.h), s.blob);
     await reload(); toast(tf('Raumplan für „{*}“ gespeichert.', r.name));
   }));

@@ -57,7 +57,7 @@ export async function privacyValues(env: Env, con: ConRow, s: RegSettings, L: La
     : m.kind === 'mailgun' ? T(m.region === 'us' ? 'Mailgun Technologies Inc. (USA; Data Privacy Framework)' : 'Mailgun Technologies Inc. (Server in der EU)')
     : m.kind === 'smtp' && m.host === 'smtp.protonmail.ch' ? T(['DE', 'AT'].includes(land()) ? 'Proton AG (Schweiz; Angemessenheitsbeschluss der EU-Kommission)' : 'Proton AG (Schweiz)') : ''; // SMTP sonst: Anbieter unbekannt
   // PayPal, Wero, eigene Wege: eigene Verantwortliche. Sitz von PayPal nur nennen, wo er belegt ist (EWR: Luxemburg)
-  const ways = mods.zahlung && s.payment !== false ? payWays(s, 0) : [], services = ways.filter(w => w.kind !== 'other').map(w => w.name + (w.kind === 'paypal' && ['DE', 'AT'].includes(land()) ? ' (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg)' : ''));
+  const ways = mods.zahlung && s.payment !== false ? payWays(s, 0) : [], services = ways.filter(w => w.kind !== 'other').map(w => w.kind === 'card' ? T('Kartenzahlung über {*}', new URL(w.link).hostname) : w.name + (w.kind === 'paypal' && ['DE', 'AT'].includes(land()) ? ' (PayPal (Europe) S.à r.l. et Cie, S.C.A., Luxemburg)' : ''));
   const linked = [...services, ...ways.filter(w => w.kind === 'other' && w.link).map(w => w.name)];
   const auditMonths = Math.round(inst.auditDays / 30.4);
   const stand = s.privacyStand && /^\d{4}-\d{2}$/.test(s.privacyStand) ? s.privacyStand : '';
