@@ -2,6 +2,19 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.97.1 – 28 December 2026
+
+### Fixed
+
+- Invoices: the form with split prices was slow to respond in Safari.
+- Invoice list: names and labels no longer break in the middle of a word in narrow windows.
+
+### Other
+
+- Notes on law and tax now say clearly: all templates and suggestions in the app are legally unchecked, not just the marked ones.
+
+<br>
+
 ## 0.97.0 – 28 December 2026
 
 ### New

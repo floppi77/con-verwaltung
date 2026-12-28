@@ -743,12 +743,13 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 .inv{display:grid;grid-template-columns:minmax(120px,auto) minmax(0,1fr) auto auto;gap:6px 18px;align-items:center;padding:10px 0;border-top:1px solid var(--border)}
 .inv:first-child{border-top:0}
 .inv-no{display:grid}.inv-no small{color:var(--muted);font-size:13px}
-.inv-who{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-width:0;overflow-wrap:anywhere}.inv-tags{display:inline-flex;flex-wrap:wrap;gap:4px}
+.inv-who{display:flex;flex-wrap:wrap;gap:4px 10px;align-items:center;min-width:0;overflow-wrap:anywhere}.inv-tags{display:inline-flex;flex-wrap:wrap;gap:4px}.inv-tags .badge{white-space:nowrap}
 .inv-sum{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .inv.off .inv-sum{color:var(--muted);text-decoration:line-through}
 .inv-acts,.inv-more{display:flex;gap:8px;flex-wrap:wrap}
 .inv-more[hidden]{display:none}
 .inv-more{grid-column:1 / -1;padding:10px;border-radius:12px;background:var(--surface-2)}
+@media (max-width:1180px){.inv{grid-template-columns:minmax(120px,auto) minmax(0,1fr) auto}.inv-acts{grid-column:1 / -1}} /* sonst bleibt neben den Knöpfen kein Platz für den Namen */
 @media (max-width:700px){
   .invs{gap:10px}
   .inv,.inv:first-child{grid-template-columns:minmax(0,1fr) auto;padding:12px 14px;border:1px solid var(--border);border-radius:14px}
@@ -1126,3 +1127,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .rf-sum,.rf-progress{margin:0;font-weight:700}
 .rf-mail input:disabled+span{color:var(--muted)}
 @media (max-width:640px){.rf-cols{grid-template-columns:minmax(0,1fr)}}
+
+/* Rechnungen: einfache Stapel als Blöcke statt als Raster. Safari rechnet jedes Raster im Raster mehrfach durch, bei neun Ebenen hakte jede Eingabe. */
+.rf .vw-sec,.rf .rf-sec,.rf .sp-stay{display:block}
+.rf .vw-sec>*+*,.rf .sp-stay>*+*{margin-top:14px}.rf .rf-sec>*+*{margin-top:12px}

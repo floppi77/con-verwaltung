@@ -2,7 +2,7 @@
 
 Was die App je nach Land anders macht, worauf das beruht und was ihr selbst klären müsst. Stand: 28. Dezember 2026.
 
-> **Keine Rechtsberatung.** Diese Übersicht und alle Vorlagen der App sind unverbindliche Hilfen. Sie wurden an Gesetzestexten und Behördenseiten nachgelesen, aber nicht anwaltlich geprüft. Ob sie zu eurer Veranstaltung passen, entscheidet ihr als Veranstalter. **⚖️ heißt: Hier empfehlen wir eine Rechts- oder Steuerberatung.**
+> **Keine Rechtsberatung.** Diese Übersicht und alle Vorlagen der App sind unverbindliche Hilfen. Sie wurden an Gesetzestexten und Behördenseiten nachgelesen, aber nicht anwaltlich geprüft. Ob sie zu eurer Veranstaltung passen, entscheidet ihr als Veranstalter. **⚖️ heißt: Hier ist eine Rechts- oder Steuerberatung besonders wichtig.** Alles ohne dieses Zeichen ist genauso ungeprüft.
 
 Das Land steht unter *Einstellungen › Land & Recht*. Es gilt für die ganze Instanz und ist unabhängig von der Sprache. Ein Wechsel ändert nie eigene Texte und nie fertige Rechnungen.
 
@@ -127,6 +127,8 @@ Die App erkennt die Spalten vieler Banken selbst. Für Großbritannien und die U
 EU, Schweiz und Großbritannien kennen 14 Gruppen, die App nutzt sie überall. In den USA sind [neun](https://www.law.cornell.edu/uscode/text/21/321) kennzeichnungspflichtig. Schwere Allergien bitte immer direkt absprechen.
 
 ## Offene Punkte für die Beratung ⚖️
+
+Die Tabelle nennt die wichtigsten Fragen und ist nicht vollständig.
 
 | Land | Fragen |
 |---|---|

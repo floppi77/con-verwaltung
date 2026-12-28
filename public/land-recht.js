@@ -62,9 +62,10 @@ export function landRechtSection(kit) {
       field(T('Postanschrift'), ta), el('div', { class: 'actions', style: 'justify-content:flex-start' }, save));
   }
   const points = () => el('div', { class: 'card vw-sec' }, el('h2', { style: 'margin:0;font-size:18px', text: T('⚖️ Bitte rechtlich beraten lassen') }),
-    help(T('Diese Punkte kann die App nicht entscheiden. Klärt sie vor der ersten öffentlichen Con mit einer fachkundigen Person, zum Beispiel über euren Verband, eine Steuerberatung oder eine Anwaltskanzlei.')),
+    el('p', { class: 'note warn', text: T('Alle Vorlagen, Voreinstellungen und Vorschläge der App sind rechtlich ungeprüft, auch zu Themen, die hier nicht stehen. Ob sie für euch passen, müsst ihr selbst prüfen oder fachlich prüfen lassen.') }),
+    help(T('Bei den folgenden Punkten ist eine Beratung besonders wichtig, am besten vor der ersten öffentlichen Con. Ansprechpartner sind zum Beispiel euer Verband, eine Steuerberatung oder eine Anwaltskanzlei.')),
     el('ul', { class: 'law-points' }, punkteFuer(landCode(data.land)).map(p => el('li', null, el('b', { text: T(p.title) }), el('span', { text: T(p.text) })))),
-    el('p', { class: 'help' }, T('Die App ersetzt keine Rechtsberatung.'), ' ',
+    el('p', { class: 'help' }, T('Die Liste ist nicht vollständig. Die App ersetzt keine Rechtsberatung.'), ' ',
       el('a', { href: 'https://github.com/floppi77/con-verwaltung/blob/main/docs/Rechtsraeume.md', target: '_blank', rel: 'noopener', text: T('Alle Regeln mit Quellen') })));
   return { id: 'land', ic: '⚖️', title: 'Land & Recht', sub: 'Welches Recht für Vorlagen, Rechnungen und Hinweise gilt', refresh: () => { data = null; },
     render: () => {

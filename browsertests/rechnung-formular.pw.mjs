@@ -109,3 +109,20 @@ test('Beträge: englisch mit Punkt, deutsch mit Komma, auch im Eingabefeld', asy
     expect((await card.innerText()).match(wrong)?.[0] || '', lang).toBe('');
   }
 });
+
+test('Rechnungsliste: Namen und Knöpfe passen auch in mittlere Fensterbreiten', async ({ open }) => {
+  const p = await open('admin', '/c/demo/verwaltung#rechnung'); await p.locator('.inv').first().waitFor();
+  for (const width of [721, 780, 900, 1000, 1181, 1300]) {
+    await p.setViewportSize({ width, height: 800 }); await p.waitForTimeout(120);
+    const bad = await p.evaluate(() => [...document.querySelectorAll('.inv')].flatMap(row => { const edge = row.closest('.card').getBoundingClientRect().right, name = row.querySelector('.inv-who > span').getBoundingClientRect();
+      return [...(name.height > 60 ? ['Name zerfällt'] : []), ...[...row.querySelectorAll('button')].filter(b => b.offsetParent && b.getBoundingClientRect().right > edge).map(b => 'ragt hinaus: ' + b.textContent)]; }));
+    expect(bad, String(width)).toEqual([]);
+  }
+});
+
+test('Formular bleibt flach: höchstens fünf Raster ineinander (sonst hakt in Safari jede Eingabe)', async ({ open }) => {
+  const { slug, c } = await setup([], []), cfg = (await api(c + 'orga/rechnungen', undefined, admin())).cfg;
+  await api(c + 'orga/rechnungen/einstellungen', { ...cfg, taxMode: 'rate', taxRate: 7, split: { night: { meals: { kind: 'fixed', amount: 1500, rate: 7 } } } }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'); await p.locator('[data-split]').first().waitFor({ state: 'attached' });
+  expect(await p.evaluate(() => Math.max(...[...document.querySelectorAll('[data-split]')].map(x => { let n = 0; for (let e = x.parentElement; e; e = e.parentElement) n += getComputedStyle(e).display.includes('grid'); return n; })))).toBeLessThanOrEqual(5);
+});

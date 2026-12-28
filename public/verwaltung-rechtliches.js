@@ -72,6 +72,6 @@ export function rechtlichesSection(kit) {
   }
   return { id: 'rechtliches', ic: '⚖️', title: T('Rechtliches'), sub: T('Widerruf, Pauschalreise, Regeln für die Pinnwand'),
     render: () => el('div', { class: 'vw-sec' },
-      help(T('Hinweise und Pflichtangaben für das Land des Veranstalters (Einstellungen › Land & Recht). Die App ersetzt keine Rechtsberatung.')),
+      help(T('Vorschläge für das Land des Veranstalters (Einstellungen › Land & Recht). Alles hier ist rechtlich ungeprüft, auch ohne die Kennzeichnung mit der Waage. Die App ersetzt keine Rechtsberatung.')),
       payOn() ? withdrawCard() : null, payOn() ? travelCard() : null, boardCard ? boardCard() : null) };
 }

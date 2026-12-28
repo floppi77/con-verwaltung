@@ -2,6 +2,19 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.97.1 – 28. Dezember 2026
+
+### Behoben
+
+- Rechnungen: Das Formular mit aufgeteilten Preisen reagierte in Safari träge.
+- Rechnungsliste: Namen und Kennzeichen brechen auf schmalen Fenstern nicht mehr mitten im Wort um.
+
+### Sonstiges
+
+- Hinweise zu Recht und Steuern sagen jetzt klar: Alle Vorlagen und Vorschläge der App sind rechtlich ungeprüft, nicht nur die markierten.
+
+<br>
+
 ## 0.97.0 – 28. Dezember 2026
 
 ### Neu

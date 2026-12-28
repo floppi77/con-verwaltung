@@ -43,3 +43,10 @@ test('Betrag 0 €: Kasten rechnet nach, „Bezahlt“ bleibt auch bei langem Ti
   const b = await sw.boundingBox(); await p.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await p.mouse.down(); await p.waitForTimeout(450); await p.mouse.up();
   await expect(sw).toBeChecked(); await expect.poll(async () => !!(await reg()).paidMs).toBe(true); await p.waitForTimeout(600); await expect(sw).toBeChecked();
 });
+
+test('Land & Recht: Hinweis „ungeprüft“ gilt für alles, nicht nur für die Liste', async ({ open }) => {
+  for (const [lang, all, part] of [['de', /Alle Vorlagen, Voreinstellungen und Vorschläge der App sind rechtlich ungeprüft, auch zu Themen, die hier nicht stehen/, 'Die Liste ist nicht vollständig'], ['en', /All templates, defaults and suggestions in the app are legally unchecked/, 'This list is not complete']]) {
+    const p = await open('admin', '/#/einstellungen/land', { lang }), card = p.locator('.card', { has: p.locator('.law-points') });
+    await expect(card.locator('.note.warn')).toHaveText(all); await expect(card).toContainText(part);
+  }
+});

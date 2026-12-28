@@ -114,7 +114,7 @@ export function vorschlaege(x, stand = {}) {
   out.push({ id: 'vorlage', titel: L.page, text: 'Die Vorlage zeigt nur noch die Zeilen, die zu eurer Rechtsform passen.', link: seite });
   const r = rechnungVorgabe(s.land, s.steuer);
   if (r) out.push({ id: 'rechnung', wahl: s.steuer, titel: s.steuer === 'klein' ? 'Rechnungen ohne Steuer' : 'Rechnungen mit Steuer', satz: r.taxRate || 0, cons: stand.cons || [],
-    text: s.steuer === 'klein' ? (L.tax.smallNote ? 'Auf der Rechnung steht der passende Hinweis zur Befreiung.' : 'Auf der Rechnung steht keine Steuer.') : 'Als Vorgabe gilt der allgemeine Satz. Übernachtung und Speisen haben oft einen anderen. Das stellt ihr in jeder Con unter Rechnungen ein.' });
+    text: s.steuer === 'klein' ? (L.tax.smallNote ? 'Auf der Rechnung steht ein Vorschlag für den Hinweis zur Befreiung. Bitte prüfen.' : 'Auf der Rechnung steht keine Steuer.') : 'Als Vorgabe gilt der allgemeine Satz. Übernachtung und Speisen haben oft einen anderen. Das stellt ihr in jeder Con unter Rechnungen ein.' });
   else if (s.steuer === 'frei') out.push({ id: 'rechnung', titel: 'Rechnungen', text: 'Der Grund der Befreiung gehört auf die Rechnung. Tragt ihn in jeder Con unter Rechnungen ein.' });
   else if (s.steuer === 'offen') out.push({ id: 'rechnung', titel: 'Rechnungen', text: 'Klärt den Steuerstatus, bevor ihr die erste Rechnung schreibt. Bis dahin ändert die App hier nichts.' });
   out.push({ id: 'aussteller', titel: 'Name auf Rechnungen', text: f.art === 'person' || f.art === 'gruppe' ? 'Tragt beim Rechnungsaussteller eure vollen Namen ein, nicht nur den Namen der Con.' : 'Tragt beim Rechnungsaussteller den vollständigen Namen mit Rechtsform ein.' });
