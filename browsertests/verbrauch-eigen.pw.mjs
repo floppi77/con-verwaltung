@@ -29,7 +29,7 @@ test('Verbrauch selbst gehostet: eigene Grenzen eintragen, Fehler am Feld, Balke
   await p.goto('/#/einstellungen/verbrauch'); await p.locator('#vb-own summary').click();
   await p.locator('#vb-l-read').fill('5.000.000'); await p.locator('#vb-l-written').fill('viel'); await p.locator('#vb-l-sizeMb').fill('500');
   // Neu zeichnen (anderer Wert im Säulenbild, „Aktualisieren“) verliert keine Eingaben
-  await p.locator('#vb-m-written').focus(); await p.keyboard.press('Space'); await p.locator('#vb-new').click(); await expect(p.locator('#vb-own')).toHaveAttribute('open', ''); await expect(p.locator('#vb-l-read')).toHaveValue('5.000.000');
+  await p.locator('#vb-m-written').focus(); await p.keyboard.press('Space'); await p.locator('#vb-new').click(); await expect(p.locator('#vb-new')).not.toHaveAttribute('aria-busy', 'true'); await expect(p.locator('#vb-own')).toHaveAttribute('open', ''); await expect(p.locator('#vb-l-read')).toHaveValue('5.000.000');
   await p.getByRole('button', { name: 'Speichern' }).click();
   await expect(p.locator('.f:has(#vb-l-written) .f-err')).toContainText('mindestens 1'); await expect(p.locator('#vb-l-written')).toBeFocused();
   expect(sent[0]).toEqual({ period: 'day', limits: { read: '5000000', written: 'viel', requests: '', live: '', sizeMb: '500' } });

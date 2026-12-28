@@ -41,7 +41,8 @@ jobs:
         include:
           - { name: Chrome, engine: chromium, projects: --project=chrome-pc }
           - { name: Safari-Technik PC, engine: webkit, projects: --project=safari-pc }
-          - { name: Safari-Technik iPhone, engine: webkit, projects: --project=safari-iphone --project=safari-iphone-quer }
+          - { name: Safari-Technik iPhone, engine: webkit, projects: --project=safari-iphone }
+          - { name: Safari-Technik iPhone quer, engine: webkit, projects: --project=safari-iphone-quer }
     name: Browser (${{ matrix.name }})
     steps:
       - uses: actions/checkout@v7

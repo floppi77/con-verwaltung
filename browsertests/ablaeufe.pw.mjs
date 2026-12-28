@@ -92,7 +92,7 @@ test('„Update verfügbar“ sehen weder Gäste noch andere Admins', async ({ o
   for (const [role, o] of [['gast', {}], ['person', {}], ['admin', { storage: { 'cv.adminToken': other } }]]) {
     const p = await open(role, '/c/demo', { ...o, newest: '98.0.0' }); let asked = 0; p.on('request', r => { if (/raw\.githubusercontent/.test(r.url())) asked++; });
     // Die Demo verbindet einen neuen Demo-Admin beim ersten Besuch mit seiner Person und lädt dafür selbst neu – trifft das unser Neuladen, gilt ihres
-    await p.reload().catch(e => { if (role !== 'admin' || !/ERR_ABORTED/.test(e.message)) throw e; return p.waitForLoadState(); }); await p.waitForTimeout(1500); await expect(p.locator('#leiste')).toHaveCount(role === 'admin' ? 1 : 0); await expect(p.locator('#ls-up')).toHaveCount(0); expect(asked).toBe(0);
+    await p.reload().catch(e => { if (role !== 'admin' || !/ERR_ABORTED|canceled by policy/.test(e.message)) throw e; return p.waitForLoadState(); }); await p.waitForTimeout(1500); await expect(p.locator('#leiste')).toHaveCount(role === 'admin' ? 1 : 0); await expect(p.locator('#ls-up')).toHaveCount(0); expect(asked).toBe(0);
   }
 });
 
