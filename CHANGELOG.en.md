@@ -2,6 +2,14 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.95.1 – 28 December 2026
+
+### Fixed
+
+- **Receipts:** The suggested crop also works on patterned tables such as wood.
+
+<br>
+
 ## 0.95.0 – 28 December 2026
 
 ### New

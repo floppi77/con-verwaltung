@@ -2,6 +2,14 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.95.1 – 28. Dezember 2026
+
+### Behoben
+
+- **Belege:** Der Vorschlag für den Ausschnitt klappt auch auf gemusterten Tischen, etwa aus Holz.
+
+<br>
+
 ## 0.95.0 – 28. Dezember 2026
 
 ### Neu

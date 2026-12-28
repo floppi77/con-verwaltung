@@ -13,6 +13,9 @@ const photo = (p, w, h, type, q) => p.evaluate(async ([w, h, type, q]) => {
 /** Fenster „Foto zuschneiden“: beim Vorschlag bleiben. */
 const apply = async p => { await p.locator('dialog.zs-dlg').getByRole('button', { name: 'Übernehmen' }).click(); await expect(p.locator('dialog.zs-dlg')).toHaveCount(0); };
 
+/** Bereich Ausgaben mit genau einem Ladevorgang öffnen: Erst Adresse, dann Neuladen würde eine laufende Antwort verwerfen. */
+const toExpenses = async p => { await p.evaluate(() => history.replaceState(null, '', '#ausgaben')); await p.reload(); };
+
 test('Beleg: großes Foto verkleinern, kleines behalten, großes PDF ablehnen', async ({ open }) => {
   test.setTimeout(60_000);
   const slug = 'bon-' + Math.random().toString(36).slice(2, 9), c = 'c/' + slug + '/'; let sent = null;
@@ -20,7 +23,7 @@ test('Beleg: großes Foto verkleinern, kleines behalten, großes PDF ablehnen', 
   const p = await open('admin', '/c/' + slug + '/verwaltung');
   // Die Testumgebung ist eine Demo und sperrt Belege: für das Formular aufheben, das Speichern abfangen
   await p.route('**/api/' + c + 'orga/ausgaben', async r => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'x' } }); } const a = await r.fetch(), d = await a.json(); return r.fulfill({ response: a, json: { ...d, demo: false } }); });
-  await p.goto('/c/' + slug + '/verwaltung#ausgaben'); await p.reload(); await p.locator('#aus-neu').click(); await expect(p.getByText('Kassenbon mit mehreren Steuersätzen')).toBeVisible();
+  await toExpenses(p); await p.locator('#aus-neu').click(); await expect(p.getByText('Kassenbon mit mehreren Steuersätzen')).toBeVisible();
   const pick = p.locator('#aus-beleg'), form = p.locator('form', { has: p.locator('[name=payee]') }); await p.locator('[name=amount]').fill('43,17'); await p.locator('[name=tax]').fill('4,02'); await p.locator('[name=payee]').fill('Muster-Markt'); await p.locator('[name=number]').fill('Bon 4711');
   await pick.setInputFiles({ name: 'gross.pdf', mimeType: 'application/pdf', buffer: Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(1100000, 32), Buffer.from('%%EOF')]) }); await expect(p.locator('#aus-beleg-err')).toContainText('größer als 1 MiB');
   await pick.setInputFiles({ name: 'kaputt.jpg', mimeType: 'image/jpeg', buffer: Buffer.from('kein Bild') }); await expect(p.locator('#aus-beleg-err')).toContainText('kann der Browser nicht öffnen');
@@ -59,7 +62,7 @@ test('Beleg zuschneiden: Vorschlag, Ecke ziehen, drehen, ganzes Foto, abbrechen,
   await api('cons', { name: 'Schnitt-Con', slug, firstDay: TAG(40), lastDay: TAG(42), startTime: '14:00', endTime: '13:00', status: 'active' }, admin()); await api(c + 'orga/module', { modules: { ausgaben: true } }, admin());
   const p = await open('admin', '/c/' + slug + '/verwaltung');
   await p.route('**/api/' + c + 'orga/ausgaben', async r => { if (r.request().method() === 'POST') { sent = r.request().postDataJSON(); return r.fulfill({ status: 201, json: { id: 'x' } }); } const a = await r.fetch(), d = await a.json(); return r.fulfill({ response: a, json: { ...d, demo: false } }); });
-  await p.goto('/c/' + slug + '/verwaltung#ausgaben'); await p.reload(); await p.locator('#aus-neu').click();
+  await toExpenses(p); await p.locator('#aus-neu').click();
   const pick = p.locator('#aus-beleg'), dlg = p.locator('dialog.zs-dlg'), frame = dlg.locator('.zs-frame'), form = p.locator('form', { has: p.locator('[name=payee]') });
   const fill = async () => { await p.locator('[name=amount]').fill('43,17'); await p.locator('[name=payee]').fill('Muster-Markt'); await p.locator('[name=number]').fill('Bon 4711'); };
   const save = async () => { sent = null; await form.getByRole('button', { name: 'Ausgabe speichern' }).click(); await expect.poll(() => sent?.amount).toBe(4317); return sent; };

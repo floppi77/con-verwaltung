@@ -47,7 +47,7 @@ export function isWhole(state, W, H) {
 }
 
 /* ---------- Erkennung: helles Papier auf dunklerem Grund ---------- */
-const MIN_AREA = .05, MAX_AREA = .92, MIN_FILL = .85, MIN_CONTRAST = 35, MIN_PAPER = 90, PAD = .015;
+const MIN_AREA = .05, MAX_AREA = .92, MIN_FILL = .85, MIN_CONTRAST = 35, MIN_PAPER = 90, PAD = .015, STEP = .35;
 
 function grayOf(data, n) {
   const g = new Uint8Array(n);
@@ -129,7 +129,7 @@ export function detectPaper({ data, width: W, height: H }) {
   return paperAt(gray, W, H, t) || paperAt(gray, W, H, otsu(gray.filter(v => v <= t)));
 }
 /** Geht das Papier hinter einer Kante weiter (im Schatten)? Dann ist es dort heller als der Tisch links und rechts daneben auf gleicher Höhe. */
-function goesOn(gray, W, H, { tilt, x0, x1, y0, y1 }) {
+function goesOn(gray, W, H, { tilt, x0, x1, y0, y1 }, step) {
   const at = (u, v) => { const [x, y] = rotatePoint(u, v, -tilt), i = Math.floor(x + W / 2), j = Math.floor(y + H / 2); return i < 0 || j < 0 || i >= W || j >= H ? -1 : gray[j * W + i]; };
   const avg = list => { const l = list.filter(v => v >= 0); return l.length > 5 ? l.reduce((s, v) => s + v, 0) / l.length : -1; };
   /** Streifen knapp hinter der Kante, linke und rechte Hälfte getrennt, jeweils gegen den Tisch gleich daneben: Schatten laufen oft schräg. */
@@ -140,7 +140,7 @@ function goesOn(gray, W, H, { tilt, x0, x1, y0, y1 }) {
       for (let k = 5; k <= 14; k += 2) table.push(at(...point(a - inward * k, edge + dir * d)));
     }
     const m = avg(paper), n = avg(table);
-    return m >= 0 && n >= 0 && m - n > Math.max(8, .12 * m);
+    return m >= 0 && n >= 0 && m > n * step + 4;
   });
   const across = (a, e) => [a, e], along = (a, e) => [e, a];
   return beyond(x0, x1, y0, -1, across) || beyond(x0, x1, y1, 1, across) || beyond(y0, y1, x0, -1, along) || beyond(y0, y1, x1, 1, along);
@@ -169,7 +169,7 @@ function paperAt(gray, W, H, t) {
     const size = (x1 - x0) * (y1 - y0);
     if (!best || size < best.size - 1e-6 || (size < best.size + 1e-6 && Math.abs(tilt) < Math.abs(best.tilt))) best = { size, tilt, x0, x1, y0, y1 };
   }
-  if (area / best.size < MIN_FILL || goesOn(gray, W, H, best)) return null;
+  if (area / best.size < MIN_FILL || goesOn(gray, W, H, best, 1 + STEP * (inner / area / Math.max(1, ring / ringN) - 1))) return null;
   const { tilt, x0, x1, y0, y1 } = best, pad = Math.max(2, PAD * Math.min(x1 - x0, y1 - y0)); // Sicherheitsrand: lieber etwas Tisch als ein fehlendes Stück Bon
   const rect = clampRect({ x: x0 - pad, y: y0 - pad, w: x1 - x0 + 2 * pad, h: y1 - y0 + 2 * pad }, rotatedSize(W, H, tilt), 1);
   return { tilt, rect };

@@ -51,6 +51,17 @@ describe('Bon erkennen', () => {
     }
     expect(cut).toEqual([]); expect(some).toBeGreaterThan(all * .35);
   }, 60_000);
+  it('gemusterter Holztisch: Der Bon wird trotzdem gefunden', () => {
+    for (const deg of [0, 5, -11, -28]) {
+      const s = { cx: 120, cy: 160, w: 90, h: 210, deg, text: true }, pic = photo([s], 80, 16), d = pic.data;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { // helle und dunkle Schlieren, nur auf dem Tisch
+        const [u, v] = rotatePoint(x + .5 - s.cx, y + .5 - s.cy, -deg); if (Math.abs(u) <= s.w / 2 && Math.abs(v) <= s.h / 2) continue;
+        const f = 1 + .12 * (Math.sin(.042 * x + .026 * y) + Math.sin(.1 * x - .062 * y + 2) + Math.sin(.18 * x + .16 * y + 4)), i = 4 * (y * W + x);
+        for (let c = 0; c < 3; c++) d[i + c] *= f;
+      }
+      const found = detectPaper(pic); expect(found, 'Winkel ' + deg).not.toBeNull(); holds(found, s);
+    }
+  });
   it('kein Vorschlag bei hellem Papier auf hellem Grund, weißem oder dunklem Bild und bildfüllendem Blatt', () => {
     expect(detectPaper(photo([{ cx: 120, cy: 160, w: 100, h: 200, deg: 3 }], 205, 12))).toBeNull();
     expect(detectPaper(photo([], 255))).toBeNull();
