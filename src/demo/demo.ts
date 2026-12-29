@@ -37,7 +37,7 @@ export const DEMO_API_ALLOWED = new Set([
   'POST /api/stoerung', 'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', 'POST /api/admin/vorlagen/vergleich', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/statistik', 'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
-  'GET /api/admin/guv', 'GET /api/admin/euer', 'GET /api/admin/euer/buchungsliste', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', 'POST /api/admin/finanzamt/rechnungen', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
+  'GET /api/admin/guv', 'GET /api/admin/euer', 'GET /api/admin/euer/buchungsliste', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', 'POST /api/admin/finanzamt/rechnungen', // Daten für die Steuer: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
   'POST /api/admin/finanzamt/beleg',
   'GET /api/admin/verbrauch', // ohne Schlüssel Beispielwerte, mit Schlüssel der echte Verbrauch der Demo-Instanz (verbrauch.ts)
 ]);
@@ -104,7 +104,7 @@ export async function demoReset(env: Env, now = Date.now()) {
   // … und Kennzahlen der laufenden Demo-Con (sonst gäbe es sie erst nach dem Ende), damit Verwaltung › Kennzahlen und der Vergleich etwas zeigen
   const con = await env.DB.prepare('SELECT * FROM cons WHERE slug = ?').bind(DEMO_SLUG).first<ConRow>();
   if (con) await captureStats(env, con, undefined, true).catch(e => console.error('Demo-Kennzahlen', e));
-  // … und Muster-Rechnungen, damit Verwaltung › Rechnungen und „Daten fürs Finanzamt“ etwas zeigen
+  // … und Muster-Rechnungen, damit Verwaltung › Rechnungen und „Daten für die Steuer“ etwas zeigen
   if (con) await demoInvoices(env, con).catch(e => console.error('Demo-Rechnungen', e));
   // Wer die Pinnwand gerade offen hat, hängt noch an der alten Con: Live-Verbindung trennen, dann holt sich die Seite die frischen Daten
   for (const c of before) {

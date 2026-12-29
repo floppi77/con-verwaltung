@@ -145,6 +145,7 @@ const CON_RULES: Rule[] = [
     action: c => (c as any).t + ': ' + ({ zimmer: 'Zimmer zugewiesen', checkin: 'Ankunft', pinnwand: 'Pinnwand verknüpft', angaben: 'Angaben geändert', essen: 'Essen geändert', helfer: 'Helfer geändert' } as Record<string, string>)[c.m[2]] },
   // Rechnungen (Einzelheiten mit Nummer kommen aus rechnung.ts)
   { re: /^orga\/rechnungen\/(aussteller|einstellungen)$/, area: 'Rechnungen', action: c => c.m[1] === 'aussteller' ? 'Rechnungsaussteller geändert' : 'Rechnungs-Einstellungen geändert' },
+  { re: /^orga\/rechnungen\/hinweis$/, area: 'Rechnungen', action: 'Hinweis zu Rechnungen und Steuern bestätigt' },
   { re: /^orga\/rechnungen\/erstellen$/, area: 'Rechnungen', action: 'Rechnung erstellt' },
   { re: /^orga\/rechnungen\/[0-9a-f-]{36}\/(stornieren|senden)$/, area: 'Rechnungen', action: c => c.m[1] === 'senden' ? 'Rechnung per Mail verschickt' : 'Rechnung storniert' },
   { re: /^orga\/anmeldung\/zimmer-zuweisen$/, area: 'Übernachtung & Zimmer', action: 'Zimmer zugeordnet (Zimmerplan)' },
@@ -269,7 +270,7 @@ async function around(req: Request, env: Env, scope: Scope, run: () => Promise<R
   if (!res.ok) return res;
   try {
     if (/json/.test(res.headers.get('content-type') || '')) { try { ctx.res = await res.clone().json() as B; } catch { /* egal */ } }
-    if (ctx.res?.need2fa) return res; // Passwort stimmte, angemeldet ist noch niemand
+    if (ctx.res?.need2fa || (ctx.res?.ok === false && (ctx.res.ask || ctx.res.years))) return res; // Passwort stimmte, angemeldet ist noch niemand; Rechnungen: nur nachgefragt, nichts geändert
     const who = actor || { kind: 'admin' as const, name: rule.open!(ctx) || 'unbekannt' };
     const action = typeof rule.action === 'string' ? rule.action : await rule.action(ctx);
     const detail = [rule.detail ? rule.detail(ctx) : '', ...env.AUDIT].filter(Boolean).join('\n');

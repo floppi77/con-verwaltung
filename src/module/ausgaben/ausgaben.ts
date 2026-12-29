@@ -45,6 +45,7 @@ async function attachment(value: unknown, env: Env) {
   return { ext, hash, content:value };
 }
 
+const TWICE = 'Diese Belegnummer gibt es bei diesem Empfänger schon. Ist es ein anderer Bon, häng das Datum an die Nummer an.';
 export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   await admin(req,env,con);
   // Nur dieser Endpunkt akzeptiert das größere JSON mit Belegkopie.
@@ -61,6 +62,10 @@ export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   if (travel && tax && tax >= amount - travel) throw new ApiError(400,'Aus dem Teil für Übernachtungsgäste gibt es keine Vorsteuer. Bitte nur die Umsatzsteuer aus dem übrigen Betrag eintragen.');
   const payee = text(b.payee,120), number = text(b.number,80), note = text(b.note,500,true);
   const paid = b.paidDate ? date(b.paidDate,con) : '', issued = date(b.date,con);
+  // Der Index der Datenbank kennt nur A–Z in groß und klein. „Müller“ und „MÜLLER“, „Straße“ und „STRASSE“ sind derselbe Empfänger.
+  const same = (s: string) => s.normalize('NFKC').toLowerCase().replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
+  const active = await env.DB.prepare('SELECT payee,number FROM expenses WHERE con_id=? AND cancelled_ms IS NULL').bind(con.id).all<{payee:string;number:string}>();
+  if (active.results.some(x => same(x.payee) === same(payee) && same(x.number) === same(number))) throw new ApiError(409,TWICE,{ field: 'number' });
   const { ext, hash, content } = await attachment(b.base64,env);
   const id = crypto.randomUUID(), now = Date.now();
   // Der eindeutige Index schützt auch bei gleichzeitigem Speichern oder Wiederholen.
@@ -74,7 +79,7 @@ export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   const [result] = await env.DB.batch(stmts);
   if (!result.meta.changes) {
     const twice = await env.DB.prepare('SELECT 1 FROM expenses WHERE con_id=? AND payee=? COLLATE NOCASE AND number=? COLLATE NOCASE AND cancelled_ms IS NULL').bind(con.id,payee,number).first();
-    if (twice) throw new ApiError(409,'Diese Belegnummer gibt es bei diesem Empfänger schon. Ist es ein anderer Bon, häng das Datum an die Nummer an.',{ field: 'number' });
+    if (twice) throw new ApiError(409,TWICE,{ field: 'number' });
     throw new ApiError(409,'Die Einstellungen wurden inzwischen geändert. Bitte lade die Seite neu.');
   }
   return json({id},201);

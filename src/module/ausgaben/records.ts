@@ -46,7 +46,7 @@ export async function removeReceipts(env: Env, conId: string, b: Record<string, 
   const items = b.items;
   if (b.confirm !== true || !Array.isArray(items) || !items.length || items.length > RECEIPTS_AT_ONCE ||
     !items.every(i => i && typeof i.id === 'string' && i.id.length <= 60 && typeof i.hash === 'string' && /^[0-9a-f]{64}$/.test(i.hash))) throw new ApiError(400,'Ungültige Anfrage.');
-  if (await env.DB.prepare('SELECT 1 FROM finance_holds WHERE con_id=?').bind(conId).first()) throw new ApiError(409,'Für diese Con ist eine Löschsperre gesetzt (Einstellungen › Daten fürs Finanzamt). Die Belege bleiben deshalb hier.');
+  if (await env.DB.prepare('SELECT 1 FROM finance_holds WHERE con_id=?').bind(conId).first()) throw new ApiError(409,'Für diese Con ist eine Löschsperre gesetzt (Einstellungen › Daten für die Steuer). Die Belege bleiben deshalb hier.');
   const result = await env.DB.prepare(`DELETE FROM expense_files WHERE expense_id IN (
     SELECT e.id FROM json_each(?1) j JOIN expenses e ON e.id=json_extract(j.value,'$.id') AND e.receipt_hash=json_extract(j.value,'$.hash')
     WHERE e.con_id=?2 AND NOT EXISTS (SELECT 1 FROM finance_holds WHERE con_id=?2))`).bind(JSON.stringify(items.map(i => ({ id: i.id, hash: i.hash }))),conId).run();

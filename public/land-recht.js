@@ -17,7 +17,7 @@ export function landFacts(el, code) {
     li('Kontaktseite', T(r.page) + (r.pageLaw ? ' (' + r.pageLaw + ')' : '')), // i18n-ok: Fundstelle im Gesetz
     r.currency ? li('Übliche Währung', r.currency) : null,
     li('Überweisung', T({ iban: 'IBAN und BIC', uk: 'Sort Code und Kontonummer', us: 'Routing-Nummer und Kontonummer', all: 'alle Kontoarten' }[r.pay])),
-    li('Weitere Zahlungswege', T({ CH: 'PayPal oder eigene wie TWINT oder bar vor Ort.', GB: 'PayPal oder eigene wie bar vor Ort.', US: 'PayPal oder eigene wie Venmo, Zelle oder Scheck.', XX: 'PayPal oder eigene wie bar vor Ort, in Euro auch Wero.' }[landCode(code)] || 'PayPal, Wero oder eigene wie bar vor Ort.') + ' ' + T('Welche ihr anbietet, wählst du in jeder Con unter Zahlung.')),
+    li('Weitere Zahlungswege', T({ CH: 'PayPal oder eigene wie TWINT oder bar vor Ort.', GB: 'PayPal oder eigene wie bar vor Ort.', US: 'PayPal oder eigene wie Venmo, Zelle oder Scheck.', XX: 'PayPal oder eigene wie bar vor Ort, in Euro auch Wero.' }[landCode(code)] || 'PayPal, Wero, Karte oder eigene wie SEPA-Lastschrift.') + ' ' + T('Welche ihr anbietet, wählst du in jeder Con unter Zahlung.')),
     li('Steuer auf Rechnungen', T(r.tax.name) + ' – ' + T(r.tax.rates)),
     li('Belege aufheben', T(r.keepText)));
 }

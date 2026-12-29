@@ -57,7 +57,12 @@ it('Hinweis auf die Pflicht zur E-Rechnung: nur an Unternehmen im Inland, über 
   expect(hint()).toContain('800.000 €'); expect(hint({ issueDate: '2028-01-02', periodTo: '2028-03-13' })).toContain('genügt nicht');
   expect(hint({ issueDate: '2026-12-30' })).toBe(''); // Anzahlung vor dem Stichtag
   expect(hint({ issueDate: '2027-01-10', periodTo: '2026-12-30' })).toBe(''); // Leistung noch aus 2026
-  expect(hint({ issueDate: '2028-01-05', periodTo: '2027-12-30' })).toContain('800.000 €');
+  expect(hint({ issueDate: '2028-01-05', periodTo: '2027-12-30' })).toContain('genügt nicht'); // die Frist endet mit 2027, auch für Leistungen aus 2027
+  // § 27 Abs. 38 UStG und FAQ des BMF: Leistungen aus 2026 bis 30.06.2027 als PDF, danach Pflicht ohne Umsatzgrenze. Vor der Leistung zählt der Tag der Rechnung.
+  const art = (issueDate: string, periodTo: string) => { const t = hint({ issueDate, periodTo }); return !t ? 'nichts' : t.includes('800.000') ? 'je nach Umsatz' : 'Pflicht'; };
+  expect([['2026-12-31', '2027-01-08'], ['2026-12-31', '2028-01-08'], ['2027-01-01', '2027-01-08'], ['2027-12-31', '2028-01-08'], ['2028-01-01', '2028-01-08'], ['2028-01-08', '2028-01-08'], ['2027-01-10', '2027-01-08'], ['2028-01-10', '2028-01-08'],
+    ['2027-06-30', '2026-12-31'], ['2027-07-01', '2026-12-31'], ['2028-02-01', '2026-12-31'], ['2027-12-31', '2027-12-31'], ['2028-01-01', '2027-12-31']].map(([a, b]) => art(a, b)))
+    .toEqual(['nichts', 'nichts', 'je nach Umsatz', 'je nach Umsatz', 'Pflicht', 'Pflicht', 'je nach Umsatz', 'Pflicht', 'nichts', 'Pflicht', 'Pflicht', 'je nach Umsatz', 'Pflicht']);
   expect(hint({ recipient: { ...s.recipient, company: '' } })).toBe(''); expect(hint({ recipient: { ...s.recipient, company: '', vatId: 'DE123456789' } })).not.toBe('');
   expect(hint({ gross: 25000 })).toBe(''); expect(hint({ taxMode: 'none' })).toBe(''); expect(hint({ taxMode: 'none', margin: { rate: 19, cover: 0 } })).not.toBe('');
   expect(hint({ kind: 'cancellation' })).toBe(''); expect(hint({ land: 'AT' })).toBe(''); expect(hint({ variant: 'en-GB' })).toBe('');

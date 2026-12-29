@@ -225,7 +225,7 @@ const REFUND_TXT = {
   open: T('Es gibt keine Stornoregel (Anmeldung einrichten › Anmeldung). Ob und wie viel zurückgezahlt wird, klärst du.'),
 };
 function bookingFields() {
-  const method = el('input', { type: 'text', maxlength: 60, placeholder: T('z. B. Überweisung, bar') }), ref = el('input', { type: 'text', maxlength: 120, placeholder: T('z. B. Nummer auf dem Kontoauszug') });
+  const method = el('input', { type: 'text', maxlength: 60, placeholder: T('z. B. Überweisung, PayPal') }), ref = el('input', { type: 'text', maxlength: 120, placeholder: T('z. B. Nummer auf dem Kontoauszug') });
   return { fields: el('div', null, field(T('Zahlungsweg'), method), field(T('Buchungsreferenz'), ref)),
     values: () => ({ paymentMethod: method.value, paymentRef: ref.value }) };
 }
@@ -242,9 +242,11 @@ function partialPayment(r) {
       act('orga/anmeldung/reg/' + r.id, { paid: true, paidAmount, ...(on.value && on.value !== today ? { paidOn: on.value } : {}), ...booking.values() }, T('Zahlung gespeichert.'));
     } }, T('Zahlung speichern')));
 }
+/** Frühester Tag für „Überwiesen am“: der erste Zahlungseingang (der Server prüft das noch einmal). */
+const paidDay = r => r.paidMs ? new Date(r.paidMs).toLocaleDateString('sv-SE', { timeZone: list?.timeZone }) : '2020-01-01'; // i18n-ok: Datumsform für das Feld
 function refundBox(r) {
   const booking = bookingFields();
-  const f = r.refund, done = f.state === 'done', today = new Date().toLocaleDateString('sv-SE'), on = el('input', { type: 'date', value: today, max: today, min: '2020-01-01' }); // i18n-ok: Datumsform für das Feld
+  const f = r.refund, done = f.state === 'done', today = new Date().toLocaleDateString('sv-SE'), on = el('input', { type: 'date', value: today, max: today, min: paidDay(r) }); // i18n-ok: Datumsform für das Feld
   const amt = el('input', { type: 'text', inputmode: 'decimal', value: f.amount !== null ? euro(f.amount) : '', placeholder: tf('{*} (alles)', euro(f.paid)), 'aria-label': T('Zurückgezahlter Betrag') });
   return el('div', { class: 'card vw-sec', style: 'margin:0' },
     el('b', { text: tf('Rückzahlung · gezahlt {*}', euroTxt(f.paid)) }),
@@ -256,6 +258,7 @@ function refundBox(r) {
       el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Zurückgezahlt'), checked: done, onchange: e => {
         const v = amt.value.trim(), c = v ? parseEuro(v) : null;
         if (e.target.checked && v && (c === null || c === undefined)) { e.target.checked = false; needField(amt, T('Betrag bitte wie „35,00“ eingeben.')); return; }
+        if (e.target.checked && c === 0) { e.target.checked = false; needField(amt, T('Eine Rückzahlung über 0 gibt es nicht. Behältst du den Beitrag, lass den Haken bei „Zurückgezahlt“ weg.')); return; }
         act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c, ...(on.value && on.value !== today ? { refundedOn: on.value } : {}), ...booking.values() } : { refunded: false },
           e.target.checked ? T('Rückzahlung vermerkt.') : T('Rückzahlung wieder offen.')).then(ok => { if (!ok) e.target.checked = done; }); } })));
 }
@@ -275,7 +278,7 @@ function draftCard() {
 }
 /** Zu viel gezahlt, der Platz bleibt: den zurücküberwiesenen Teil vermerken. */
 function overBox(r) {
-  const today = new Date().toLocaleDateString('sv-SE'), on = el('input', { type: 'date', value: today, max: today, min: '2020-01-01' }); // i18n-ok: Datumsform für das Feld
+  const today = new Date().toLocaleDateString('sv-SE'), on = el('input', { type: 'date', value: today, max: today, min: paidDay(r) }); // i18n-ok: Datumsform für das Feld
   const amt = el('input', { type: 'text', inputmode: 'decimal', value: euro(r.over) });
   return el('div', { class: 'warn vw-sec' }, el('p', { style: 'margin:0', text: tf('{*} zu viel gezahlt. Sobald du das Geld zurücküberwiesen hast, vermerke es hier.', euroTxt(r.over)) }),
     el('div', { class: 'cols' }, field(T('Zurückgezahlter Betrag'), amt), field(T('Überwiesen am'), on)),
@@ -539,7 +542,7 @@ function knownPaths() {
   if (SECTIONS.some(s => s.id === 'essen' && shown(s))) add(reg, T('Preise'), '#essen');
   if (SECTIONS.some(s => s.id === 'anmeldung' && shown(s))) add(reg, T('Anmeldeschluss'), '#anmeldung');
   if (isAdmin) {
-    for (const [title, id] of [[T('E-Mail-Versand'), 'mail'], [T('Updates'), 'updates'], [T('Verbrauch'), 'verbrauch'], [T('Land & Recht'), 'land'], [T('Impressum'), 'impressum'], [T('Daten fürs Finanzamt'), 'finanzamt'], [T('Teilnehmer-Konten'), 'konten']])
+    for (const [title, id] of [[T('E-Mail-Versand'), 'mail'], [T('Updates'), 'updates'], [T('Verbrauch'), 'verbrauch'], [T('Land & Recht'), 'land'], [T('Impressum'), 'impressum'], [T('Daten für die Steuer'), 'finanzamt'], [T('Teilnehmer-Konten'), 'konten']])
       for (const g of [T('Einstellungen'), T('Einstellungen') + ' › ' + T('System')]) add(g, title, '/#/einstellungen/' + id);
     add(T('Startseite'), T('E-Mail-Versand einrichten'), '/#/e-mail-versand');
   }
@@ -1057,9 +1060,9 @@ function payWaysCard() {
         : cardFills(draft.cardLink) ? T('Betrag und Anmeldenummer setzt die App von selbst ein. Lege den Link bei Stripe mit frei wählbarem Betrag an, sonst zeigt er den falschen.') : T('Bei diesem Anbieter geben Teilnehmende den Betrag selbst ein.'); }; draw();
       return [field(T('Zahlungslink'), inp(() => draft.cardLink || '', v => { draft.cardLink = v; draw(); }, 'cardLink', 300, 'https://buy.stripe.com/…', 'url'), T('Den Link legst du beim Anbieter an, zum Beispiel bei Stripe, SumUp oder Mollie. Kartendaten sieht die App nie.')), fills,
         help(T('Der Anbieter behält eine Gebühr ein, die ihr tragt. Vergleiche beim Eingang den Betrag: Zahlende können ihn dort ändern.')), rebate('card')]; }),
-    way(T('Weiterer Zahlungsweg'), { CH: T('Zum Beispiel TWINT oder bar vor Ort.'), US: T('Zum Beispiel Venmo, Zelle oder Scheck.') }[land] || T('Zum Beispiel bar vor Ort.'), 'payOther', () => el('div', { class: 'vw-sec err-box', 'data-rule': 'otherWays' },
-      others.map((w, i) => el('div', { class: 'way-o' }, el('div', { class: 'cols' }, field(T('Name'), inp(() => w.name, v => rename(w, v), 'other:' + i + ':name', 40, { CH: 'TWINT', US: 'Venmo' }[land] || T('Bar vor Ort'))), // i18n-ok: Markennamen
-        field(T('So geht es (Text oder Link)'), inp(() => w.info, v => { w.info = v; }, 'other:' + i + ':info', 300, T('z. B. am Einlass, bitte passend')), T('Ein Link mit https:// wird zum Knopf.'))),
+    way(T('Weiterer Zahlungsweg'), { CH: T('Zum Beispiel TWINT oder bar vor Ort.'), US: T('Zum Beispiel Venmo, Zelle oder Scheck.'), DE: T('Zum Beispiel SEPA-Lastschrift.'), AT: T('Zum Beispiel SEPA-Lastschrift.') }[land] || T('Zum Beispiel bar vor Ort.'), 'payOther', () => el('div', { class: 'vw-sec err-box', 'data-rule': 'otherWays' }, ['DE', 'AT'].includes(land) ? el('p', { class: 'note', id: 'pay-cash', style: 'margin:0', text: T('Bargeld: Die App ist keine Kasse und hat keine technische Sicherheitseinrichtung. Nehmt ihr vor Ort Bargeld an, führt darüber eigene Aufzeichnungen außerhalb der App oder nutzt eine zugelassene Kasse.') }) : null,
+      others.map((w, i) => el('div', { class: 'way-o' }, el('div', { class: 'cols' }, field(T('Name'), inp(() => w.name, v => rename(w, v), 'other:' + i + ':name', 40, { CH: 'TWINT', US: 'Venmo', DE: T('SEPA-Lastschrift'), AT: T('SEPA-Lastschrift') }[land] || T('Bar vor Ort'))), // i18n-ok: Markennamen
+        field(T('So geht es (Text oder Link)'), inp(() => w.info, v => { w.info = v; }, 'other:' + i + ':info', 300, ['DE', 'AT'].includes(land) ? T('z. B. Mandat per E-Mail schicken') : T('z. B. am Einlass, bitte passend')), T('Ein Link mit https:// wird zum Knopf.'))),
         rebate(() => 'other:' + w.name.trim()),
         el('button', { class: 'btn btn-ghost btn-sm', type: 'button', 'aria-label': tf('Zahlungsweg {*} entfernen', w.name || i + 1), onclick: () => { delete dis['other:' + w.name.trim()]; others.splice(i, 1); if (!others.length) draft.payOther = false; changed(); } }, T('Entfernen')))),
       others.length < OTHER_MAX ? el('div', { class: 'actions', style: 'justify-content:flex-start' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => { others.push({ name: '', info: '' }); changed(); } }, T('Noch einen hinzufügen'))) : null)),
@@ -1851,7 +1854,7 @@ function regCard(r, sortable) {
     r.note ? el('div', { class: 'warn', text: '„' + r.note + '“' }) : null,
     el('div', { class: 'persons' }, r.persons.map(p => personRow(r, p))),
     el('div', { class: 'cols' },
-      field(T('Orga-Bemerkung'), (() => { const t = el('textarea', { maxlength: 2000, rows: 2, value: r.orgaNote, placeholder: T('z. B. kommt mit Hund, zahlt bar vor Ort') });
+      field(T('Orga-Bemerkung'), (() => { const t = el('textarea', { maxlength: 2000, rows: 2, value: r.orgaNote, placeholder: T('z. B. kommt mit Hund, reist später an') });
         t.addEventListener('change', () => act('orga/anmeldung/reg/' + r.id, { orgaNote: t.value }, T('Bemerkung gespeichert.'))); return t; })(),
         T('Steht nicht in „Meine Anmeldung“. Die Person kann sie aber über eine Datenauskunft lesen. Bitte schreib so, dass sie das darf, und nichts über andere Personen.')),
       el('div', { class: 'vw-sec' },

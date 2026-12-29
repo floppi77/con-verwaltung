@@ -774,6 +774,7 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
   .reg-n1 b{white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.25} /* lange Namen in zwei Zeilen statt „Ann…“ */
   .reg-money{grid-column:3;grid-row:1}.reg-st{grid-column:2 / 4;grid-row:2;justify-self:end}details.reg>summary .chev{grid-column:4;grid-row:1 / 3}
   .reg-st .badge{padding:2px 8px}.at-w{display:none}.reg-n1{gap:6px}.reg-money.txt{white-space:nowrap}
+  details.reg>summary:has(.reg-money.txt) .reg-names small{grid-column:1 / 4;padding-right:100px}details.reg>summary:has(.reg-money.txt) .reg-st{grid-column:3} /* „Rückzahlung klären“ ist breit: Nummer und Tag bekommen trotzdem Platz */
 }
 
 /* Zeilenlisten (Ausgaben, Spiele, Flohmarkt): eine Zeile je Eintrag, seltenere Knöpfe hinter „Mehr“ */
@@ -832,7 +833,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .gv i.in{background:var(--in)}.gv i.out{background:var(--out)}
 .gv-hero{display:grid;grid-template-columns:minmax(190px,auto) minmax(0,1fr);gap:14px 32px;align-items:center;padding:18px 20px;border-radius:16px;background:var(--surface-2)}
 .gv-hero.pos{background:var(--brand-soft)}.gv-hero.neg{background:var(--danger-soft);box-shadow:inset 0 0 0 1.5px var(--danger)}
-.gv-res{display:grid;gap:2px}.gv-res span{font-weight:700;font-size:14px}.gv-res b{font-size:32px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
+.gv-res{display:grid;gap:2px}.gv-res .gv-span{color:var(--muted);font-size:13px;margin-bottom:4px;overflow-wrap:anywhere}.gv-res span{font-weight:700;font-size:14px}.gv-res b{font-size:32px;line-height:1.1;letter-spacing:-.01em;white-space:nowrap}
 .gv-hero.neg .gv-res{color:var(--danger)}
 .gv-bars{display:grid;gap:10px}
 .gv-bar{display:grid;grid-template-columns:82px minmax(0,1fr) auto;gap:12px;align-items:center;font-size:14px}
@@ -843,7 +844,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .gv-dot{width:11px;height:11px;border-radius:4px;flex:none}
 .gv-col li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px 14px;align-items:baseline;padding:9px 0;border-top:1px solid var(--border)}
 .gv-col li small{margin-left:8px;color:var(--muted);font-size:12.5px}
-.gv-n{white-space:nowrap}
+.gv-n,.gv-col li small{white-space:nowrap}
 .gv-share{grid-column:1/-1;height:4px;border-radius:0 2px 2px 0;background:var(--surface-2)}.gv-share i{display:block;height:100%;min-width:2px;border-radius:0 2px 2px 0}
 .gv-sum{display:flex;justify-content:space-between;gap:14px;padding:11px 0 0;border-top:2px solid var(--text);font-weight:750}.gv-sum b{white-space:nowrap}
 .gv-look{padding:14px 18px;border:1px solid var(--border);border-radius:14px}
@@ -1141,7 +1142,7 @@ details.mini ul{margin:8px 0 0;padding-left:20px;display:grid;gap:4px;color:var(
 .rf-none{margin:6px 0 10px;font-size:14px;overflow-wrap:anywhere}
 .rf-hint{overflow-wrap:anywhere;flex:1 0 100%;display:flex;gap:8px;align-items:flex-start;margin:4px 0 0;padding:8px 10px;border-radius:10px;background:var(--gold-soft);font-size:14px}.rf-hint .ico{flex:none;width:18px;height:18px;margin-top:2px;color:var(--gold)}
 .rf-group>h4{margin:0 0 4px;font-size:16px}.rf-group>.help{margin:0 0 4px}
-.rf-hows>.radio-card+.radio-card{margin-top:8px}.rf-how{min-width:0}.rf-how b,.rf-how small{display:block}.rf-how small{color:var(--muted);font-size:14px;margin-top:2px}
+.tw-way{width:100%;font:inherit;color:inherit;text-align:left}.tw-way:hover,.tw-way:focus-visible{border-color:var(--mark)}.rf-hows>.radio-card+.radio-card{margin-top:8px}.rf-how{min-width:0}.rf-how b,.rf-how small{display:block}.rf-how small{color:var(--muted);font-size:14px;margin-top:2px}
 .rf-wait{border-color:var(--mark)}
 .rf-bulk input{position:absolute;left:0;top:14px;width:22px;height:22px;margin:0;accent-color:var(--mark)}
 .rf-who{display:grid;flex:1;min-width:0;overflow-wrap:anywhere}.rf-who small{color:var(--muted);font-size:13px}

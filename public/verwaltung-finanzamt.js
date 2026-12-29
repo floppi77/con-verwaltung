@@ -1,4 +1,4 @@
-// Admin: „Daten fürs Finanzamt“ – nach einer Con Zahlungen und Rechnungen als ZIP (Übersicht-PDF, Zahlungen.csv, Rechnungen.csv, alle Rechnungs-PDFs).
+// Admin: „Daten für die Steuer“ – nach einer Con Zahlungen und Rechnungen als ZIP (Übersicht-PDF, Zahlungen.csv, Rechnungen.csv, alle Rechnungs-PDFs).
 import { T, tf, pluralT } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
 
@@ -67,7 +67,8 @@ export function finanzamtSection(k) {
     } catch (e) { toast(e.message, 6000); b.disabled = false; }
   }
   function retentionBox() {
-    const inp = el('input', { id: 'fa-ret', type: 'number', min: '1', max: '30', step: '1', inputmode: 'numeric', value: retDraft ?? (ret.years || ''), placeholder: tf('z. B. {*}', landOf(window.CV_LAND).keepYears), style: 'width:110px', oninput: e => { retDraft = e.target.value; } });
+    const inp = el('input', { id: 'fa-ret', type: 'number', min: '1', max: '30', step: '1', inputmode: 'numeric', value: retDraft ?? (ret.years || ''), placeholder: tf('z. B. {*}', landOf(window.CV_LAND).keepYears), style: 'width:110px', oninput: e => { retDraft = e.target.value; short(); } });
+    const L = landOf(window.CV_LAND), warn = el('div', { class: 'warn', id: 'fa-kurz', role: 'status' }), short = () => { const v = Number(String(inp.value).trim() || 0); warn.hidden = !(v > 0 && v < L.keepYears); warn.textContent = tf('Das ist kürzer als die übliche Frist von {*} Jahren.', L.keepYears) + ' ' + T(L.keepText); }; short();
     const due = ret.years ? (hasDue(ret.due) ? tf('Abgelaufen, wird beim nächsten Lauf gelöscht: {*}.', dueTxt(ret.due)) : T('Nichts ist abgelaufen.')) : '';
     const save = el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async e => {
       const v = Number(String(inp.value).trim() || 0), b = e.currentTarget;
@@ -82,7 +83,7 @@ export function finanzamtSection(k) {
     } }, T('Speichern'));
     return el('div', { style: 'display:grid;gap:6px;border-top:1px solid var(--border);padding-top:12px' },
       el('label', { for: 'fa-ret', style: 'font-weight:600', text: T('Aufbewahrungsfrist (Jahre)') }),
-      el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save),
+      el('div', { style: 'display:flex;gap:10px;align-items:center;flex-wrap:wrap' }, inp, save), warn,
       el('p', { class: 'help', style: 'margin:0', text: T('Leer lassen = nie automatisch löschen.') + ' ' + T(landOf(window.CV_LAND).keepText) + ' ' + T('Bitte mit eurer Steuerberatung klären.') }),
         el('details', { class: 'mini' }, el('summary', { text: T('Was wird wann gelöscht?') }),
           el('p', { class: 'help', text: T('Nach Ablauf löscht die App Rechnungen und Zahlungsunterlagen automatisch und endgültig, immer zum Jahresende, gezählt ab dem Jahr der Rechnung bzw. Zahlung. Lade die Daten vorher herunter.') }),
@@ -123,8 +124,9 @@ export function finanzamtSection(k) {
       groups.length ? groups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
         el('div', { style: 'flex:1 1 240px' }, el('b', { translate: 'no', text: g.conName }),
           g.sample ? el('div', { class: 'help', style: 'font-weight:600', text: T('MUSTER: Demodaten, alles erfunden') }) : null,
-          el('div', { class: 'help', text: [g.payments === 1 ? T('1 bezahlte Anmeldung') : tf('{*} bezahlte Anmeldungen', g.payments), euro(g.sum), g.invoices ? (g.invoices === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') }),
-          g.expenses?el('div',{class:'help',text:tf('Ausgaben: {*} · davon bezahlt: {*}',g.expenses,euro(g.spent))}):null),
+          el('div', { class: 'help', text: [g.payments === 1 ? T('1 bezahlte Anmeldung') : tf('{*} bezahlte Anmeldungen', g.payments), g.invoices ? (g.invoices - g.credits === 1 ? T('1 Rechnung') : tf('{*} Rechnungen', g.invoices - g.credits)) : '', g.credits ? (g.credits === 1 ? T('1 Stornorechnung') : tf('{*} Stornorechnungen', g.credits)) : '', g.exists ? '' : T('Con gelöscht')].filter(Boolean).join(' · ') }),
+          g.payments ? el('div', { class: 'help', text: g.back ? tf('Eingegangen {*} · zurückgezahlt {*} · bleibt {*}', euro(g.sum), euro(g.back), euro(g.sum - g.back)) : tf('Eingegangen {*}', euro(g.sum)) }) : null,
+          g.expenses ? el('div', { class: 'help', text: (g.expenses - g.expensesOff === 1 ? T('1 Ausgabe') : tf('{*} Ausgaben', g.expenses - g.expensesOff)) + (g.expensesOff ? ' · ' + tf('{*} storniert', g.expensesOff) : '') + ' · ' + tf('bezahlt {*}', euro(g.spent)) }) : null),
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: async () => {
           if (!confirm(g.held ? T('Löschsperre aufheben? Abgelaufene Unterlagen können dann automatisch gelöscht werden.') : T('Alle Finanzunterlagen dieser Con vor dem Löschen schützen?'))) return;
           try { await rootApi('admin/finanzamt/sperre', { conId: g.conId, held: !g.held }); await load(); }
@@ -143,5 +145,5 @@ export function finanzamtSection(k) {
         : el('p', { class: 'help', text: T('Noch keine Finanzunterlagen vorhanden.') }),
       retentionBox());
   }
-  return { id: 'finanzamt', ic: '🏛️', title: landOf(window.CV_LAND).office === 'Finanzamt' /* i18n-ok: Wert */ ? T('Daten fürs Finanzamt') : T('Daten für die Steuer'), sub: T('Zahlungen, Ausgaben und Rechnungen als ZIP'), render };
+  return { id: 'finanzamt', ic: '🏛️', title: T('Daten für die Steuer'), sub: T('Zahlungen, Ausgaben und Rechnungen als ZIP'), render };
 }

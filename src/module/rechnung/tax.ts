@@ -16,7 +16,7 @@ export function optionalRate(raw: unknown) {
 export function invoiceDate(raw: unknown) {
   if (!raw) return '';
   const d = String(raw);
-  if (!/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isFinite(Date.parse(d)) || new Date(d).toISOString().slice(0,10) !== d)
+  if (!/^\d{4}-\d\d-\d\d$/.test(d) || !Number.isFinite(Date.parse(d)) || new Date(d).toISOString().slice(0,10) !== d || d < '2000' || d >= '2100')
     throw new ApiError(400, 'Ungültiges Belegdatum.');
   return d;
 }
@@ -59,7 +59,8 @@ export function manualLines(raw: unknown, amount: number, taxable: boolean, trav
   if (raw == null || (Array.isArray(raw) && !raw.length)) return;
   if (!Array.isArray(raw) || raw.length > 100) throw new ApiError(400,'Ungültige Rechnungspositionen.');
   const lines = raw.map(x => {
-    const desc = multiline(x?.desc, 150), qty = Number(x?.qty), unit = Number(x?.unit), rate = optionalRate(x?.rate);
+    const whole = (v: unknown) => typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)) ? Number(v) : NaN; // kein true, kein „1e4“
+    const desc = multiline(x?.desc, 150), qty = whole(x?.qty), unit = whole(x?.unit), rate = optionalRate(x?.rate);
     if (!desc || !Number.isInteger(qty) || qty < 1 || qty > 10000 || !Number.isSafeInteger(unit) || unit < 1 || unit > 100000000 || (taxable && !travel && rate === undefined))
       throw new ApiError(400,'Ungültige Rechnungspositionen.');
     return { desc, qty, unit, total: qty * unit, rate: taxable ? rate ?? null : null }; // travel: ohne Satz = Reiseleistung

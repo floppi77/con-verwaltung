@@ -25,7 +25,7 @@ it('Teilzahlungen, gemischte Sätze, Schlussrechnung, Archiv und Sperre', async 
 
   expect((await sign('a@example.org','Anna')).status).toBe(201);
   const registrationId = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations[0].id;
-  const cfg = (v:unknown) => call(C+'orga/rechnungen/einstellungen',v,T);
+  const cfg = (v:object) => call(C+'orga/rechnungen/einstellungen',{taxFor:'all',...v},T);
   expect((await cfg({basis:'charity',taxMode:'none'})).status).toBe(400);
   const items = [{desc:'Zimmer',qty:1,unit:1070,rate:7},{desc:'Essen',qty:2,unit:465,rate:19}];
   const issue = (extra = {}) => call(C+'orga/rechnungen/erstellen',{registrationId, recipient:{name:'Anna',address:'Weg 1'},items,...extra},T);

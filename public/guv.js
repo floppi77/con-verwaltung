@@ -27,11 +27,11 @@ export function guvView(el, g, moneyRaw, o = {}) {
   const top = Math.max(g.incomeSum, g.costSum, 1), sign = g.result < 0 ? ' neg' : g.result > 0 ? ' pos' : '';
   const bar = (label, n, cls) => el('div', { class: 'gv-bar' }, el('span', { text: label }), el('span', { class: 'gv-track', 'aria-hidden': 'true' }, el('i', { class: cls, style: 'width:' + Math.max(0, n / top * 100).toFixed(1) + '%' /* i18n-ok: CSS */ })), el('b', { text: money(n) }));
   const block = (title, rows, none, sumLabel, sum, cls) => el('section', { class: 'gv-col' }, el('h4', null, el('i', { class: 'gv-dot ' + cls, 'aria-hidden': 'true' }), title),
-    rows.length ? el('ul', null, rows.map(([label, n, pct]) => el('li', null, el('span', null, label, pct ? el('small', { text: pct + ' %' }) : null), el('span', { class: 'gv-n', text: money(n) }), pct ? el('span', { class: 'gv-share', 'aria-hidden': 'true' }, el('i', { class: cls, style: 'width:' + pct + '%' /* i18n-ok: CSS */ })) : null)))
+    rows.length ? el('ul', null, rows.map(([label, n, pct]) => el('li', null, el('span', null, label, pct ? el('small', { text: pct + '\u00a0%' }) : null), el('span', { class: 'gv-n', text: money(n) }), pct ? el('span', { class: 'gv-share', 'aria-hidden': 'true' }, el('i', { class: cls, style: 'width:' + pct + '%' /* i18n-ok: CSS */ })) : null)))
       : el('p', { class: 'help', text: none }),
     el('div', { class: 'gv-sum' }, el('span', { text: sumLabel }), el('b', { text: money(sum) })));
   return el('div', { class: 'gv' },
-    el('div', { class: 'gv-hero' + sign }, el('div', { class: 'gv-res' }, el('span', { text: g.word || tf('Ergebnis: {*}', guvWord(g.result)) }), el('b', { text: money(g.result) })),
+    el('div', { class: 'gv-hero' + sign }, el('div', { class: 'gv-res' }, o.span ? el('small', { class: 'gv-span', text: o.span }) : null, el('span', { text: g.word || tf('Ergebnis: {*}', guvWord(g.result)) }), el('b', { text: money(g.result) })),
       el('div', { class: 'gv-bars' }, bar(T('Einnahmen'), g.incomeSum, 'in'), bar(T('Ausgaben'), g.costSum, 'out'))),
     el('div', { class: 'gv-cols' }, block(T('Einnahmen'), g.income.filter(([, n]) => n), T('Noch keine Zahlungen.'), T('Summe Einnahmen'), g.incomeSum, 'in'),
       block(T('Ausgaben'), g.costs.map(([l, n]) => [l, n, share(n, g.costSum)]), T('Noch keine bezahlten Ausgaben'), T('Summe Ausgaben'), g.costSum, 'out')),
@@ -121,7 +121,7 @@ export function guvSection(k) {
           el('p', { class: 'help', text: st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.') }))),
       el('div', { class: 'card vw-sec' }, !ready ? el('p', { class: 'help', text: T('Lädt …') }) : err ? el('div', { class: 'err', role: 'alert', text: err })
         : (isEuer ? !data.count : !cons.length && !(one && (data.open || data.outstanding))) ? el('div', { class: 'gv-none' }, el('b', { text: single() ? T('Für diese Con ist noch kein Geld erfasst.') : T('In diesem Zeitraum ist nichts erfasst.') }), single() ? null : el('p', { class: 'help', text: isEuer ? T('Blättere zu einem anderen Jahr.') : T('Blättere zu einem anderen Jahr oder zähle nach dem Beginn der Con.') }))
-        : [data.sample ? el('span', { class: 'badge draft gv-demo', text: T('MUSTER: Demodaten, alles erfunden') }) : null, guvView(el, g, money, { date: day }), ...(isEuer ? taxHints(money) : []), el('p', { class: 'help', text: g.note || guvNote() }), el('div', { class: 'actions' }, printButton(el, () => print(isEuer ? { ...g, note: [...taxTexts(money), g.note].filter(Boolean).join(' ') } : g, money, title)))]),
+        : [data.sample ? el('span', { class: 'badge draft gv-demo', text: T('MUSTER: Demodaten, alles erfunden') }) : null, guvView(el, g, money, { date: day, span: one ? one.name : T('Alle Cons') + ' · ' + (st.mode === 'gj' ? T('Geschäftsjahr') + ' ' + title : T('Kalenderjahr') + ' ' + st.year) }), ...(isEuer ? taxHints(money) : []), el('p', { class: 'help', text: g.note || guvNote() }), el('div', { class: 'actions' }, printButton(el, () => print(isEuer ? { ...g, note: [...taxTexts(money), g.note].filter(Boolean).join(' ') } : g, money, title)))]),
       isEuer && ready && data.count ? exportCard() : null);
   }
   /** Was an der Umsatzsteuer unklar ist oder angenommen wurde. */
@@ -129,9 +129,10 @@ export function guvSection(k) {
     const list = data.untaxed.map(n => (window.CV?.lang === 'en' ? '“' + n + '”' : '„' + n + '“')).join(', ');
     return [data.open ? tf('Bei {*} ist der Steuersatz ungeklärt: Es gibt keine Rechnung, und die Con ist gelöscht oder hat zwei Sätze. Der Betrag steht brutto in den Einnahmen. Bitte von Hand aufteilen.', money(data.open)) : '',
       list ? tf('Ohne Umsatzsteuer gerechnet: {*}. Maßgeblich ist die Einstellung unter Rechnungen in der jeweiligen Con.', list) : '',
-      data.income.some(i => i.rate === 'reise' || marge(i.rate) !== null) ? T('Bei Reiseleistungen steckt die Umsatzsteuer nur in der Marge. Gerechnet ist mit den geplanten Einkaufskosten. Die tatsächlichen Kosten vergleicht „Abrechnung der Marge“ unter Rechnungen in der jeweiligen Con.') : ''];
+      data.income.some(i => i.rate === 'reise' || marge(i.rate) !== null) ? T('Bei Reiseleistungen steckt die Umsatzsteuer nur in der Marge. Gerechnet ist mit den geplanten Einkaufskosten. Die tatsächlichen Kosten vergleicht „Abrechnung der Marge“ unter Rechnungen in der jeweiligen Con.') : '',
+      !data.unbilled?.count ? '' : (data.unbilled.count === 1 ? tf('Für eine Anmeldung mit {*} gibt es noch keine Rechnung. Ihre Steuer rechnet die App mit den Einstellungen der Con.', money(data.unbilled.sum)) : tf('Für {*} Anmeldungen mit zusammen {*} gibt es noch keine Rechnung. Ihre Steuer rechnet die App mit den Einstellungen der Con.', data.unbilled.count, money(data.unbilled.sum))) + ' ' + T('Sichere die Buchungsliste, sobald du einen Zeitraum gemeldet hast.')];
   }
-  const taxHints = money => { const [open, none, trips] = taxTexts(money); return [open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null, trips ? el('p', { class: 'help', text: trips }) : null].filter(Boolean); };
+  const taxHints = money => { const [open, none, trips, bare] = taxTexts(money); return [open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null, trips ? el('p', { class: 'help', text: trips }) : null, bare ? el('p', { class: 'help', id: 'eu-ohne', text: bare }) : null].filter(Boolean); };
   const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   async function journal(b) {
     b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range()); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }

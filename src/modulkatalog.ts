@@ -80,7 +80,7 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Rezeptvorlagen und eigene Rezepte mit Allergenen und kleiner Kochanleitung, direkt in „Kochen & Einkaufen“ übernehmen.' },
   { id: 'rechnung', area: 'Anmeldung', ic: '🧾', title: 'Rechnungen', needs: ['zahlung'],
     short: 'Nummerierte Rechnungen als PDF',
-    desc: 'Rechnungen als PDF (deutsch, englisch für Großbritannien oder USA): fortlaufend nummeriert, mit Steuerhinweis, ansehen, drucken, per Mail verschicken und stornieren. Rechnungen bleiben unveränderlich erhalten. Aus (Standard): keine Rechnungen. Keine Steuerberatung, bitte prüf die Angaben selbst.' },
+    desc: 'Rechnungen als PDF (deutsch, englisch für Großbritannien oder USA): fortlaufend nummeriert, mit Steuerhinweis, ansehen, drucken, per Mail verschicken und stornieren. Ausgestellte Rechnungen lassen sich nicht ändern, nur stornieren. Aus (Standard): keine Rechnungen. Keine Steuerberatung, bitte prüf die Angaben selbst.' },
   { id: 'ausgaben', area: 'Verwaltung', ic: '💶', title: 'Ausgaben', needs: [],
     short: 'Kosten und Belege erfassen, nur für Admins',
     desc: 'Kosten im Blick behalten, auch bei privaten Cons. Nur Admins. Unabhängig von Anmeldung und Rechnungen. Beim Ausschalten bleiben Ausgaben und Belege im Finanzexport erhalten.' },

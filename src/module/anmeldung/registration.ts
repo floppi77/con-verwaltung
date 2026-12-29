@@ -1,3 +1,4 @@
+import { taxChange } from '../../euer';
 import { loadForm } from '../../rechtsform';
 import { isDemo } from '../../demo/demo-basis';
 import { currency, money, symbol } from '../../currency';
@@ -181,7 +182,7 @@ const MAX_CENTS = 1_000_000; // 10.000 €
 export const centsSum = (v: unknown, label: string) => cents(v, label, 10_000_000);
 export function cents(v: unknown, label: string, max = MAX_CENTS): number {
   if (v === '' || v == null) return 0;
-  const n = Number(v);
+  const n = typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v.trim())) ? Number(v) : NaN; // kein true, kein „1e4“
   if (!Number.isInteger(n) || n < 0 || n > max) fail(400, max > MAX_CENTS ? label + ': bitte einen Betrag zwischen 0 und 100.000 ' + symbol() + ' angeben.' : label + ': bitte einen Betrag zwischen 0 und 10.000 ' + symbol() + ' angeben.');
   return n;
 }
@@ -466,8 +467,12 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
     .bind(con.id, JSON.stringify(s), Math.max(Date.now(), at + 1), at).run();
   if (!written.meta.changes) throw new ApiError(409, STALE_REG, { stale: true });
   // USA: Rechnungen und Auswertungen rechnen mit demselben Satz wie die Anmeldung
-  if (addedTax(s) !== addedTax(old)) await env.DB.prepare("UPDATE cons SET settings = json_patch(COALESCE(NULLIF(settings, ''), '{}'), ?), rev = rev + 1 WHERE id = ?")
-    .bind(JSON.stringify({ rechnung: addedTax(s) ? { taxMode: 'rate', taxRate: addedTax(s), dayRate: null, nightRate: null, split: null } : { taxMode: 'none' } }), con.id).run();
+  if (addedTax(s) !== addedTax(old)) {
+    const tax = addedTax(s) ? { taxMode: 'rate', taxRate: addedTax(s), dayRate: null, nightRate: null, split: null } : { taxMode: 'none' }, all = JSON.parse(con.settings || '{}');
+    // Wer schon gezahlt hat, hat den alten Satz gezahlt: Bisherige Zahlungen behalten ihre Steuer
+    const change = await taxChange(env, con.id, JSON.stringify({ ...all, rechnung: Object.fromEntries(Object.entries({ ...all.rechnung, ...tax }).filter(([, v]) => v !== null)) }));
+    await env.DB.batch([env.DB.prepare("UPDATE cons SET settings = json_patch(COALESCE(NULLIF(settings, ''), '{}'), ?), rev = rev + 1 WHERE id = ?").bind(JSON.stringify({ rechnung: tax }), con.id), ...(change ? change.stmts('new') : [])]);
+  }
   // fürs Protokoll – Auswahlwerte so, wie sie in der Verwaltung heißen
   const readable = (x: RegSettings) => ({ ...x, tariffs: (x.tariffs || []).map(t => t.label + ' (' + tariffEffect(t) + ')').join(', ') || 'keine', otherWays: (x.otherWays || []).map(w => w.name + ': ' + w.info).join(', ') || 'keine', wayDiscounts: Object.entries(x.wayDiscounts || {}).map(([k, a]) => wayName(k, 'de') + ' −' + (a.kind === 'percent' ? String(a.amount / 100).replace('.', ',') + ' %' : euro(a.amount))).join(', ') || 'keiner', admission: x.admission !== 'auto', access: ACCESS_TXT[x.access] || x.access }) as unknown as Record<string, unknown>;
   noteChanges(env, readable(old), readable(s), REG_LABELS);

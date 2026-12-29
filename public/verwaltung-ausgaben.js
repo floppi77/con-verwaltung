@@ -144,6 +144,8 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       if(travel===null||(some&&!travel))return wrong('travel',T('Bitte einen Betrag eingeben, zum Beispiel 12,50 (höchstens 9.999.999,99).'));
       if(travel>amount)return wrong('travel',T('Der Teil für Übernachtungsgäste darf nicht höher sein als der Gesamtbetrag.'));
       if(travel&&tax&&tax>=amount-travel)return wrong('tax',T('Aus dem Teil für Übernachtungsgäste gibt es keine Vorsteuer. Bitte nur die Umsatzsteuer aus dem übrigen Betrag eintragen.'));
+      // Einfuhrumsatzsteuer kann tatsächlich fast den ganzen Betrag ausmachen, deshalb nur nachfragen
+      const top=landOf(window.CV_LAND).tax.rate||27; if(tax>Math.ceil(amount*top/(100+top))&&!confirm(tf('Die enthaltene Umsatzsteuer ({*}) ist für einen Betrag von {*} ungewöhnlich hoch. Stimmt das so?',money(tax),money(amount))))return form.elements.tax.focus();
       submit.disabled=true;
       try {
         const {bought:_,...rest}=draft, body={...rest,amount,tax,travel};
@@ -221,10 +223,10 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
           el('ul', null, [T('Nur erfasste Anmeldezahlungen abzüglich Rückzahlungen und bezahlter Ausgaben. Offene Posten zählen nicht zum Saldo.'),
             s.helpers ? tf('Kostenlose Helfer: {*}. Regulärer Beitrag: {*} (nur zum Vergleich, keine Ausgabe).', s.helpers, money(s.waived)) : null,
             T('Helferkosten nur einmal erfassen. Bereits in Unterkunft oder Verpflegung enthaltene Kosten nicht erneut eintragen.'),
-            T('PDF, Tabellen und Belege: Startseite › Einstellungen › Daten fürs Finanzamt. Keine Buchführung oder Steuerberatung.')].filter(Boolean).map(text => el('li', { text }))))),
+            T('PDF, Tabellen und Belege: Startseite › Einstellungen › Daten für die Steuer. Keine Buchführung oder Steuerberatung.')].filter(Boolean).map(text => el('li', { text }))))),
       adding ? entry() : null,
       guvCard(),
-      el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: tf('Ausgaben ({*})', live.length) }),
+      el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: T('Ausgaben') + ' · ' + tf('{*} aktiv', live.length) + (all.length > live.length ? ' · ' + tf('{*} storniert', all.length - live.length) : '') }),
         adding ? null : el('button', { class: 'btn btn-primary', type: 'button', id: 'aus-neu', disabled: busy, onclick: () => { draft = { date: data.today, category: 'venue', paidDate: '' }; adding = true; render(); } }, ico('plus'), ' ', T('Neue Ausgabe'))),
         all.length ? el('div', { class: 'fchips', role: 'group', 'aria-label': T('Ausgaben filtern') }, chip('', T('Alle'), all.length), open || filter === 'open' ? chip('open', T('Offen'), open) : null,
           used.length > 1 ? el('button', { type: 'button', class: 'fchip fmore' + (cats ? ' on' : ''), 'aria-expanded': String(cats), onclick: () => { cats = !cats; filter = ''; render(); } }, T('Nach Kategorie')) : null,

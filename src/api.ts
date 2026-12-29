@@ -608,7 +608,7 @@ const routes: Record<string, Handler> = {
   'GET /api/admin/zahlungen': async (req, env) => { await requireAdmin(req, env); return paymentGroups(env); },
   'POST /api/admin/zahlungen/csv': async (req, env) => { await requireAdmin(req, env); return paymentCsv(env, (await readBody(req)).conId); },
   'POST /api/admin/zahlungen/loeschen': async (req, env) => { await requireAdmin(req, env); return paymentDelete(env, await readBody(req)); },
-  /* ---------- Daten fürs Finanzamt (auch von gelöschten Cons) ---------- */
+  /* ---------- Daten für die Steuer (auch von gelöschten Cons) ---------- */
   /* ---------- Gewinn- und Verlustrechnung über alle Cons ---------- */
   // Störungen: Meldung aus dem Browser (ohne Anmeldung), Liste und „Erledigt“ für Admins
   'POST /api/stoerung': async (req, env) => browserReport(req, env),

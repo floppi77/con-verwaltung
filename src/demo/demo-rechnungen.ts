@@ -1,6 +1,6 @@
 /**
  * Demo: Muster-Rechnungen für die Demo-Con (nach dem Anlegen der Demo-Daten). Einige bezahlte Anmeldungen bekommen eine Rechnungsadresse und
- * eine Rechnung (zwei davon „per Mail verschickt“, eine storniert), die anderen bleiben ohne – so zeigt „Daten fürs Finanzamt“ gleich etwas
+ * eine Rechnung (zwei davon „per Mail verschickt“, eine storniert), die anderen bleiben ohne – so zeigt „Daten für die Steuer“ gleich etwas
  * Sinnvolles. Alles ist ausdrücklich als MUSTER gekennzeichnet (Aussteller, Nummernkreis, Wasserzeichen auf dem PDF).
  */
 import type { Env } from '../env';

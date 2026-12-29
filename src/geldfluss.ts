@@ -12,8 +12,8 @@ export type Category = Expense['category'];
 interface PayRow { id: string; con_id: string; con_name: string; tz: string | null; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null; currency: Currency; live: number }
 export interface EventRow { registration_id: string; paid: number; paid_ms: number | null; recorded_ms: number; details?: string | null }
 export interface ConInfo { id: string; name: string; first_day: string; last_day: string; tax: string | null }
-/** pay/refund: Betrag verschiebt den Stand der Anmeldung von `before` nach `after` (für die Aufteilung auf Steuersätze). cost: tax = enthaltene Vorsteuer. */
-export type Flow = { con: string; conName: string; day: string; amount: number; id: string; ref: string; name: string } & (
+/** ms: genauer Zeitpunkt (Ausgaben: 0). pay/refund: Betrag verschiebt den Stand der Anmeldung von `before` nach `after` (für die Aufteilung auf Steuersätze). cost: tax = enthaltene Vorsteuer. */
+export type Flow = { con: string; conName: string; day: string; ms: number; amount: number; id: string; ref: string; name: string } & (
   | { kind: 'pay' | 'refund'; before: number; after: number; live: boolean }
   | { kind: 'cost'; category: Category; tax: number });
 
@@ -68,10 +68,10 @@ export async function moneyFlows(env: Env): Promise<{ flows: Flow[]; cons: ConIn
     let sum = 0;
     const past = [...(byReg.get(p.id) || [])];
     if (!p.live) while (past.length && !past[past.length - 1].paid) past.pop(); // beim Löschen der Anmeldedaten geleert – die Raten davor zählen weiter an ihrem Tag
-    for (const x of paymentParts(p.amount, p.paid_ms, past)) { flows.push({ ...base, kind: 'pay', day: day(x.ms), amount: x.amount, before: sum, after: sum + x.amount }); sum += x.amount; }
+    for (const x of paymentParts(p.amount, p.paid_ms, past)) { flows.push({ ...base, kind: 'pay', day: day(x.ms), ms: x.ms, amount: x.amount, before: sum, after: sum + x.amount }); sum += x.amount; }
     const back = p.refund_ms ? p.refund_amount ?? p.amount : 0;
-    if (p.refund_ms && back) flows.push({ ...base, kind: 'refund', day: day(p.refund_ms), amount: back, before: p.amount, after: p.amount - back });
+    if (p.refund_ms && back) flows.push({ ...base, kind: 'refund', day: day(p.refund_ms), ms: p.refund_ms, amount: back, before: p.amount, after: p.amount - back });
   }
-  for (const c of costs) flows.push({ kind: 'cost', con: c.con_id, conName: known.get(c.con_id) || c.con_name, day: c.paid_date, amount: c.amount, id: c.id, ref: c.number, name: c.payee, category: c.category, tax: c.tax });
+  for (const c of costs) flows.push({ kind: 'cost', con: c.con_id, conName: known.get(c.con_id) || c.con_name, day: c.paid_date, ms: 0, amount: c.amount, id: c.id, ref: c.number, name: c.payee, category: c.category, tax: c.tax });
   return { flows, cons, past, currency: units.values().next().value ?? currency() };
 }

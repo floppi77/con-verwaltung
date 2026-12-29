@@ -1,4 +1,4 @@
-// Daten fürs Finanzamt: Zahlen stimmen (Zahlungen, Rückzahlung, offene Beträge, Rechnungen mit Steuer, Storno), der Export klappt auch nach dem
+// Daten für die Steuer: Zahlen stimmen (Zahlungen, Rückzahlung, offene Beträge, Rechnungen mit Steuer, Storno), der Export klappt auch nach dem
 // Löschen der Con, nur Admins dürfen – und in der Demo ist alles ausdrücklich als MUSTER gekennzeichnet.
 import { env as rawEnv, exports } from 'cloudflare:workers';
 import type { Env } from '../src/env';
@@ -59,7 +59,7 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect(x.sum).toMatchObject({helpers:1,waived:2000,spent:700,cashBalance:4800,open:2000});
   expect(x.base).toBe('finanzamt-finanz');
   expect(x.sample).toBe(false);
-  expect(x.sum).toMatchObject({ payCount: 3, paid: 6000, refundCount: 1, refunded: 500, balance: 5500, openCount: 1, open: 2000, invCount: 2, creditCount: 1, invGross: 2000, noInvoiceCount: 1, noInvoice: 2000 });
+  expect(x.sum).toMatchObject({ payCount: 3, paid: 6000, refundCount: 1, refunded: 500, balance: 5500, openCount: 1, open: 2000, invCount: 2, creditCount: 1, invGross: 2000, noInvoiceCount: 2, noInvoice: 3500 }); // B: Rechnung storniert (20,00 €), C: 15,00 € einbehalten
   // Rechnung A: 20,00 € brutto bei 7 % → netto 18,69 €, Steuer 1,31 € (Rundung auf Cent); B und das Storno heben sich auf
   expect(x.sum.byTax).toEqual([expect.objectContaining({ rate: 7, gross: 2000 })]);
   expect(x.sum.byTax[0].net + x.sum.byTax[0].tax).toBe(2000);
@@ -67,7 +67,7 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect(x.paymentsCsv.charCodeAt(0)).toBe(0xfeff);
   const prow = x.paymentsCsv.split('\r\n').filter(Boolean);
   expect(prow).toHaveLength(4);
-  expect(prow[0]).toContain('Verwendungszweck (Anmeldenummer);Name;Bezahlt am;Betrag bezahlt (EUR)');
+  expect(prow[0]).toContain('Verwendungszweck (Anmeldenummer);Name;Bezahlt am;Betrag bezahlt (EUR)'); expect(prow[0]).toMatch(/;Teilzahlung$/);
   expect(prow.find((l: string) => l.includes('Clara'))).toMatch(/;20,00;.*;5,00;15,00;/);
   const irow = x.invoicesCsv.split('\r\n').filter(Boolean);
   expect(irow).toHaveLength(4); // Kopf, Rechnung A, Rechnung B, Storno B

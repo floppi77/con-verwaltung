@@ -20,7 +20,7 @@ const COLS = {
   name: ['beguenstigter zahlungspflichtiger', 'name zahlungsbeteiligter', 'zahlungspflichtige r', 'zahlungspflichtiger', 'auftraggeber empfaenger', 'beguenstigter auftraggeber', 'auftraggeber beguenstigter', 'empfaenger auftraggeber', 'auftraggeber',
     'partner name', 'payer', 'name', 'zahlungsbeteiligter', 'gegenpartei'],
   currency: ['waehrung', 'currency'],
-  status: ['info', 'status', 'umsatzstatus'],
+  status: ['info', 'status', 'umsatzstatus', 'buchungsstatus', 'transaction status', 'state'],
 };
 function columns(row) {
   const names = row.map(head), out = {};
@@ -41,12 +41,22 @@ export function decimalSign(values) {
   for (const v of values) { const m = /([.,])(\d{1,2})\D*$/.exec(String(v)); if (m) m[1] === ',' ? comma++ : dot++; const both = /\d([.,])\d{3}([.,])\d{2}\D*$/.exec(String(v)); if (both && both[1] !== both[2]) both[2] === ',' ? comma += 1000 : dot += 1000; }
   return comma && dot ? (comma > 999 && dot < 1000 ? ',' : dot > 999 && comma < 1000 ? '.' : '') : comma ? ',' : dot ? '.' : '';
 }
-/** Betrag in ganzen Cent (mit Vorzeichen) oder null, wenn er nicht eindeutig zu lesen ist. */
+const MONEY = 'EURO|EUR|GBP|USD|CHF|US\\$|€|£|\\$', MONEY_START = new RegExp('^(?:' + MONEY + ')', 'i'), MONEY_END = new RegExp('(?:' + MONEY + ')$', 'i'); // i18n-ok: Währungszeichen
+/**
+ * Betrag in ganzen Cent (mit Vorzeichen) oder null, wenn er nicht eindeutig zu lesen ist. Banken kennzeichnen Abgänge verschieden, manche doppelt
+ * („-119,00 S“, „(-119,00)“): Jedes Zeichen dafür heißt Abgang, zwei heben sich nie auf. Widersprüche („-119,00 H“) sind nicht eindeutig.
+ */
 export function centsOf(value, sign) {
-  let t = String(value ?? '').replace(/[\s\u00a0\u202f']/g, '').replace(/[\u2212\u2013]/g, '-').replace(/EUR|EURO|GBP|USD|CHF|€|£|\$/gi, '');
-  let neg = false; const mark = /([SH])$/i.exec(t); if (mark) { neg = mark[1].toUpperCase() === 'S'; t = t.slice(0, -1); }
-  if (/^\(.*\)$/.test(t)) { neg = true; t = t.slice(1, -1); }
-  if (/^[+-]/.test(t)) { neg = neg !== (t[0] === '-'); t = t.slice(1); } else if (/[+-]$/.test(t)) { neg = neg !== (t.endsWith('-')); t = t.slice(0, -1); }
+  let t = String(value ?? '').replace(/[\u00a0\u202f\u2009'’]/g, ' ').replace(/[\u2212\u2013]/g, '-').trim(), out = false, into = false, signs = 0, letters = 0;
+  for (let was = null; was !== t;) {
+    was = t; t = t.replace(MONEY_START, '').trim().replace(MONEY_END, '').trim();
+    if (/^\(.*\)$/.test(t)) { out = true; t = t.slice(1, -1).trim(); continue; }
+    const mark = /(CR|DR|[SH])$/i.exec(t); if (mark) { letters++; /^(S|DR)$/i.test(mark[1]) ? out = true : into = true; t = t.slice(0, -mark[1].length).trim(); continue; }
+    const at = /^[+-]/.test(t) ? 0 : /[+-]$/.test(t) ? t.length - 1 : -1; if (at >= 0) { signs++; t[at] === '-' ? out = true : into = true; t = (at ? t.slice(0, -1) : t.slice(1)).trim(); }
+  }
+  if (signs > 1 || letters > 1 || (out && into)) return null;
+  const neg = out;
+  if (t.includes(' ')) { if (!/^[1-9]\d{0,2}(?: \d{3})+(?:[.,]\d{1,2})?$/.test(t)) return null; t = t.replaceAll(' ', ''); } // Leerzeichen nur als Tausenderzeichen
   if (!/^\d[\d.,]*$/.test(t)) return null;
   const thousand = sign === ',' ? '.' : sign === '.' ? ',' : '';
   if (!sign) { // Spalte verrät nichts: nur ganze Zahlen ohne Trennzeichen
@@ -54,7 +64,7 @@ export function centsOf(value, sign) {
   } else {
     const [whole, frac, more] = t.split(sign);
     if (more !== undefined || (frac !== undefined && !/^\d{1,2}$/.test(frac))) return null;
-    if (whole.includes(thousand) && !new RegExp('^\\d{1,3}(\\' + thousand + '\\d{3})+$').test(whole)) return null;
+    if (whole.includes(thousand) && !new RegExp('^[1-9]\\d{0,2}(\\' + thousand + '\\d{3})+$').test(whole)) return null;
     t = whole.split(thousand).join('') + sign + (frac || '').padEnd(2, '0');
   }
   const [w, f = '00'] = sign ? t.split(sign) : [t];
@@ -82,7 +92,14 @@ export function dayOf(value, style) {
 }
 
 /* ---------- Auszug lesen ---------- */
-/** Zeilen der Datei → { entries: [{ day, cents, purpose, name }], skipped: { outgoing, pending, foreign, unclear } } oder { error }. */
+// Status der Bank (verglichen wird der vereinfachte Text). Was hier nicht steht, ist zweifelhaft: Die Zeile bleibt sichtbar, wird aber nie vorausgewählt.
+const BOOKED = /^(umsatz |buchung )?(gebucht|verbucht|erledigt|abgeschlossen|ausgefuehrt|erfolgreich|eingegangen|gutgeschrieben)$|^(booked|posted|completed?|settled|cleared|executed|processed|success|successful|succeeded|received|ok)$/;
+const WAITING = /vorgemerkt|vormerk|pending|ausstehend|in bearbeitung|processing|geplant|scheduled|^offen$|^open$|nicht gebucht|not booked/;
+const UNDONE = /storn|cancel|abgelehnt|abgewiesen|abgebrochen|declin|reject|revers|revert|return|retour|rueckgebucht|zurueckgebucht|fehlgeschlagen|failed|failure|expired|abgelaufen|refunded|erstattet|void|widerrufen|chargeback/;
+// Im Buchungstext oder Verwendungszweck: Geld, das vielleicht nur zurückkommt
+const ODD = /\b(storno\w*|retoure?|ruecku?eberweisung|rueckbuchung|ruecklastschrift|ruecklaeufer|rueckzahlung|erstattung|chargeback|reversal|reversed|returned|refund|korrektur)\b/;
+/** Zeilen der Datei → { entries: [{ day, cents, purpose, name, doubt }], skipped: { outgoing, pending, undone, foreign, unclear }, left } oder { error }.
+ *  doubt: Wortlaut aus dem Auszug, der gegen einen normalen Eingang spricht. left: Zeilen ohne Abbuchungen, die nicht gezählt wurden, im Wortlaut. */
 export function readStatement(rows, currency = 'EUR') {
   let at = -1, col = null;
   for (let i = 0; i < Math.min(rows.length, 60); i++) { const c = columns(rows[i]); if (usable(c)) { at = i; col = c; break; } }
@@ -91,24 +108,29 @@ export function readStatement(rows, currency = 'EUR') {
   const get = (r, k) => col[k] === undefined ? '' : String(r[col[k]] ?? '').trim();
   const amountOf = r => col.amount !== undefined ? get(r, 'amount') : get(r, 'credit');
   const sign = decimalSign(body.map(amountOf).filter(Boolean)), style = dayStyle(body.map(r => get(r, 'day')).filter(Boolean), currency);
-  const entries = [], skipped = { outgoing: 0, pending: 0, foreign: 0, unclear: 0 };
+  const entries = [], skipped = { outgoing: 0, pending: 0, undone: 0, foreign: 0, unclear: 0 }, left = [];
+  const drop = (r, why) => { skipped[why]++; if (why !== 'outgoing') left.push({ why, text: r.map(x => String(x ?? '').trim()).filter(Boolean).join(' · ') }); };
   for (const r of body) {
     const raw = amountOf(r), dayRaw = get(r, 'day');
     if (!raw && !dayRaw) continue; // Leer- und Fußzeilen
-    if (!raw && col.amount === undefined && get(r, 'debit')) { skipped.outgoing++; continue; }
-    let cents = centsOf(raw, sign); const day = dayOf(dayRaw, style), mark = get(r, 'sign');
-    if (cents !== null && cents > 0 && /^(s|soll|d|debit)$/i.test(mark)) cents = -cents;
-    if (cents !== null && cents < 0) { skipped.outgoing++; continue; }
-    if (/vorgemerkt|vormerk|pending|ausstehend|storniert|abgelehnt|declined|reverted/i.test(get(r, 'status'))) { skipped.pending++; continue; }
-    const cur = curOf(get(r, 'currency') || (/(EUR|GBP|USD|CHF|€|£|\$)/i.exec(raw) || [])[1] || col.headCurrency || currency);
-    if (cur !== currency) { skipped.foreign++; continue; }
-    if (cents === null || !cents || !day) { skipped.unclear++; continue; }
+    if (!raw && col.amount === undefined && get(r, 'debit')) { drop(r, 'outgoing'); continue; }
+    let cents = centsOf(raw, sign); const day = dayOf(dayRaw, style), mark = plain(get(r, 'sign')), state = plain(get(r, 'status')).trim();
+    if (cents !== null && cents > 0 && /^(s|soll|d|dr|dt|dbit|debit|belastung|lastschrift|ausgang|-)$/.test(mark)) cents = -cents;
+    if (cents !== null && cents < 0) { drop(r, 'outgoing'); continue; }
+    if (UNDONE.test(state)) { drop(r, 'undone'); continue; }
+    if (WAITING.test(state)) { drop(r, 'pending'); continue; }
+    // Steht die Währung am Betrag und in einer eigenen Spalte, müssen beide stimmen
+    const curs = [get(r, 'currency'), (/(EURO|EUR|GBP|USD|CHF|US\$|€|£|\$)/i.exec(raw) || [])[1]].filter(Boolean);
+    if ((curs.length ? curs : [col.headCurrency || currency]).some(c => curOf(c) !== currency)) { drop(r, 'foreign'); continue; }
+    if (cents === null || !cents || !day) { drop(r, 'unclear'); continue; }
     // Barclays setzt ein Komma im Text nicht in Anführungszeichen: Der Rest des Verwendungszwecks steht dann in weiteren Spalten
     const more = last && r.length > width ? r.slice(width).map(x => String(x ?? '').trim()) : [];
     const purpose = [get(r, 'purpose'), ...more, col.purpose === undefined ? get(r, 'text') : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ');
-    entries.push({ day, cents, purpose, name: get(r, 'name').replace(/\s+/g, ' ') });
+    const text = plain(get(r, 'text') + ' ' + purpose), odd = ODD.exec(text);
+    const doubt = state && !BOOKED.test(state) ? get(r, 'status') : mark && !/^(h|haben|c|cr|crdt|credit|gutschrift|eingang|\+)$/.test(mark) ? get(r, 'sign') : odd ? (ODD.test(plain(get(r, 'text'))) ? get(r, 'text') : purpose) : '';
+    entries.push({ day, cents, purpose, name: get(r, 'name').replace(/\s+/g, ' '), doubt: doubt.slice(0, 80) });
   }
-  return { entries, skipped };
+  return { entries, skipped, left };
 }
 
 /** Prüfsumme je Zeile: Dieselbe Zeile, noch einmal eingelesen, ergibt denselben Wert. Gleiche Zeilen im selben Auszug werden durchgezählt. */
@@ -140,7 +162,7 @@ const named = (text, p) => { const w = new Set(words(text)), f = words(p.firstNa
  * Jede Zeile bewerten. regs: [{ id, refNo, status, helper, open, paid (bisher, Cent), paidMs, persons }], keys: Prüfsummen, booked: schon verbuchte.
  * kind: 'exact' (Nummer und Betrag stimmen, noch nichts gezahlt – einzige vorausgewählte Art) | 'check' (Nummer stimmt, bitte ansehen)
  *       | 'name' (nur Name und Betrag passen) | 'done' (schon verbucht oder schon bezahlt) | 'manual' (nicht hier buchbar) | 'none'
- * why: Grund für die Anzeige.
+ * why: Grund für die Anzeige. Zeilen mit doubt sind nie „exact“.
  */
 export function matchPayments(entries, keys, regs, { prefix = '', booked = [] } = {}) {
   const byNo = new Map(regs.map(r => [r.refNo, r])), had = new Set(booked);
@@ -157,7 +179,7 @@ export function matchPayments(entries, keys, regs, { prefix = '', booked = [] } 
       if (r.paidMs) return row('check', e.cents > r.open ? 'more' : 'partial', r);
       if (e.cents !== r.open) return row('check', e.cents > r.open ? 'more' : 'less', r);
       // Nummer und Betrag stimmen, aber auf dem Auszug steht nur ein fremder Name (Eltern, Partner – oder eine alte Nummer): bitte ansehen
-      return e.name && !r.persons.some(p => named(e.name + ' ' + e.purpose, p)) ? row('check', 'other', r) : row('exact', '', r);
+      return e.name && !r.persons.some(p => named(e.name + ' ' + e.purpose, p)) ? row('check', 'other', r) : e.doubt ? row('check', 'doubt', r) : row('exact', '', r);
     }
     const text = e.name + ' ' + e.purpose, fits = regs.filter(r => r.persons.some(p => named(text, p))), can = fits.filter(r => r.status === 'confirmed' && !r.helper && r.open === e.cents);
     if (can.length === 1) return row('name', can[0].paidMs ? 'partial' : 'name', can[0]);

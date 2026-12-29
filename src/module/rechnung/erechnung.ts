@@ -9,14 +9,16 @@ import type { InvLine, Snapshot } from './layout';
 
 /**
  * Deutschland: Rechnungen an Unternehmen im Inland müssen E-Rechnungen sein (§ 14 Abs. 2 UStG), nach § 27 Abs. 38 UStG für Umsätze ab 2027,
- * wenn der eigene Umsatz im Vorjahr über 800.000 € lag, sonst ab 2028. Ausgenommen sind Kleinunternehmer (§ 34a UStDV) und Beträge bis 250 € (§ 33 UStDV).
+ * wenn der eigene Umsatz im Vorjahr über 800.000 € lag, sonst ab 2028. Die Fristen enden mit dem Tag der Rechnung: Leistungen aus 2026 dürfen bis 30.06.2027
+ * als PDF berechnet werden (FAQ des BMF zur E-Rechnung), Leistungen aus 2027 bis 31.12.2027. Vor der Leistung zählt der Tag der Rechnung. Ausgenommen sind Kleinunternehmer (§ 34a UStDV) und Beträge bis 250 € (§ 33 UStDV).
  * Ob der Empfänger Unternehmer ist, weiß die App nicht: Firma oder USt-IdNr. sind nur ein Anzeichen, deshalb ein Hinweis und keine Sperre.
  */
 export function eInvoiceHint(s: Snapshot): string {
   if (s.variant !== 'de' || (s.land && s.land !== 'DE') || s.kind !== 'invoice' || (s.taxMode !== 'rate' && !s.margin) || s.gross <= 25000 || !(s.recipient.company.trim() || s.recipient.vatId.trim())) return '';
-  const year = [s.issueDate, s.periodTo || s.issueDate].sort()[0].slice(0, 4); // maßgeblich ist die Leistung; eine Anzahlung vor dem Stichtag darf noch ein PDF sein
-  return year >= '2028' ? 'Diese Rechnung geht an ein Unternehmen. Dafür ist in Deutschland eine E-Rechnung vorgeschrieben, ein PDF genügt nicht. Bitte erstell sie mit einem anderen Programm und klär mit deiner Steuerberatung, was mit dieser Rechnung geschieht.'
-    : year === '2027' ? 'Diese Rechnung geht an ein Unternehmen. Lag dein Umsatz im Vorjahr über 800.000 €, ist dafür in Deutschland schon 2027 eine E-Rechnung vorgeschrieben, ein PDF genügt dann nicht. Sonst brauchst du für ein PDF per Mail die Zustimmung des Empfängers.' : '';
+  const from = [s.issueDate, s.periodTo || s.issueDate].sort()[0]; // Leistung oder, bei Rechnungen davor, der Tag der Rechnung
+  if (from < '2027' && s.issueDate <= '2027-06-30') return '';
+  return from < '2027' || s.issueDate >= '2028' ? 'Diese Rechnung geht an ein Unternehmen. Dafür ist in Deutschland eine E-Rechnung vorgeschrieben, ein PDF genügt nicht. Bitte erstell sie mit einem anderen Programm und klär mit deiner Steuerberatung, was mit dieser Rechnung geschieht.'
+    : 'Diese Rechnung geht an ein Unternehmen. Lag dein Umsatz im Vorjahr über 800.000 €, ist dafür in Deutschland schon 2027 eine E-Rechnung vorgeschrieben, ein PDF genügt dann nicht. Sonst brauchst du für ein PDF per Mail die Zustimmung des Empfängers.';
 }
 
 export type EFormat = 'en16931' | 'xrechnung';

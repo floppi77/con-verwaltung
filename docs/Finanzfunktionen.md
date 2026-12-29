@@ -1,0 +1,105 @@
+# Finanzfunktionen: Umfang, Grenzen und bekannte Fehler
+
+[English version](Finance-Features.md) · Stand: Version 0.98.6, 29. Dezember 2026
+
+Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfunktionen. Sie rechnet mit den Angaben, die du einträgst.
+
+- [Was die App macht](#was-die-app-macht)
+- [Was die App nicht macht](#was-die-app-nicht-macht)
+- [Verantwortung](#verantwortung)
+- [Schritt für Schritt](#schritt-für-schritt)
+- [Bekannte Fehler früherer Versionen](#bekannte-fehler-früherer-versionen)
+
+## Was die App macht
+
+- Sie schreibt PDF-Rechnungen aus Anmeldung, Preisen und den hinterlegten Steuersätzen, vergibt fortlaufende Nummern und legt Stornorechnungen an.
+- Sie erfasst Zahlungen, Raten und Rückzahlungen und gleicht sie auf Wunsch mit einem Kontoauszug ab.
+- Sie erfasst Ausgaben mit Beleg und Prüfsumme.
+- Sie stellt daraus „Gewinn & Verlust“ und eine vorbereitende Einnahmenüberschussrechnung zusammen.
+- Sie exportiert alles als PDF, Tabellen und Belege.
+
+## Was die App nicht macht
+
+- Sie ist keine Kasse und hat keine technische Sicherheitseinrichtung (TSE). Für Bargeld brauchst du eigene Aufzeichnungen außerhalb der App oder eine zugelassene Kasse. In Deutschland regelt das [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html), in Österreich [§ 131b BAO](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10003940&Paragraf=131b).
+- Sie erstellt und liest keine E-Rechnungen (XRechnung, ZUGFeRD). Sie weist darauf hin, wenn eine nötig sein könnte.
+- Sie führt keine doppelte Buchführung, erstellt keine Bilanz und keine Umsatzsteuer-Voranmeldung und übermittelt nichts an Behörden.
+- Sie prüft nicht, ob dein Steuersatz, deine Befreiung oder die Einstufung als Kleinunternehmer stimmt.
+- Sie kennt keine Rechnungen, bei denen der Empfänger die Steuer schuldet, und keine Umsatzsteuer anderer Länder im selben Betrieb. Jede Installation rechnet in einer Währung.
+- Bei der Margenbesteuerung fehlen Unterkünfte teils innerhalb, teils außerhalb der EU und einbehaltene Stornogebühren. Die britische Regelung (TOMS) fehlt ganz.
+- Sie sperrt abgeschlossene Jahre nicht. Lade nach jeder Meldung den Export herunter und heb ihn auf.
+- Sie kann Namen und Anschriften auf Rechnungen nur in lateinischen Buchstaben drucken.
+- Niemand hat die App nach handels- oder steuerrechtlichen Vorgaben (in Deutschland etwa den GoBD) geprüft oder bescheinigt. Ihr Einsatz allein erfüllt diese Vorgaben nicht.
+
+Bei Raten mit mehreren Steuersätzen kann in einem Jahr ein Cent zwischen den Sätzen wandern. Über alle Raten stimmt die Summe.
+
+## Verantwortung
+
+Die App erbringt keine Steuer-, Rechts- oder Wirtschaftsberatung. Wie ein Geschäft steuerlich einzuordnen ist, welcher Satz gilt und ob eine Befreiung greift, entscheidest du als Veranstalter. Prüf deine Einstellungen, Rechnungen und Auswertungen auf Vollständigkeit und Richtigkeit, bevor du sie verwendest, verschickst oder an eine Behörde gibst. Frag im Zweifel eine Steuerberatung.
+
+Gesetzliche Rechte bei Mängeln und zwingende Haftungsregeln bleiben davon unberührt.
+
+Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Rechtsraeume.md).
+
+## Schritt für Schritt
+
+### Einrichten
+
+1. Trag unter **Einstellungen › Land & Recht** Land, Rechtsform und Steuerstatus ein. Die App macht dazu Vorschläge.
+2. Leg unter **Verpflegung & Preise** die Preise fest und unter **Zahlung** die Zahlungswege.
+3. Schalte unter **Con › Module** die **Rechnungen** ein. Ab Werk sind sie aus.
+4. Öffne **Rechnungen**. Ein Admin liest den Hinweis und bestätigt ihn. Gespeichert werden Name, Zeitpunkt und Version.
+5. Trag den **Rechnungsaussteller** ein. In Deutschland gehört eine Steuernummer oder USt-IdNr. dazu.
+6. Wähl unter **Einstellungen für diese Con** die Steuer. Übernachtung, Speisen, Getränke und Programm können eigene Sätze haben (**Preise nach Leistungen aufteilen**).
+7. Sieh dir mit **Beispielrechnung ansehen** das Ergebnis als PDF an und geh es Punkt für Punkt durch.
+
+### Zahlungen und Rechnungen
+
+1. Buch Zahlungen von Hand oder mit **Kontoauszug abgleichen**. Zeilen, bei denen die App unsicher ist, musst du einzeln ankreuzen.
+2. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag, Steuer und eine Vorschau.
+3. Lass automatische Rechnungen auf deine Freigabe warten. Das ist die empfohlene Einstellung.
+4. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht.
+
+### Steuer nachträglich ändern
+
+1. Gibt es schon Zahlungen, fragt die App, ob die neue Steuer nur für neue oder für alle Zahlungen ohne Rechnung gilt. Dabei steht, um wie viel sich die Umsatzsteuer je Jahr ändert.
+2. Ein Storno allein ändert an der Auswertung nichts. Erst eine neue Rechnung zählt anders, und die App nennt vorher Jahr und Betrag.
+3. Hast du das betroffene Jahr schon gemeldet, klär die Änderung mit deiner Steuerberatung.
+
+### Auswerten und weitergeben
+
+1. Trag Ausgaben mit Beleg ein, auch Einkäufe vor Ort.
+2. Öffne **Einstellungen › Gewinn & Verlust** und wähl Jahr oder Con. Von dort druckst du auch die Einnahmenüberschussrechnung.
+3. Lade unter **Einstellungen › Daten für die Steuer** Übersicht, Tabellen, Rechnungen und Belege als ZIP herunter.
+4. Heb die ZIP-Datei auf. Sie zeigt den Stand, den du gemeldet hast.
+
+Ausführlich und mit Bildern steht das in der [Anleitung für Admins](Anleitung-Admins.pdf), zu Ausgaben unter [Ausgaben](Ausgaben.md).
+
+## Was du vor der Verwendung prüfst
+
+1. Sieh dir die Beispielrechnung an: Aussteller, Steuernummer, Sätze, Hinweistexte.
+2. Prüf jede Rechnung in der Vorschau. Danach lässt sie sich nur noch stornieren.
+3. Vergleich die Zahlungen vor jeder Meldung mit deinem Konto.
+4. Geh „Gewinn & Verlust“ mit deinen Belegen durch, bevor du Zahlen weitergibst.
+5. Lies nach einem Update die Liste unten.
+
+## Bekannte Fehler früherer Versionen
+
+Ein Update behebt den Fehler für die Zukunft. Bereits gespeicherte Angaben ändert es nicht.
+
+| Betroffen | Fehler | Was du prüfen solltest |
+| - | - | - |
+| bis 0.98.5 | Änderte ein Admin die Steuer einer Con, rechnete „Gewinn & Verlust“ auch frühere Zahlungen ohne Rechnung neu, selbst in Vorjahren. | Umsatzsteuer der Vorjahre mit deinen Meldungen vergleichen |
+| bis 0.98.5 | Dasselbe geschah nach dem Storno einer Rechnung. Eine neue Rechnung konnte die Steuer eines Vorjahrs ohne Hinweis ändern. | Zahlungen aus Vorjahren, deren Rechnung storniert oder erst später ausgestellt wurde |
+| bis 0.98.5 | Wurde eine Anmeldung storniert und wieder zugesagt, zählten alle Raten am Tag der ersten. Einnahmen konnten ins falsche Jahr geraten. | Wieder zugesagte Anmeldungen mit Raten |
+| bis 0.98.5 | Die Zahlungslisten im Export nannten bei Raten nur den ersten Tag. | Export neu herunterladen |
+| bis 0.98.5 | Der Kontoabgleich konnte einzelne Abgänge und zurückgebuchte Umsätze als Zahlungseingang vorschlagen. | Abgeglichene Zahlungen mit dem Konto vergleichen |
+| bis 0.98.5 | Betragsfelder nahmen Tippfehler an. Aus „0.125“ wurden 125 €, aus „12 34,56“ 1.234,56 €. | Ungewöhnlich hohe Zahlungen und Ausgaben |
+| bis 0.98.5 | Derselbe Beleg ließ sich doppelt erfassen, wenn der Name mit Umlaut anders großgeschrieben war. | Ausgaben mit gleicher Belegnummer |
+| bis 0.98.5 | Eine Rückzahlung ließ sich vor dem Zahlungseingang oder höher als dieser buchen. | Rückzahlungen rund um den Jahreswechsel |
+| bis 0.98.5 | Namen in nicht lateinischer Schrift erschienen auf der Rechnung als Fragezeichen. | Betroffene Rechnungen stornieren und neu ausstellen |
+| bis 0.98.4 | USA: Anzahlungs- und Schlussrechnung wichen zusammen um ein bis zwei Cent von der Steuer der Anmeldung ab. | Anmeldungen mit beiden Rechnungen |
+| bis 0.98.3 | Bei einem von Hand festgelegten Betrag nahm die Rechnung den allgemeinen Steuersatz statt den für Übernachtung oder Tagesgast. | Rechnungen mit festem Betrag, wenn du getrennte Sätze nutzt |
+
+Ältere Korrekturen stehen im [Änderungsverlauf](../CHANGELOG.md), zu Geldbeträgen vor allem unter 0.87.0 und 0.90.0.
+
+Findest du einen Rechenfehler, melde ihn bitte mit Version und Beispiel. Die Version steht unter **Einstellungen › System** und seit 0.98.6 bei jeder Rechnung im Export.

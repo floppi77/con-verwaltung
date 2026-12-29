@@ -2,6 +2,41 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.6 – 29 December 2026
+
+### New
+
+- Before the first invoice, an admin confirms that they check tax rates, invoices and reports themselves.
+- New page [Finance features](docs/Finance-Features.md): guide, limits and known errors of earlier versions.
+- If you change a con's tax, the app asks whether this also applies to payments already received without an invoice, and names the amount per year.
+- If a new invoice changes the tax of earlier payments, the app names year and amount beforehand.
+- The app asks before creating an invoice with an unusual tax rate, 0% without a reason or a possible e-invoice duty.
+- A retention period shorter than usual triggers a warning.
+- Bank statement: lines the app does not take into account can be viewed in full.
+
+### Fixed
+
+- Bank statement: outgoing and reversed transactions are no longer suggested as payments.
+- Cancelling an invoice no longer changes the tax of payments already recorded.
+- Amount fields reject typing errors such as “0.125” or “12 34,56” in the German interface.
+- The app reports characters the PDF cannot show before it creates the invoice.
+- The same receipt can no longer be entered twice with different capitalisation.
+- Payment lists for tax show each instalment with its own day. Until now they all showed the first one.
+- “Without an invoice” in the financial summary now counts cancelled invoices and no longer counts fully refunded registrations.
+- A refund can no longer be dated before the payment or be higher than it.
+- A registration confirmed again keeps the days of all its earlier instalments.
+- The e-invoice notice was missing for services from 2026 invoiced after 30 June 2027.
+
+### Other
+
+- If “Country & law” says you do not charge VAT, you can no longer create an invoice with tax.
+- The issuer form now says that a tax number or VAT ID is required.
+- “Profit & loss” shows the period and cons next to the result, “Tax data” shows received, refunded and balance separately.
+- “Data for the tax office” is now called “Tax data”. Its invoice list gives the app version.
+- Payment methods: for Germany and Austria there is a note that the app is not a till.
+
+<br>
+
 ## 0.98.5 – 29 December 2026
 
 ### New

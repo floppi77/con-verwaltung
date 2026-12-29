@@ -20,6 +20,6 @@ export function margeCard({ el, help, foldCard, money, data }) {
     r.boughtOpen ? help(tf('Davon sind {*} noch nicht bezahlt.', money(r.boughtOpen))) : null,
     r.open ? help(tf('Von Teilnehmenden stehen noch {*} aus.', money(r.open))) : null,
     r.kept ? help(tf('Nach Stornierungen einbehalten: {*}. Das zählt hier nicht mit, weil es in der Regel keine Reiseleistung ist. Bitte steuerlich klären.', money(r.kept))) : null,
-    help(T('Die Tabelle zeigt jede Anmeldung einzeln. Sie liegt auch in den Daten fürs Finanzamt. Die Aufzeichnung ist vorgeschrieben.')),
+    help(T('Die Tabelle zeigt jede Anmeldung einzeln. Sie liegt auch in den Daten für die Steuer. Die Aufzeichnung ist vorgeschrieben.')),
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', id: 'mg-csv', onclick: save }, T('Abrechnung herunterladen (CSV)'))));
 }

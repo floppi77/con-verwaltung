@@ -63,7 +63,7 @@ ROWS = [
     ('Con planen', 'Planning the con', ''),
     ('Zeitraum, Aussehen, Module, Anmeldung, Zimmerarten, Texte, Preise, Tarife', 'Dates, appearance, modules, registration, room types, texts, prices, rates', '00011'),
     ('Zahlung (Zahlungswege, Konto), Rechtliches, Regeln für die Pinnwand', 'Payment (options, account), legal matters, rules for the board', '00011'),
-    ('Rechnungen, Ausgaben, Gewinn &amp; Verlust, Statistiken, Daten fürs Finanzamt', 'Invoices, expenses, profit &amp; loss, statistics, data for the tax office', '00011'),
+    ('Rechnungen, Ausgaben, Gewinn &amp; Verlust, Statistiken, Daten für die Steuer', 'Invoices, expenses, profit &amp; loss, statistics, tax data', '00011'),
     ('Orga-Links und Küchen-Links erstellen und sperren; Protokoll', 'Create and revoke organiser and kitchen links; log', '00011'),
     ('Cons anlegen, veröffentlichen, archivieren, löschen; Daten nach der Con löschen', 'Create, publish, archive and delete cons; delete data after the con', '00011'),
     ('Ganze Con-Verwaltung', 'The whole of Con-Verwaltung', ''),

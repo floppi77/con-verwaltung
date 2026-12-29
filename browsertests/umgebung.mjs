@@ -40,7 +40,7 @@ export const test = base.extend({
       if (o.lang) await c.addCookies([{ name: 'cv_lang', value: o.lang, url: URL_BASE }]);
       const ls = { 'cv.demo.barMin': '1', ...(role === 'admin' ? { 'cv.adminToken': admin() } : {}), ...o.storage };
       if (role === 'person') { const p = o.person || (await api('demo/person', {}, admin())).person; ls['cv.demo.people'] = JSON.stringify({ [p.name.toLowerCase()]: p }); }
-      await c.addInitScript(l => { for (const k in l) if (localStorage.getItem(k) === null) localStorage.setItem(k, l[k]); }, ls);
+      await c.addInitScript(l => { let ls; try { ls = localStorage; } catch { return; } /* Firefox: leere Startseite ohne Speicher */ for (const k in l) if (ls.getItem(k) === null) ls.setItem(k, l[k]); }, ls);
       const p = await c.newPage(), errors = []; list.push({ c, url, errors: o.errorsOk ? [] : errors });
       p.on('pageerror', e => errors.push('Skript: ' + e.message)); p.on('response', r => { if (r.status() >= 400 && !(o.allow || []).includes(r.status())) errors.push(r.status() + ' ' + r.url().replace(URL_BASE, '')); });
       if (o.vor) await o.vor(p); await p.goto(url); return p;

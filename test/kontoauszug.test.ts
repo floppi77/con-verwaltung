@@ -27,24 +27,43 @@ const BANK: Record<string, string> = {
 };
 describe('Auszüge lesen', () => {
   for (const [name, csv] of Object.entries(BANK)) it(name + ': nur die gebuchte Gutschrift in Euro', () => {
-    const r = readStatement(parseCsv(csv)); expect(r.entries).toEqual([{ day: '2027-01-10', cents: 104200, purpose: 'DEMO-0042 Anna Beispiel', name: 'Anna Beispiel' }]);
+    const r = readStatement(parseCsv(csv)); expect(r.entries).toEqual([{ day: '2027-01-10', cents: 104200, purpose: 'DEMO-0042 Anna Beispiel', name: 'Anna Beispiel', doubt: '' }]);
     expect(r.skipped.outgoing).toBe(1); expect(r.skipped.unclear).toBe(0);
+  });
+  it('Widersprüchliche oder zweifelhafte Zeilen zählen nie als sicherer Eingang', async () => {
+    const lies = async (betrag: string, o: { cur?: string; status?: string; sh?: string; text?: string } = {}) => {
+      const z = (x: string[]) => x.map(v => '"' + v + '"').join(';'), csv = [z(['Buchungstag', 'Buchungstext', 'Verwendungszweck', 'Name', 'Betrag', 'Waehrung', 'Status', 'S/H']), z(['10.01.2027', o.text ?? 'Gutschrift', 'DEMO-0042 Anna Beispiel', 'Anna Beispiel', betrag, o.cur ?? '', o.status ?? '', o.sh ?? '']), z(['11.01.2027', 'Lastschrift', 'Strom', 'Stadtwerke', '-1,00', '', '', ''])].join('\n');
+      const s = readStatement(parseCsv(csv)), regs = [{ id: 'a', refNo: 42, status: 'confirmed', helper: false, open: 11900, paid: 0, paidMs: null, persons: [{ firstName: 'Anna', lastName: 'Beispiel' }] }];
+      const [m] = matchPayments(s.entries, await keysOf(s.entries), regs, { prefix: 'DEMO' }); if (m) return m.kind + (m.why ? ' ' + m.why : '');
+      expect(s.left.length).toBe(s.skipped.pending + s.skipped.undone + s.skipped.foreign + s.skipped.unclear); if (s.left.length) expect(s.left[0].text).toContain(betrag.trim());
+      return Object.entries(s.skipped).filter(([k, n]) => k === 'outgoing' ? (n as number) > 1 : n).map(([k]) => k).join();
+    };
+    for (const t of ['119,00', '+119,00', '119,00 H', '119,00 EUR', '119,00 EURO', '€ 119,00', '119,00 €', '119,00 CR']) expect([t, await lies(t)]).toEqual([t, 'exact']);
+    for (const t of ['119,00 S', '-119,00', '-119,00 S', '119,00- S', '(-119,00)', '(119,00)', '−119,00 EUR S', '-119,00 DR', '119,00 DR']) expect([t, await lies(t)]).toEqual([t, 'outgoing']);
+    for (const t of ['-119,00 H', '+119,00 S', '(119,00) H', '--119,00', '+-119,00', '1 1 9,00', '11 90,0', '0.119,00', '119,00 PLN']) expect([t, await lies(t)]).toEqual([t, 'unclear']);
+    for (const [t, cur] of [['119,00 USD', 'EUR'], ['119,00 EUR', 'USD'], ['119,00', 'USD'], ['$119,00', '']]) expect([t, cur, await lies(t, { cur })]).toEqual([t, cur, 'foreign']);
+    for (const status of ['Cancelled', 'Canceled', 'Reversed', 'Rejected', 'Returned', 'Storniert', 'Storno', 'Abgelehnt', 'DECLINED', 'Failed', 'Zurückgebucht', 'Refunded']) expect([status, await lies('119,00', { status })]).toEqual([status, 'undone']);
+    for (const status of ['Pending', 'Umsatz vorgemerkt', 'Ausstehend', 'noch nicht gebucht']) expect([status, await lies('119,00', { status })]).toEqual([status, 'pending']);
+    for (const status of ['', 'gebucht', 'Umsatz gebucht', 'Completed', 'COMPLETED', 'Abgeschlossen', 'Booked']) expect([status, await lies('119,00', { status })]).toEqual([status, 'exact']);
+    for (const status of ['Klärung', 'xyz', 'On hold']) expect([status, await lies('119,00', { status })]).toEqual([status, 'check doubt']);
+    for (const [sh, k] of [['H', 'exact'], ['Haben', 'exact'], ['CR', 'exact'], ['S', 'outgoing'], ['DR', 'outgoing'], ['Belastung', 'outgoing'], ['?', 'check doubt']]) expect([sh, await lies('119,00', { sh })]).toEqual([sh, k]);
+    for (const text of ['STORNO Gutschrift', 'Rücküberweisung', 'Retoure', 'Rücklastschrift']) expect([text, await lies('119,00', { text })]).toEqual([text, 'check doubt']);
   });
   // Aufbau nach öffentlichen Beschreibungen echter Exporte (Quellen: docs/Rechtsraeume.md, „Kontoauszug abgleichen“); Inhalte erfunden
   it('Barclays: Tag zuerst, ganze Pfund ohne Punkt, Komma im Text ohne Anführungszeichen', () => {
     const csv = 'Number,Date,Account,Amount,Subcategory,Memo\n,03/02/2027,20-00-00 12345678,42,Counter Credit,ANNA BEISPIEL\t  DEMO-0042  BGC\n,03/02/2027,20-00-00 12345678,-9.99,Direct Debit,SHOP\n,14/02/2027,20-00-00 12345678,1050.50,Counter Credit,BEISPIEL, KIM DEMO-0043';
     const r = readStatement(parseCsv(csv), 'GBP');
-    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'ANNA BEISPIEL DEMO-0042 BGC'], ['2027-02-14', 105050, 'BEISPIEL KIM DEMO-0043']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, foreign: 0, unclear: 0 });
+    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'ANNA BEISPIEL DEMO-0042 BGC'], ['2027-02-14', 105050, 'BEISPIEL KIM DEMO-0043']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, undone: 0, foreign: 0, unclear: 0 });
   });
   it('Lloyds: getrennte Spalten für Ausgang und Eingang', () => {
     const csv = "Transaction Date,Transaction Type,Sort Code,Account Number,Transaction Description,Debit Amount,Credit Amount,Balance,\n03/02/2027,FPI,'30-00-00,12345678,A BEISPIEL DEMO-0042,,42.00,142.00,\n04/02/2027,DEB,'30-00-00,12345678,SHOP,9.99,,132.01,";
     const r = readStatement(parseCsv(csv), 'GBP');
-    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'A BEISPIEL DEMO-0042']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, foreign: 0, unclear: 0 });
+    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'A BEISPIEL DEMO-0042']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, undone: 0, foreign: 0, unclear: 0 });
   });
   it('Chase: Monat zuerst, Ausgänge mit Minus, leere Spalte am Ende', () => {
     const csv = 'Details,Posting Date,Description,Amount,Type,Balance,Check or Slip #\nCREDIT,02/03/2027,"Zelle payment from ANNA BEISPIEL DEMO-0042",42.00,QUICKPAY_CREDIT,142.00,,\nDEBIT,02/04/2027,"SHOP",-9.99,DEBIT_CARD,132.01,,';
     const r = readStatement(parseCsv(csv), 'USD');
-    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'Zelle payment from ANNA BEISPIEL DEMO-0042']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, foreign: 0, unclear: 0 });
+    expect(r.entries.map((e: any) => [e.day, e.cents, e.purpose])).toEqual([['2027-02-03', 4200, 'Zelle payment from ANNA BEISPIEL DEMO-0042']]); expect(r.skipped).toEqual({ outgoing: 1, pending: 0, undone: 0, foreign: 0, unclear: 0 });
   });
   it('unbekannter Aufbau: klare Absage', () => { expect(readStatement(parseCsv('a;b;c\n1;2;3'))).toEqual({ error: 'columns' }); expect(readStatement([])).toEqual({ error: 'columns' }); });
   it('Pfund und Dollar', () => {

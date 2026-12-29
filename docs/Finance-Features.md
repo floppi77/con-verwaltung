@@ -1,0 +1,105 @@
+# Finance features: scope, limits and known errors
+
+[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.6, 29 December 2026
+
+Con-Verwaltung is event software with supporting finance features. It calculates with the details you enter.
+
+- [What the app does](#what-the-app-does)
+- [What the app does not do](#what-the-app-does-not-do)
+- [Responsibility](#responsibility)
+- [Step by step](#step-by-step)
+- [Known errors in earlier versions](#known-errors-in-earlier-versions)
+
+## What the app does
+
+- It writes PDF invoices from the registration, your prices and the tax rates you entered, numbers them consecutively and creates credit notes.
+- It records payments, instalments and refunds, and matches them with a bank statement if you like.
+- It records expenses with receipt and checksum.
+- From this it compiles “Profit & loss” and a preparatory cash-basis profit statement.
+- It exports everything as PDF, spreadsheets and receipts.
+
+## What the app does not do
+
+- It is not a till and has no technical security device (TSE). For cash you need your own records outside the app or an approved till. In Germany see [section 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html), in Austria [section 131b BAO](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10003940&Paragraf=131b).
+- It neither creates nor reads e-invoices (XRechnung, ZUGFeRD). It points out when one might be needed.
+- It does no double-entry bookkeeping, no balance sheet and no VAT return, and it sends nothing to authorities.
+- It does not check whether your tax rate, exemption or small business status is right.
+- It has no invoices on which the customer owes the tax, and no VAT of several countries in one business. Each installation uses one currency.
+- The margin scheme does not cover accommodation partly inside and partly outside the EU, nor retained cancellation fees. The UK scheme (TOMS) is missing altogether.
+- It does not lock closed years. Download the export after every tax filing and keep it.
+- It can only print names and addresses on invoices in Latin letters.
+- Nobody has audited or certified the app against commercial or tax law requirements (in Germany, for example, the GoBD). Using it does not by itself meet them.
+
+With instalments and several tax rates, one cent can move between the rates within a year. The total across all instalments is right.
+
+## Responsibility
+
+The app does not provide tax, legal or business advice. How a transaction is treated for tax, which rate applies and whether an exemption is available is your decision as the organiser. Check your settings, invoices and reports for completeness and accuracy before you use them, send them or submit them to an authority. If in doubt, ask a tax adviser.
+
+Statutory rights for defects and mandatory liability rules are unaffected.
+
+The rules of each country are listed with sources under [Land & Recht](Rechtsraeume.md) (in German).
+
+## Step by step
+
+### Setting up
+
+1. Under **Settings › Country & law**, enter country, legal form and tax status. The app makes suggestions.
+2. Set the prices under **Meals & prices** and the payment methods under **Payment**.
+3. Switch on **Invoices** under **Con › Modules**. They are off by default.
+4. Open **Invoices**. An admin reads the notice and confirms it. Name, time and version are saved.
+5. Enter the **Invoice issuer**. In Germany this includes a tax number or VAT ID.
+6. Choose the tax under **Settings for this con**. Accommodation, food, drinks and programme can have their own rates (**Split prices by service**).
+7. Use **View sample invoice** to see the result as a PDF and go through it point by point.
+
+### Payments and invoices
+
+1. Record payments by hand or with **Match bank statement**. Lines the app is unsure about have to be ticked one by one.
+2. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount, tax and a preview.
+3. Let automatic invoices wait for your approval. This is the recommended setting.
+4. If something is wrong, cancel the invoice and issue a new one. It cannot be changed.
+
+### Changing the tax later
+
+1. If there are payments already, the app asks whether the new tax applies to new payments only or to all payments without an invoice. It shows by how much VAT changes per year.
+2. Cancelling an invoice does not by itself change the report. Only a new invoice counts differently, and the app names year and amount beforehand.
+3. If you have already filed the year concerned, settle the change with your tax adviser.
+
+### Reports and passing data on
+
+1. Enter expenses with their receipt, including purchases on site.
+2. Open **Settings › Profit & loss** and choose a year or a con. You can also print the cash-basis profit statement there.
+3. Under **Settings › Tax data**, download summary, spreadsheets, invoices and receipts as a ZIP file.
+4. Keep the ZIP file. It shows the figures you filed.
+
+The [guide for admins](Guide-Admins.pdf) explains this in detail with pictures; for expenses see [Ausgaben](Ausgaben.md) (in German).
+
+## What to check before you use the results
+
+1. Look at the sample invoice: issuer, tax number, rates, notes.
+2. Check every invoice in the preview. Afterwards you can only cancel it.
+3. Compare the payments with your bank account before every tax filing.
+4. Go through “Profit & loss” with your receipts before you pass figures on.
+5. After an update, read the list below.
+
+## Known errors in earlier versions
+
+An update fixes the error from then on. It does not change details already saved.
+
+| Affected | Error | What to check |
+| - | - | - |
+| up to 0.98.5 | When an admin changed the tax of a con, “Profit & loss” also recalculated earlier payments without an invoice, even in past years. | Compare the VAT of past years with what you filed |
+| up to 0.98.5 | The same happened after an invoice was cancelled. A new invoice could change the tax of a past year without a notice. | Payments from past years whose invoice was cancelled or issued later |
+| up to 0.98.5 | When a registration was cancelled and confirmed again, all instalments counted on the day of the first. Income could end up in the wrong year. | Re-confirmed registrations with instalments |
+| up to 0.98.5 | The payment lists in the export gave only the first day for instalments. | Download the export again |
+| up to 0.98.5 | Bank matching could suggest single outgoing or reversed transactions as payments received. | Compare matched payments with your account |
+| up to 0.98.5 | Amount fields accepted typing errors. With the German interface, “0.125” became €125 and “12 34,56” became €1,234.56. | Unusually high payments and expenses |
+| up to 0.98.5 | The same receipt could be entered twice if a name with an umlaut was capitalised differently. | Expenses with the same receipt number |
+| up to 0.98.5 | A refund could be booked before the payment came in, or higher than the payment. | Refunds around the turn of the year |
+| up to 0.98.5 | Names in non-Latin script appeared as question marks on the invoice. | Cancel and reissue affected invoices |
+| up to 0.98.4 | USA: advance and final invoice together differed from the registration's tax by one or two cents. | Registrations with both invoices |
+| up to 0.98.3 | With a manually set amount, the invoice used the general tax rate instead of the one for overnight or day guests. | Invoices with a fixed amount if you use separate rates |
+
+Older fixes are in the [changelog](../CHANGELOG.en.md), those about amounts mainly under 0.87.0 and 0.90.0.
+
+If you find a calculation error, please report it with version and example. The version is shown under **Settings › System** and, since 0.98.6, next to every invoice in the export.

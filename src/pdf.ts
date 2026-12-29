@@ -31,7 +31,11 @@ function byteOf(ch: string): number {
   if (base !== ch && base) { const b = byteOf(base[0]); if (b !== 0x3F) return b; }
   return 0x3F;
 }
-const bytesOf = (s: string): number[] => { const out: number[] = []; for (const ch of s) { if (ch === '\n' || ch === '\r') continue; out.push(byteOf(ch)); } return out; };
+// Emojis und ihre Zusatzzeichen fallen weg (die Schrift hat sie nicht), statt als „?“ dazustehen
+const PICTURE = /^[\p{Extended_Pictographic}\u200D\uFE0E\uFE0F\u{1F3FB}-\u{1F3FF}\u{1F1E6}-\u{1F1FF}\u20E3]$/u;
+const bytesOf = (s: string): number[] => { const out: number[] = []; for (const ch of s) { if (ch === '\n' || ch === '\r') continue; const b = byteOf(ch); if (b !== 0x3F || ch === '?' || !PICTURE.test(ch)) out.push(b); } return out; };
+/** Zeichen, die das PDF nicht darstellen kann (chinesisch, kyrillisch, griechisch …) und die dort als „?“ stünden. */
+export const unprintable = (s: string): string[] => [...new Set([...s].filter(ch => ch !== '?' && !/\s/.test(ch) && byteOf(ch) === 0x3F && !PICTURE.test(ch)))];
 const hex = (b: number[]) => '<' + b.map(x => x.toString(16).padStart(2, '0')).join('') + '>';
 const num = (n: number) => (Math.round(n * 100) / 100).toString();
 

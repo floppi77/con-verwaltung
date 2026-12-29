@@ -29,15 +29,18 @@ it('Kassenbuch und alle Auswertungen stimmen auf den Cent überein', async () =>
   for (const [i, r] of alle.entries()) {
     if (i % 9 === 8) continue; // zahlt nie
     if (i % 5 === 0) expect((await call(C + 'orga/rechnungen/erstellen', { registrationId: r.id, recipient: { name: 'Firma', address: 'Weg 2\n12345 Ort' } }, T)).status, 'Rechnung ' + i).toBeLessThan(300);
+    const teile: { am: string; cents: number }[] = []; // Raten in der Reihenfolge der Buchung
     let paid = 0; const raten = 1 + rnd(3), ziel = i % 7 === 3 ? ganz - 1500 : i % 7 === 5 ? ganz + 250 : ganz;
     for (let k = 1; k <= raten; k++) {
       const next = k === raten ? ziel : paid + 1 + rnd(Math.floor((ziel - paid) / 2)), am = day(-rnd(900)), diff = next - paid;
       if (rnd(3) === 0 && next <= ganz) { const x = await call(C + 'orga/anmeldung/reg/' + r.id + '/eingang', { key: [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join(''), cents: diff, day: am, paidBefore: paid }, T); expect(x.status, JSON.stringify(x.data)).toBe(200); }
       else await tun(r.id, { paid: true, paidAmount: next, paidOn: am });
-      buch.push({ day: am, cents: diff, tax: steuer(next) - steuer(paid) }); paid = next;
+      buch.push({ day: am, cents: diff, tax: steuer(next) - steuer(paid) }); teile.push({ am, cents: diff }); paid = next;
     }
     if (i % 4 === 1) { // stornieren, ganz oder teilweise zurück
-      await tun(r.id, { status: 'cancelled', notify: false }); const back = i % 8 === 1 ? paid : Math.floor(paid / 3), am = day(-rnd(400));
+      await tun(r.id, { status: 'cancelled', notify: false }); const back = i % 8 === 1 ? paid : Math.floor(paid / 3);
+      let da = 0; const ab = [...teile].sort((x, y) => x.am.localeCompare(y.am)).find(t => (da += t.cents) >= back)!.am, am = [ab, day(-rnd(400))].sort()[1]; // erst, wenn so viel eingegangen war
+      await tun(r.id, { refunded: true, refundAmount: back, refundedOn: new Date(Date.parse(ab) - 864e5).toISOString().slice(0, 10) }, 400);
       await tun(r.id, { refunded: true, refundAmount: paid + 1 }, 400);
       await tun(r.id, { refunded: true, refundAmount: back, refundedOn: am }); buch.push({ day: am, cents: -back, tax: steuer(paid - back) - steuer(paid) });
     }
@@ -47,7 +50,8 @@ it('Kassenbuch und alle Auswertungen stimmen auf den Cent überein', async () =>
       const am = day(-rnd(900)); await tun(r.id, { paid: true, paidAmount: ganz, paidOn: am }); buch.push({ day: am, cents: ganz, tax: steuer(ganz) });
     }
     if (i % 7 === 5 && i % 4 !== 1 && i % 6 !== 2) { // 2,50 € zu viel: zurücküberwiesen, der Platz bleibt
-      const am = day(-rnd(300)); await tun(r.id, { overRefund: 251 }, 400); await tun(r.id, { overRefund: 250, refundedOn: am }); buch.push({ day: am, cents: -250, tax: steuer(ganz) - steuer(ganz + 250) });
+      let rest = 250; const letzte = [...teile].reverse().filter(t => { const n = rest > 0; rest -= t.cents; return n; }).map(t => t.am).sort().at(-1)!, am = [letzte, day(-rnd(300))].sort()[1]; await tun(r.id, { overRefund: 251 }, 400);
+      await tun(r.id, { overRefund: 250, refundedOn: new Date(Date.parse(letzte) - 864e5).toISOString().slice(0, 10) }, 400); await tun(r.id, { overRefund: 250, refundedOn: am }); buch.push({ day: am, cents: -250, tax: steuer(ganz) - steuer(ganz + 250) });
     }
   }
   const kat = ['venue', 'food', 'helpers', 'travel', 'materials', 'insurance', 'other', 'vat'];

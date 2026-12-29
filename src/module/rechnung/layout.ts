@@ -33,6 +33,7 @@ export interface Snapshot {
   intro: string; outro: string; payInfo: string;           // Texte der Orga (Klartext)
   cancels?: { number: string; date: string };              // Stornorechnung: zu welcher Rechnung
   ways?: { names: string; only: boolean };                 // weitere Zahlungswege (PayPal, Wero …); only: keine Überweisung angeboten
+  app?: string;                                            // Version der App beim Ausstellen (seit 0.98.6)
   sample?: boolean;                                        // Demo: Muster mit erfundenen Daten (Wasserzeichen „MUSTER“)
 }
 

@@ -10,7 +10,7 @@ import { MODULE_OFF_MSG, modulesOf, routeModule } from './modulkatalog';
 import { modulesGet, modulesSave } from './modulverwaltung';
 import { ApiError } from './http';
 import { expenseCreate, expenseChange, expenseList, receiptDownload, receiptsRemove } from './module/ausgaben/ausgaben';
-import { myInvoicePdf, rechnungCancel, rechnungCheck, rechnungCreate, rechnungOverview, rechnungMarge, rechnungPdf, rechnungPreview, rechnungSample, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
+import { myInvoicePdf, rechnungCancel, rechnungCheck, rechnungCreate, rechnungOverview, rechnungMarge, rechnungNotice, rechnungPdf, rechnungPreview, rechnungSample, rechnungSaveCfg, rechnungSaveIssuer, rechnungSend } from './module/rechnung/rechnung';
 import { langOf } from './i18n/i18n';
 import { ARCHIVED_MSG, loadCon, orgaOf, type ConRow } from './con';
 import { board } from './module/pinnwand/board';
@@ -229,6 +229,7 @@ const plain: Record<string, H> = {
   'POST orga/rechnungen/einstellungen': rechnungSaveCfg,
   'POST orga/rechnungen/vorschau': rechnungPreview,
   'POST orga/rechnungen/beispiel': rechnungSample,
+  'POST orga/rechnungen/hinweis': rechnungNotice,
   'POST orga/rechnungen/pruefen': rechnungCheck,
   'POST orga/rechnungen/erstellen': rechnungCreate,
   'GET orga/module': modulesGet,

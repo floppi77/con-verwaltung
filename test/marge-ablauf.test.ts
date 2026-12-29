@@ -48,11 +48,12 @@ it('Rechnung, Gewinnrechnung, Abrechnung und Löschen passen zusammen', async ()
   expect(await n()).toBe(1); expect((await abr()).csv).toBe(rep.data.csv); expect((await euer()).vatIn).toBe(vor.vatIn);
   expect((await call(C + 'orga/anmeldung/papierkorb/' + id + '/zurueck', {}, T)).status).toBe(200); expect(await n()).toBe(0); expect((await abr()).csv).toBe(rep.data.csv); expect((await euer()).vatIn).toBe(vor.vatIn);
   // andere Steuerart: Einkaufskosten ruhen, bleiben aber gespeichert
-  const small = await call(C + 'orga/rechnungen/einstellungen', { ...cfg, taxMode: 'none', basis: 'small', margin: undefined }, T); expect(small.status, JSON.stringify(small.data)).toBe(200); expect(small.data.cfg.margin).toMatchObject({ stay: 3000 }); expect((await abr()).report).toBeNull();
+  const small = await call(C + 'orga/rechnungen/einstellungen', { ...cfg, taxFor: 'all', taxMode: 'none', basis: 'small', margin: undefined }, T); expect(small.status, JSON.stringify(small.data)).toBe(200); expect(small.data.cfg.margin).toMatchObject({ stay: 3000 }); expect((await abr()).report).toBeNull();
   for (const x of (await call(C + 'orga/rechnungen', undefined, T)).data.invoices.filter((x: any) => x.kind === 'invoice' && !x.cancelledBy)) await call(C + 'orga/rechnungen/' + x.id + '/stornieren', {}, T);
-  expect((await euer()).vatIn).toBe(0); expect((await make()).status).toBeLessThan(300); const klein = await last(); expect([klein.tax, klein.margin, klein.taxNote.includes('Reisebüros')]).toEqual([0, undefined, false]);
+  // Das Storno allein ändert an der Auswertung nichts, erst die neue Rechnung ohne Steuer
+  expect((await euer()).vatIn).toBe(vor.vatIn); expect((await make()).status).toBeLessThan(300); expect((await euer()).vatIn).toBe(0); const klein = await last(); expect([klein.tax, klein.margin, klein.taxNote.includes('Reisebüros')]).toEqual([0, undefined, false]);
   for (const x of (await call(C + 'orga/rechnungen', undefined, T)).data.invoices.filter((x: any) => x.kind === 'invoice' && !x.cancelledBy)) await call(C + 'orga/rechnungen/' + x.id + '/stornieren', {}, T);
-  expect((await call(C + 'orga/rechnungen/einstellungen', cfg, T)).status).toBe(200); expect((await euer()).vatIn).toBe(vor.vatIn);
+  expect((await call(C + 'orga/rechnungen/einstellungen', { ...cfg, taxFor: 'all' }, T)).status).toBe(200); expect((await euer()).vatIn).toBe(vor.vatIn);
   // stornierte Anmeldung: einbehaltener Betrag steht getrennt da
   await call(C + 'orga/anmeldung/reg/' + id, { status: 'cancelled', refunded: true, refundAmount: 20000 }, T); expect((await abr()).report).toMatchObject({ guests: 0, kept: 1000, keptCount: 1 });
   await DB().prepare("UPDATE registrations SET status = 'confirmed', refund_ms = NULL, refund_amount = NULL").run();

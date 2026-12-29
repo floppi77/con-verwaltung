@@ -2,6 +2,41 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.6 – 29. Dezember 2026
+
+### Neu
+
+- Vor der ersten Rechnung bestätigt ein Admin, dass er Steuersätze, Rechnungen und Auswertungen selbst prüft.
+- Neue Seite [Finanzfunktionen](docs/Finanzfunktionen.md): Anleitung, Grenzen und bekannte Fehler früherer Versionen.
+- Änderst du die Steuer einer Con, fragt die App, ob das auch für schon eingegangene Zahlungen ohne Rechnung gilt, und nennt den Betrag je Jahr.
+- Ändert eine neue Rechnung die Steuer früherer Zahlungen, nennt die App vorher Jahr und Betrag.
+- Vor einer Rechnung mit ungewöhnlichem Steuersatz, 0 % ohne Grund oder nötiger E-Rechnung fragt die App nach.
+- Eine Aufbewahrungsfrist unter der üblichen Dauer löst eine Warnung aus.
+- Kontoauszug: Zeilen, die die App nicht berücksichtigt, lassen sich im Wortlaut ansehen.
+
+### Behoben
+
+- Kontoauszug: Abgänge und zurückgebuchte Umsätze schlägt die App nicht mehr als Zahlung vor.
+- Der Storno einer Rechnung ändert die Steuer schon gebuchter Zahlungen nicht mehr.
+- Betragsfelder lehnen Tippfehler wie „0.125“ oder „12 34,56“ ab.
+- Schriftzeichen, die das PDF nicht darstellen kann, meldet die App vor dem Erstellen der Rechnung.
+- Derselbe Beleg lässt sich nicht mehr mit anderer Großschreibung doppelt eintragen.
+- Die Zahlungslisten für die Steuer nennen bei Ratenzahlungen jede Rate mit ihrem Tag. Bisher stand überall der erste.
+- „Ohne Rechnung“ zählt in der Finanzübersicht auch stornierte Rechnungen, voll zurückgezahlte Anmeldungen nicht mehr.
+- Eine Rückzahlung lässt sich nicht mehr vor dem Zahlungseingang oder höher als dieser buchen.
+- Eine wieder zugesagte Anmeldung behält bei Ratenzahlung die Tage aller früheren Raten.
+- Der Hinweis auf die E-Rechnung fehlte bei Leistungen aus 2026, die erst nach dem 30. Juni 2027 berechnet werden.
+
+### Sonstiges
+
+- Wer laut „Land & Recht“ keine Umsatzsteuer ausweist, kann keine Rechnung mit Steuer mehr erstellen.
+- Beim Aussteller steht jetzt, dass Steuernummer oder USt-IdNr. Pflicht ist.
+- „Gewinn & Verlust“ nennt Zeitraum und Cons am Ergebnis, „Daten für die Steuer“ Eingang, Rückzahlung und Rest getrennt.
+- „Daten fürs Finanzamt“ heißt jetzt „Daten für die Steuer“. Die Rechnungsliste darin nennt die Version der App.
+- Zahlungswege: In Deutschland und Österreich steht dabei, dass die App keine Kasse ist.
+
+<br>
+
 ## 0.98.5 – 29. Dezember 2026
 
 ### Neu

@@ -10,8 +10,8 @@ const openOf = r => r.helper ? 0 : r.paidMs ? r.open : r.amount, paidOf = r => r
 /** k: { el, api, toast, help, euroTxt, fmtDate, fullName, rerender, reload, list(), prefix(), demo(), accounts() } */
 export function bankView(k) {
   const { el, api, toast, help, euroTxt, fmtDate, fullName } = k;
-  const st = { open: false, file: '', entries: null, keys: null, booked: [], rows: null, skipped: null, error: '', sel: new Set(), busy: false, at: 0, done: null };
-  const reset = () => Object.assign(st, { file: '', entries: null, keys: null, booked: [], rows: null, skipped: null, error: '', sel: new Set(), busy: false, at: 0 });
+  const st = { open: false, file: '', entries: null, keys: null, booked: [], rows: null, skipped: null, left: [], error: '', sel: new Set(), busy: false, at: 0, done: null };
+  const reset = () => Object.assign(st, { file: '', entries: null, keys: null, booked: [], rows: null, skipped: null, left: [], error: '', sel: new Set(), busy: false, at: 0 });
   const long = d => new Date(d + 'T12:00:00Z').toLocaleDateString(window.CV?.locale || 'de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
 
   async function load(file) {
@@ -21,7 +21,7 @@ export function bankView(k) {
       const r = readStatement(table, server.currency);
       if (r.error) throw new Error(T('In dieser Datei fehlen die Spalten für Tag, Betrag oder Verwendungszweck. Bitte im Online-Banking die Umsätze als CSV exportieren.'));
       await k.reload(); // Stand der Anmeldungen von jetzt
-      Object.assign(st, { entries: r.entries, keys: await keysOf(r.entries), booked: server.booked, skipped: r.skipped }); match();
+      Object.assign(st, { entries: r.entries, keys: await keysOf(r.entries), booked: server.booked, skipped: r.skipped, left: r.left }); match();
       st.sel = new Set(st.rows.filter(x => x.kind === 'exact').map(x => x.key));
     } catch (e) { reset(); st.error = e.message; }
     k.rerender();
@@ -74,7 +74,7 @@ export function bankView(k) {
     }
   }
   function row(x, pick) {
-    const r = x.reg ? regOf(x) : null, id = 'bk-' + x.key.slice(0, 12), title = r ? who(r) : x.others.length ? x.others.map(o => who(k.list().registrations.find(y => y.id === o.id))).join(' / ') : x.name || T('Kein Name'), why = reason(x);
+    const r = x.reg ? regOf(x) : null, id = 'bk-' + x.key.slice(0, 12), title = r ? who(r) : x.others.length ? x.others.map(o => who(k.list().registrations.find(y => y.id === o.id))).join(' / ') : x.name || T('Kein Name'), why = [reason(x), pick && x.doubt ? tf('Im Auszug steht dazu „{*}“. Prüfe zuerst, ob das Geld wirklich auf dem Konto ist.', x.doubt) : ''].filter(Boolean).join(' ');
     const text = el('span', { class: 'bank-t' }, el('b', { text: title }), el('small', { text: long(x.day) + (r && x.name ? ' · ' + x.name : '') + (x.purpose ? ' · ' + x.purpose : '') }), why ? el('small', { class: x.why === 'error' ? 'bank-err' : 'bank-why', text: why }) : null);
     return el(pick ? 'label' : 'div', { class: 'bank-row' + (pick ? '' : ' plain'), for: pick ? id : null },
       pick ? el('input', { type: 'checkbox', id, checked: st.sel.has(x.key) ? true : null, disabled: st.busy ? true : null, onchange: e => { e.target.checked ? st.sel.add(x.key) : st.sel.delete(x.key); foot(); } }) : null,
@@ -92,8 +92,9 @@ export function bankView(k) {
       !list.length ? el('span', { text: T('Noch nichts ausgewählt') }) : st.busy ? el('progress', { id: 'bank-bar', max: list.length, value: st.at, 'aria-label': T('Zahlungen werden eingetragen') }) : el('span', null, el('b', { text: euroTxt(sum) }), ' ' + tf('in {*}', pluralT(list.length, 'Zahlung', 'Zahlungen'))),
       el('button', { class: 'btn btn-primary', type: 'button', disabled: !list.length || st.busy ? true : null, onclick: book }, st.busy ? T('Wird eingetragen …') : T('Ausgewählte eintragen')));
   }
+  const LEFT = { pending: T('Noch nicht gebucht'), undone: T('Storniert oder abgelehnt'), foreign: T('Andere Währung'), unclear: T('Betrag oder Tag nicht eindeutig') };
   function skippedTxt() {
-    const s = st.skipped, out = [s.outgoing ? pluralT(s.outgoing, 'Abbuchung', 'Abbuchungen') : '', s.pending ? tf('{*} noch nicht gebucht', s.pending) : '', s.foreign ? tf('{*} in anderer Währung', s.foreign) : ''].filter(Boolean);
+    const s = st.skipped, out = [s.outgoing ? pluralT(s.outgoing, 'Abbuchung', 'Abbuchungen') : '', s.pending ? tf('{*} noch nicht gebucht', s.pending) : '', s.undone ? tf('{*} storniert oder abgelehnt', s.undone) : '', s.foreign ? tf('{*} in anderer Währung', s.foreign) : ''].filter(Boolean);
     return out.length ? tf('Nicht berücksichtigt: {*}.', out.join(', ')) : '';
   }
   /** Demo: ein erfundener Auszug zu den Anmeldungen von heute, damit man den Abgleich ausprobieren kann. */
@@ -124,6 +125,8 @@ export function bankView(k) {
       st.rows ? [
         el('p', { class: 'help', role: 'status' }, el('b', { translate: 'no', text: st.file }), ' – ' + pluralT(st.rows.length, 'Zahlungseingang', 'Zahlungseingänge') + '. ' + skippedTxt()),
         st.skipped.unclear ? el('div', { class: 'warn', text: st.skipped.unclear === 1 ? T('Eine Zeile war nicht eindeutig zu lesen (Betrag oder Tag). Bitte dort selbst nachsehen.') : tf('{*} Zeilen waren nicht eindeutig zu lesen (Betrag oder Tag). Bitte dort selbst nachsehen.', st.skipped.unclear) }) : null,
+        st.left.length ? el('details', { class: 'card', id: 'bank-left' }, el('summary', null, T('Nicht berücksichtigte Zeilen ansehen') + ' (' + st.left.length + ')'), help(T('So stehen sie im Auszug. Abbuchungen fehlen hier.')),
+          el('div', { class: 'bank-list' }, st.left.map(x => el('div', { class: 'bank-row plain' }, el('span', { class: 'bank-t' }, el('small', { class: 'bank-why', text: LEFT[x.why] }), el('small', { translate: 'no', text: x.text })))))) : null,
         group(T('Passt genau'), T('Nummer und Betrag stimmen. Schon ausgewählt.'), by(['exact']), true),
         group(T('Bitte ansehen'), T('Wahrscheinlich richtig, aber nicht eindeutig. Wähle aus, was stimmt.'), by(['check', 'name']), true),
         by(['exact', 'check', 'name']).length ? footer() : el('p', { class: 'help', text: T('Keine offene Zahlung gefunden, die sich hier eintragen lässt.') }),
