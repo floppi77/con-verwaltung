@@ -2,6 +2,29 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.8 – 29 December 2026
+
+### New
+
+- You can view the confirmed notice on the finance features again at any time, under “Invoices”, “Profit & loss” and “Tax data”.
+- The invoices page points out when the issuer has no account number.
+- If a payment date is in an earlier year and before the registration, the app asks. For expenses it asks after one year.
+- Self-hosted: the invoices page warns when the check address on invoices only works in your own network.
+
+### Fixed
+
+- “Transfer to this account” only appears on invoices when an account number is stored.
+- A long sender line no longer loses its end on the invoice.
+- A recipient name made only of emojis no longer produces an invoice without a name.
+- The lists for the tax office show payment days in the con's time zone.
+- On phones, the expense list no longer breaks names in the middle of a word.
+
+### Other
+
+- The DATEV file states its creation time in German time.
+
+<br>
+
 ## 0.98.7 – 29 December 2026
 
 ### New

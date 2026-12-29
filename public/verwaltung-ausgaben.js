@@ -146,6 +146,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       if(travel&&tax&&tax>=amount-travel)return wrong('tax',T('Aus dem Teil für Übernachtungsgäste gibt es keine Vorsteuer. Bitte nur die Umsatzsteuer aus dem übrigen Betrag eintragen.'));
       // Einfuhrumsatzsteuer kann tatsächlich fast den ganzen Betrag ausmachen, deshalb nur nachfragen
       const top=landOf(window.CV_LAND).tax.rate||27; if(tax>Math.ceil(amount*top/(100+top))&&!confirm(tf('Die enthaltene Umsatzsteuer ({*}) ist für einen Betrag von {*} ungewöhnlich hoch. Stimmt das so?',money(tax),money(amount))))return form.elements.tax.focus();
+      if(!sureDay(draft.paidDate||draft.date))return form.elements[draft.paidDate?'paidDate':'date'].focus();
       submit.disabled=true;
       try {
         const {bought:_,...rest}=draft, body={...rest,amount,tax,travel};
@@ -180,6 +181,8 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
     return card(el('h3',{text:T('Neue Ausgabe')}),form);
   }
   const short = iso => new Date(iso + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE', { day: '2-digit', month: '2-digit', year: '2-digit' });
+  /** Mehr als ein Jahr her: Meist ist es ein Tippfehler im Jahr, und die Ausgabe zählte im falschen Steuerjahr. */
+  const sureDay = d => !d || d >= (Number(data.today.slice(0, 4)) - 1) + data.today.slice(4) || confirm(tf('Der Tag {*} liegt mehr als ein Jahr zurück. Die Ausgabe zählt dann im Jahr {*}. Stimmt das?', day(d), d.slice(0, 4)));
   /** Eine Zeile je Ausgabe; Zahlung, Beleg und Storno stecken hinter „Mehr“. */
   function row(e) {
     const when = el('input', { type: 'date', value: data.today, max: data.today, required: true }), reason = el('input', { maxlength: 300, required: true });
@@ -188,7 +191,7 @@ export function ausgabenSection({ el, api, apiBase, token, toast, render, foldCa
       el('div', { class: 'zl-info' }, el('span', { text: T('Belegdatum') + ': ' + day(e.date) }), e.paidDate ? el('span', { text: T('Bezahlt am') + ': ' + day(e.paidDate) }) : null, e.tax ? el('span', { text: T('davon Umsatzsteuer') + ': ' + money(e.tax) }) : null,
         e.travel ? el('span', { text: T('für Übernachtungsgäste eingekauft') + ': ' + money(e.travel) }) : null,
         e.note ? el('span', { translate: 'no', text: e.note }) : null, e.cancelledMs ? el('span', null, T('Stornogrund') + ': ', el('span', { translate: 'no', text: e.cancelReason })) : null),
-      !e.cancelledMs && !e.paidDate ? el('div', { class: 'aus-do' }, field(T('Bezahlt am'), when), button(T('Als bezahlt markieren'), () => { if (when.reportValidity()) save('/bezahlen', { id: e.id, paidDate: when.value }); }, true)) : null,
+      !e.cancelledMs && !e.paidDate ? el('div', { class: 'aus-do' }, field(T('Bezahlt am'), when), button(T('Als bezahlt markieren'), () => { if (when.reportValidity() && sureDay(when.value)) save('/bezahlen', { id: e.id, paidDate: when.value }); }, true)) : null,
       e.gone ? hint(T('Der Beleg liegt nicht mehr in der App, sondern in der heruntergeladenen ZIP-Datei.')) : e.receipt ? el('div', null, button(T('Beleg herunterladen'), () => download(e))) : null,
       e.cancelledMs ? null : el('details', { class: 'aus-storno' }, el('summary', { text: T('Fehlbuchung stornieren') }),
         hint(T('Nur zur Korrektur: Der Betrag entfällt aus allen Summen. Der Eintrag bleibt erhalten. Das ist keine Rückzahlung.')),

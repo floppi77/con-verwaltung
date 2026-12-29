@@ -9,7 +9,7 @@ it('Finanzamt: jede Rate an ihrem Tag, Summen gleich; „ohne Rechnung“ zählt
   const conId = (await DB().prepare('SELECT id FROM cons').first()).id, holen = async () => (await call('admin/finanzamt', { conId }, T)).data, zeilen = (t: string) => t.replace(/^\ufeff/, '').trim().split('\r\n').map(l => l.split(';'));
   let x = await holen(), z = zeilen(x.paymentsCsv); const sp = (n: string) => z[0].findIndex(h => h.startsWith(n));
   expect(z.slice(1).map(l => [l[sp('Bezahlt am')], l[sp('Betrag bezahlt')], l[sp('Saldo')], l[sp('Teilzahlung')]])).toEqual([['31.12.' + alt, '59,50', '59,50', '1 von 2'], ['01.01.' + Y, '59,50', '59,50', '2 von 2']]);
-  const v = zeilen(x.eventsCsv), am = v[0].indexOf('Bezahlt am'), plus = v[0].indexOf('Zahlung Änderung'); expect(v.slice(1).map(l => [l[am].slice(0, 10), l[plus]])).toEqual([[alt + '-12-31', '59,50'], [Y + '-01-01', '59,50']]);
+  const v = zeilen(x.eventsCsv), am = v[0].indexOf('Bezahlt am'), plus = v[0].indexOf('Zahlung Änderung'); expect(v.slice(1).map(l => [l[am], l[plus]])).toEqual([['31.12.' + alt, '59,50'], ['01.01.' + Y, '59,50']]); expect(v[2][v[0].indexOf('Art')]).toBe('Änderung');
   expect(x.sum).toMatchObject({ paid: 11900, noInvoiceCount: 1, noInvoice: 11900 });
   const r = await call(C + 'orga/rechnungen/erstellen', { registrationId: a, recipient: { name: 'Anna', address: 'Weg 2' } }, T); expect(r.status).toBe(201); expect((await holen()).sum).toMatchObject({ noInvoiceCount: 0, noInvoice: 0 });
   await call(C + 'orga/rechnungen/' + r.data.id + '/stornieren', {}, T); expect((await holen()).sum).toMatchObject({ noInvoiceCount: 1, noInvoice: 11900 });

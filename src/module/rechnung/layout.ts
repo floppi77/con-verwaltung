@@ -88,6 +88,8 @@ const GRAY = 0.45;
 /** Angaben zur Echtheitsprüfung (kommen vom Server, nicht aus dem Schnappschuss): Adresse der Instanz und Kontrollcode. */
 export type VerifyExt = { origin: string; code: string; preview?: false } | { preview: true };
 /** Rechnung → PDF-Bytes (ohne Signatur). */
+/** Lässt sich auf dieses Konto überweisen? Der Name der Bank allein genügt nicht. */
+export const hasAccount = (i: Pick<Issuer, 'iban' | 'accountNo'>) => !!(i.iban || i.accountNo);
 export const renderInvoice = (s: Snapshot, ext?: VerifyExt): Uint8Array => invoicePdf(s, ext).build();
 /** Rechnung → PDF-Aufbau (zum Signieren oder Bauen). */
 export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
@@ -127,8 +129,9 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
 
   /* ----- Empfängerfeld (DIN-5008-Lage) und Angaben rechts ----- */
   const top = 168;
-  const small = [s.issuer.name, ...s.issuer.address.split('\n')].filter(Boolean).join(' · ');
-  p.text(M, top - 8, wrap(small, 250, 7)[0], { size: 7, gray: GRAY });
+  const small = [s.issuer.name, ...s.issuer.address.split('\n')].map(x => x.trim()).filter(Boolean).join(' · ');
+  let tiny = 7; while (tiny > 5.5 && wrap(small, 250, tiny).length > 1) tiny -= 0.25; // die ganze Absenderzeile zeigen; reicht der Platz trotzdem nicht, endet sie ohne loses Trennzeichen
+  p.text(M, top - 8, wrap(small, 250, tiny)[0].replace(/[\s·]+$/, ''), { size: tiny, gray: GRAY });
   p.line(M, top - 5, M + 250, top - 5, 0.3, 0.6);
   let ry = top + 8;
   if (t.billTo) { p.text(M, ry, t.billTo, { size: 8, gray: GRAY }); ry += 12; }
@@ -233,11 +236,11 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
     const paidFull = !!s.paid && s.paid.amount >= s.gross;
     if (paidFull) body(fill(t.paidOn, { d: dateText(s.paid!.date, v) }));
     else {
-      const is = s.issuer, hasAcct = !!(is.bank || is.iban || is.bic || is.sortCode || is.accountNo || is.routing);
+      const is = s.issuer, hasAcct = hasAccount(is);
       const only = !!s.ways?.only; // ohne Überweisung nennt die Rechnung kein Konto als Zahlungsweg
       body(only ? waysText(s) : fill(hasAcct ? t.payBy : t.payByNoAcct, { d: dateText(s.dueDate || s.issueDate, v), r: s.ref }));
       const rows: [string, string][] = [[t.bank, is.bank], [t.sortCode, is.sortCode || ''], [t.routing, is.routing || ''], [t.accountNo, is.accountNo || ''], [t.iban, is.iban], [t.bic, is.bic]];
-      if (!only) for (const [k, val] of rows) if (val) { ensure(14); y += 12.5; p.text(M + 8, y, k, { size: 9.5, gray: GRAY }); p.text(M + 80, y, val, { size: 9.5, bold: k === t.iban || k === t.accountNo }); }
+      if (!only && hasAcct) for (const [k, val] of rows) if (val) { ensure(14); y += 12.5; p.text(M + 8, y, k, { size: 9.5, gray: GRAY }); p.text(M + 80, y, val, { size: 9.5, bold: k === t.iban || k === t.accountNo }); }
       y += 3;
       if (slipOf(s)) body(v === 'de' ? 'Der Zahlteil mit QR-Code steht auf der letzten Seite.' : 'The payment part with QR code is on the last page.');
       if (s.ways && !only) body(waysText(s));

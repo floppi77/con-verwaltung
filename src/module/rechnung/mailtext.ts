@@ -2,14 +2,14 @@
  * Text der Mail, mit der eine Rechnung verschickt wird – je Ausführung in der Sprache der Rechnung (Wortlaut der Rechnungsvorlage,
  * keine Oberfläche; wird deshalb nicht wie die Oberflächentexte übersetzt).
  */
-import { dateText, type Snapshot } from './layout';
+import { dateText, hasAccount, type Snapshot } from './layout';
 
 export function invoiceMail(s: Snapshot, o: { host: string; code: string }): { subject: string; body: string } {
   const eur = (c: number, v: Snapshot['variant']) => new Intl.NumberFormat(v === 'de' ? (s.currency === 'CHF' || s.land === 'CH' ? 'de-CH' : 'de-DE') : v, { style: 'currency', currency: s.currency ?? 'EUR' }).format(c / 100);
   const v = s.variant, de = v === 'de', credit = s.kind === 'cancellation';
   const who = (s.recipient.name || s.recipient.company).trim();
   const paid = !!s.paid && s.paid.amount >= s.gross;
-  const acct = [s.issuer.bank, s.issuer.sortCode && 'Sort code ' + s.issuer.sortCode, s.issuer.routing && 'Routing ' + s.issuer.routing, s.issuer.accountNo && (de ? 'Kontonummer ' : 'Account ') + s.issuer.accountNo, s.issuer.iban && 'IBAN ' + s.issuer.iban, s.issuer.bic && 'BIC ' + s.issuer.bic].filter(Boolean).join(' · ');
+  const acct = !hasAccount(s.issuer) ? '' : [s.issuer.bank, s.issuer.sortCode && 'Sort code ' + s.issuer.sortCode, s.issuer.routing && 'Routing ' + s.issuer.routing, s.issuer.accountNo && (de ? 'Kontonummer ' : 'Account ') + s.issuer.accountNo, s.issuer.iban && 'IBAN ' + s.issuer.iban, s.issuer.bic && 'BIC ' + s.issuer.bic].filter(Boolean).join(' · ');
   const title = s.phase === 'advance' ? (de ? 'Anzahlungsrechnung' : 'Advance invoice')
     : s.phase === 'final' ? (de ? 'Schlussrechnung' : 'Final invoice') : de ? 'Rechnung' : 'Invoice';
   const only = !!s.ways?.only, extra = s.ways ? (only ? ' ' : '\n') + (de ? (only ? 'Zahlungsweg: ' : 'Auch möglich: ') + s.ways.names + '. Wie das geht, steht in deiner Zusage und unter „Meine Anmeldung“.' : (only ? 'Payment option: ' : 'Also possible: ') + s.ways.names + '. How to pay is explained in your confirmation and under “My registration”.') : '';

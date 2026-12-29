@@ -239,6 +239,9 @@ function partialPayment(r) {
     el('button', { type: 'button', class: 'btn btn-soft btn-sm', onclick: () => {
       const paidAmount = parseEuro(amount.value);
       if (!paidAmount) return needField(amount, T('Betrag bitte wie „35,00“ eingeben.'));
+      // Ein Tippfehler im Jahr verschiebt die Zahlung in ein anderes Steuerjahr: nachfragen, wenn der Tag in einem früheren Jahr und vor der Anmeldung liegt
+      const since = new Date(r.createdMs).toLocaleDateString('sv-SE', { timeZone: list?.timeZone }), de = d => new Date(d + 'T12:00:00Z').toLocaleDateString(window.CV?.locale || 'de-DE', { timeZone: 'UTC' }); // i18n-ok: Datumsform
+      if (on.value && on.value < since && on.value.slice(0, 4) < today.slice(0, 4) && !confirm(tf('Der Zahlungstag {*} liegt vor der Anmeldung vom {*}. Die Zahlung zählt dann im Jahr {*}. Stimmt das?', de(on.value), de(since), on.value.slice(0, 4)))) return on.focus();
       act('orga/anmeldung/reg/' + r.id, { paid: true, paidAmount, ...(on.value && on.value !== today ? { paidOn: on.value } : {}), ...booking.values() }, T('Zahlung gespeichert.'));
     } }, T('Zahlung speichern')));
 }

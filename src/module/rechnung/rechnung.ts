@@ -18,7 +18,7 @@ import { datePlus, zonedParts } from '../../tz';
 import { actorOf, note } from '../protokoll/protokoll';
 import { refText, regOf, registrationsForInvoice, billOf, typesOf } from '../anmeldung/signup';
 import { loadRegSettings } from '../anmeldung/registration';
-import { type InvLine, type Issuer, type Recipient, type Snapshot, type Variant, VARIANTS, invoicePdf } from './layout';
+import { type InvLine, type Issuer, type Recipient, type Snapshot, type Variant, VARIANTS, hasAccount, invoicePdf } from './layout';
 import { checkCode } from './echtheit';
 import { certFingerprint, cmsSign, signingKey } from './signatur';
 import { billingOf } from './billing';
@@ -27,12 +27,13 @@ import { cleanAccountNo, cleanRouting, cleanSortCode, isQrIban } from '../../gir
 import { land, landChosen, rules } from '../../land';
 import { confirmNotice, noticeState, requireNotice } from '../../finanz-hinweis';
 import { loadForm } from '../../rechtsform';
+import { payWays } from '../../zahlwege';
 import { addedTax, basePersonCost, mealRule, personCost } from '../anmeldung/registration';
 import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, coverOf, marginIn, ratedLines, ratesIn, sharesFor, splitIn, spread, travelOf } from './leistung';
 import { slipOf } from './zahlteil';
 import { eInvoiceHint } from './erechnung';
 import pkg from '../../../package.json';
-import { unprintable } from '../../pdf';
+import { unprintable, withoutPictures } from '../../pdf';
 import { isDemo } from '../../demo/demo-basis';
 import { marginCsv, marginFile } from '../../finanzamt';
 import { marginView } from '../../marge';
@@ -145,6 +146,8 @@ function needReason(cfg: InvoiceCfg, s: Pick<Snapshot, 'variant' | 'groups'>) {
 /** Steht irgendwo 0 %? Dann gehört der Grund auf die Rechnung (§ 14 Abs. 4 Nr. 8 UStG, § 11 Abs. 1 UStG 1994, Art. 226 Nr. 11 MwStSystRL). In den USA steht die Steuer nicht im Preis. */
 const needsZeroNote = (c: InvoiceCfg) => land() !== 'US' && (c.taxMode === 'rate' || isMargin(c)) && ratesIn(ratesFor(c)).includes(0);
 /** Hinweise ohne Sperre, z. B. eine britische Rechnung mit VAT ohne VAT-Nummer des Ausstellers. */
+/** Kein Konto und kein anderer Zahlungsweg. Nur ein Hinweis: Automatische Rechnungen hält er nicht an, die Zahlungsangaben können auch in der Zusage stehen. */
+const accountHint = (issuer: IssuerCfg, otherWays: boolean) => issuerReady(issuer) && !hasAccount(issuer) && !otherWays ? ['Beim Rechnungsaussteller fehlt die Kontonummer. Auf offenen Rechnungen steht deshalb nicht, wohin das Geld überwiesen werden soll. Bitte trag sie dort ein.'] : [];
 export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: IssuerCfg, status = ''): string[] {
   const w: string[] = [];
   if (taxClash(cfg, status)) w.push('Unter „Land & Recht“ steht, dass du keine Umsatzsteuer ausweist, hier ist aber eine Steuer eingestellt. Ein falscher Steuerausweis kann eine Steuerschuld auslösen. Bis das geklärt ist, entsteht keine Rechnung.');
@@ -208,7 +211,10 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.registration_id = r.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL)
     ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; partial: number | null; email: string; amount: number; name: string; billing: string }>();
   const regs = await loadRegSettings(env, con), state = regs.payment === false ? 'off' : await autoState(env, con, cfg, issuer), waiting = state === 'off' ? new Map() : await waitingInvoices(env, con, cfg.auto);
-  const status = (await loadForm(env))?.steuer || '', warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer, status)]));
+  const status = (await loadForm(env))?.steuer || '', others = regs.payment === false || payWays(regs, 0).length > 0, host = new URL(req.url).host;
+  // Selbst betrieben und im eigenen Netz geöffnet: Diese Adresse käme als Prüfadresse auf die Rechnung, Gäste erreichen sie nicht
+  const lan = /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host) ? ['Auf neuen Rechnungen stünde ' + host + ' als Adresse zum Prüfen. Sie funktioniert nur in deinem eigenen Netz. Öffne die Con-Verwaltung vor dem Erstellen über ihre öffentliche Adresse.'] : [];
+  const warnings = Object.fromEntries(VARIANTS.map(v => [v, [...invoiceWarnings(v, cfg, issuer, status), ...accountHint(issuer, others), ...lan]]));
   // Rechnungen, die nicht mehr zur Anmeldung passen (Betrag geändert, storniert): Anzahlung und Schlussrechnung zählen zusammen
   const amounts = new Map((await env.DB.prepare(`SELECT id, status, COALESCE(amount_override, amount) AS amount FROM registrations WHERE con_id = ?1 AND id IN (SELECT COALESCE(registration_id, advance_for) FROM invoices WHERE con_id = ?1)`)
     .bind(con.id).all<{ id: string; status: string; amount: number }>()).results.map(x => [x.id, x]));
@@ -324,8 +330,9 @@ export function lineText(label: string, v: Variant): string {
 }
 const cleanRecipient = (b: Record<string, unknown>): Recipient => {
   const r = { name: oneLine(b.name, 120, 'den Namen'), company: oneLine(b.company, 120, 'die Firma'), address: multiline(b.address, 300), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), reference: oneLine(b.reference, 60, 'die Referenz') };
-  if (!r.name && !r.company) throw new ApiError(400, 'Bitte einen Namen oder eine Firma für den Empfänger eintragen.');
-  if (!r.address.trim()) throw new ApiError(400, 'Bitte die Anschrift des Empfängers eintragen.');
+  // Emojis druckt das PDF nicht: Ein Name nur aus Emojis stünde dort leer
+  if (!withoutPictures(r.name) && !withoutPictures(r.company)) throw new ApiError(400, 'Bitte einen Namen oder eine Firma für den Empfänger eintragen.');
+  if (!withoutPictures(r.address)) throw new ApiError(400, 'Bitte die Anschrift des Empfängers eintragen.');
   return r;
 };
 const sign = (n: number) => -n;
@@ -540,11 +547,11 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     land() !== 'US' && groups.some(g => g.rate === 0) && !cfg.zeroNote?.trim() && !needsZeroNote(cfg) ? 'Eine Position steht mit 0 % auf der Rechnung, der Grund dafür fehlt. Er gehört dazu, zum Beispiel die Steuerbefreiung. Trag ihn in den Rechnungseinstellungen unter „Steuer“ ein.' : '',
     unprintable(lines.map(l => l.desc).join(' ')).length ? 'In den Positionen stehen Schriftzeichen, die das PDF nicht darstellen kann. Dort erscheinen Fragezeichen.' : '',
   ].filter(Boolean); // nur für diese Rechnung, der Rest gilt für alle
-  return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, hints, warnings: [...invoiceWarnings(variant, cfg, issuer, status), ...hints] };
+  return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, hints, warnings: [...invoiceWarnings(variant, cfg, issuer, status), ...hints], account: accountHint(issuer, !!d.ways || (!!paid && paid.amount >= gross)) };
 }
 
 export async function issueDraft(env: Env, con: ConRow, draft: ReturnType<typeof invoiceDraft>) {
-  const { registrationId, snap, prefix, email, warnings } = draft;
+  const { registrationId, snap, prefix, email } = draft, warnings = [...draft.warnings, ...draft.account];
   const r = await insertInvoice(env, con, { registrationId, snap, kind: 'invoice', prefix, recipient: snap.recipient.company || snap.recipient.name });
   note(env, 'Rechnung ' + r.number + ' erstellt (' + snap.ref + ')');
   return { ...r, email, warnings };

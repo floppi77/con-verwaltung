@@ -8793,5 +8793,12 @@
 "Zahlungen aus früheren Monaten behalten in der Auswertung ihre bisherige Steuer. Die nächste Rechnung rechnet die ganze Anmeldung mit der neuen Buchung ab.": "Payments from earlier months keep their previous tax in the statement. The next invoice bills the whole registration with the new booking.",
 "Betrag wie bisher": "Amount as before",
 "Zahlungen einer Anmeldung behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, ihre Rechnung wurde storniert, oder Preise oder Buchung haben sich geändert.": "Payments of one registration keep their earlier tax in the report: you chose this when changing the tax, their invoice was cancelled, or prices or the booking changed.",
-"Zahlungen von {*} Anmeldungen behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, ihre Rechnung wurde storniert, oder Preise oder Buchung haben sich geändert.": "Payments of {1} registrations keep their earlier tax in the report: you chose this when changing the tax, their invoice was cancelled, or prices or the booking changed."
+"Zahlungen von {*} Anmeldungen behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, ihre Rechnung wurde storniert, oder Preise oder Buchung haben sich geändert.": "Payments of {1} registrations keep their earlier tax in the report: you chose this when changing the tax, their invoice was cancelled, or prices or the booking changed.",
+"Beim Rechnungsaussteller fehlt die Kontonummer. Auf offenen Rechnungen steht deshalb nicht, wohin das Geld überwiesen werden soll. Bitte trag sie dort ein.": "The invoice issuer has no account number. Open invoices therefore do not say where to transfer the money. Please add it there.",
+"Auf neuen Rechnungen stünde {*} als Adresse zum Prüfen. Sie funktioniert nur in deinem eigenen Netz. Öffne die Con-Verwaltung vor dem Erstellen über ihre öffentliche Adresse.": "New invoices would show {1} as the address for checking them. It only works in your own network. Open Con-Verwaltung via its public address before you create invoices.",
+"Der Zahlungstag {*} liegt vor der Anmeldung vom {*}. Die Zahlung zählt dann im Jahr {*}. Stimmt das?": "The payment date {1} is before the registration on {2}. The payment then counts in {3}. Is that correct?",
+"Der Tag {*} liegt mehr als ein Jahr zurück. Die Ausgabe zählt dann im Jahr {*}. Stimmt das?": "The date {1} is more than a year ago. The expense then counts in {2}. Is that correct?",
+"Hinweis zu den Finanzfunktionen": "Notice on the finance features",
+"Bestätigt wurde:": "What was confirmed:",
+"Hinweis ansehen": "View the notice"
 }

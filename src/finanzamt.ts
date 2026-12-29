@@ -285,14 +285,16 @@ export function paymentsCsv(r: Report) {
   return csv(x, [[...x.payHead.map(h => h.replace('(EUR)', '(' + (r.currency ?? 'EUR') + ')')), x.partHead],
     ...r.payments.flatMap(p => moves(p).map(m => [conCell(r), p.ref, p.name, dayOf(x, m.ms, tz), money(x, m.amount), dayOf(x, m.refundMs, tz), money(x, m.refund), money(x, (m.amount ?? 0) - (m.refund ?? 0)), p.invoices.join(', '), x.status[p.status] || p.status, m.part ? x.partText(m.part, p.parts.length) : '']))]);
 }
+/** Interne Kürzel im deutschen Export ausgeschrieben */
+const PHASE_DE: Record<string, string> = { regular: 'Rechnung', advance: 'Anzahlung', final: 'Schlussrechnung' }, EVENT_DE: Record<string, string> = { opening: 'Anfangsstand', change: 'Änderung' };
 export function invoicesCsv(r: Report) {
   const x = TX[r.variant], tz = r.con.tz;
   return csv(x, [[...(r.con.sample ? [x.sampleCsv] : []), ...x.invHead.map(h => h.replace('(EUR)', '(' + (r.currency ?? 'EUR') + ')')),
     ...(r.variant === 'de' ? ['Leistung von', 'Leistung bis', 'Steuerhinweis'] : ['Service from', 'Service to', 'Tax note']),
     ...(r.variant === 'de' ? ['Phase','Anzahlung','Steuerzeitpunkt','Steuergebiet','Steuer (GBP)','GBP-Kurs','Kursdatum','Quelle','App-Version'] : ['Phase','Advance','Tax point','Jurisdiction','VAT (GBP)','GBP rate','Rate date','Source','App version'])],
     ...r.invoices.map(i => [...(r.con.sample ? [x.sample] : []), i.number, i.kind === 'cancellation' ? x.credit : x.invoice, i.issueDate ? x.date(i.issueDate) : dayOf(x, i.issuedMs, tz), i.recipient, i.company, i.vatId, i.ref, i.taxMode === 'rate' ? x.withTax : x.noTax, i.taxMode === 'rate' ? (i.groups ?? [{rate:i.taxRate}]).filter(g=>g.rate !== null).map(g=>String(g.rate).replace('.',x.dec)).join(' / ') : '',
-      money(x, i.net), money(x, i.tax), money(x, i.gross), i.cancels, i.cancelledBy, x.date(i.paidDate), i.sentTo, x.date(i.periodFrom), x.date(i.periodTo), i.taxNote, i.phase || 'regular', i.advanceNumber, i.taxPoint, i.jurisdiction,
-      i.gbp ? money(x,i.gbp.amount) : '', String(i.gbp?.rate ?? '').replace('.',x.dec), i.gbp?.date, i.gbp?.source, i.app])]);
+      money(x, i.net), money(x, i.tax), money(x, i.gross), i.cancels, i.cancelledBy, x.date(i.paidDate), i.sentTo, x.date(i.periodFrom), x.date(i.periodTo), i.taxNote, r.variant === 'de' ? PHASE_DE[i.phase || 'regular'] || i.phase : i.phase || 'regular', i.advanceNumber, x.date(i.taxPoint || ''), i.jurisdiction,
+      i.gbp ? money(x,i.gbp.amount) : '', String(i.gbp?.rate ?? '').replace('.',x.dec), x.date(i.gbp?.date || ''), i.gbp?.source, i.app])]);
 }
 
 function positionsCsv(r: Report) {
@@ -300,10 +302,10 @@ function positionsCsv(r: Report) {
   return csv(x,[r.variant === 'de' ? ['Nummer','Position','Beschreibung','Menge','Einzelpreis brutto','Satz (%)','Netto','Steuer','Brutto','Währung','Gebuchte Tage bzw. Nächte']
     : ['Number','Item','Description','Quantity','Unit gross','Rate (%)','Net','Tax','Gross','Currency','Booked days or nights'],
     ...r.invoices.flatMap(i=>i.lines.map((l,n)=>[i.number,n+1,l.desc,l.qty,money(x,l.unit),
-      String(l.rate ?? (i.taxMode==='rate'&&!i.margin?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,i.addOn ? l.total + (l.tax ?? 0) : l.total),r.currency,l.serviceDays?.join(' ')]))]);
+      String(l.rate ?? (i.taxMode==='rate'&&!i.margin?i.taxRate:'')).replace('.',x.dec),money(x,l.net ?? null),money(x,l.tax ?? null),money(x,i.addOn ? l.total + (l.tax ?? 0) : l.total),r.currency,l.serviceDays?.map(d => x.date(d)).join(', ')]))]);
 }
 async function eventsCsv(env: Env,r: Report) {
-  const x = TX[r.variant];
+  const x = TX[r.variant], tz = r.con.tz;
   const rows = await all<{seq:number;registration_id:string;recorded_ms:number;source:string;paid:number;refunded:number;currency:string;paid_ms:number|null;refund_ms:number|null;ref:string;details:string|null}>(env,
     'SELECT * FROM payment_events WHERE con_id=? ORDER BY seq',r.con.id);
   const last = new Map<string,{paid:number;refunded:number;paid_ms:number|null}>();
@@ -317,7 +319,7 @@ async function eventsCsv(env: Env,r: Report) {
       // paid_ms ist der Tag der ersten Zahlung. „Bezahlt am“ nennt den Tag dieser einen Zahlung und bleibt leer, wenn sich nur etwas anderes geändert hat
       const more = e.paid > (prev?.paid ?? 0), moved = !!e.paid && e.paid_ms !== (prev?.paid_ms ?? null);
       const on = !more && !moved ? null : receivedOf(e.details) ?? (moved || !prev?.paid ? e.paid_ms : e.recorded_ms);
-      return [e.seq,e.registration_id,e.ref,iso(e.recorded_ms),e.source,iso(on),iso(e.refund_ms),
+      return [e.seq,e.registration_id,e.ref,iso(e.recorded_ms),r.variant === 'de' ? EVENT_DE[e.source] || e.source : e.source,dayOf(x,on,tz),dayOf(x,e.refund_ms,tz),
         e.source==='opening'?'':money(x,e.paid-(prev?.paid??0)), e.source==='opening'?'':money(x,e.refunded-(prev?.refunded??0)),
         money(x,e.paid),money(x,e.refunded),e.currency,details.method,details.reference];
     })]);

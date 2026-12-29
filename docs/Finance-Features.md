@@ -1,6 +1,6 @@
 # Finance features: scope, limits and known errors
 
-[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.7, 29 December 2026
+[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.8, 29 December 2026
 
 Con-Verwaltung is event software with supporting finance features. It calculates with the details you enter.
 
@@ -52,7 +52,7 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 1. Under **Settings › Country & law**, enter country, legal form and tax status. The app makes suggestions.
 2. Set the prices under **Meals & prices** and the payment methods under **Payment**.
 3. Switch on **Invoices** under **Con › Modules**. They are off by default.
-4. Read the notice that appears and confirm it as an admin. Name, time and version are saved. It applies to all cons and also to “Profit & loss” and “Tax data”. Without confirmation no invoice is created; reports and export stay available.
+4. Read the notice that appears and confirm it as an admin. Name, time and version are saved. It applies to all cons and also to “Profit & loss” and “Tax data”. Without confirmation no invoice is created; reports and export stay available. **View the notice** opens it there again later.
 5. Enter the **Invoice issuer**. In Germany this includes a tax number or VAT ID.
 6. Choose the tax under **Settings for this con**. Accommodation, food, drinks and programme can have their own rates (**Split prices by service**). A rate can be 30% at most. In Germany and Austria the app requires a reason if an invoice contains no VAT or an item is listed at 0%.
 7. Use **View sample invoice** to see the result as a PDF and go through it point by point.
@@ -105,6 +105,8 @@ An update fixes the error from then on. It does not change details already saved
 | up to 0.98.6 | The app created invoices without VAT or at 0% even if the reason was missing, and accepted tax rates up to 100%. | Invoices without tax from Germany and Austria, unusual rates |
 | up to 0.98.6 | If “Country & law” said tax-exempt but the con had a tax, the app only showed a warning. “Profit & loss” did not show the contradiction. | Compare the tax status under “Country & law” with the invoice settings of each con |
 | up to 0.98.6 | If a guest only changed their name or diet after a price increase, they were given the new price. | Amounts of registrations edited after a price change |
+| up to 0.98.7 | If the invoice issuer had no account number, the invoice still announced a bank account and then only showed the name of the bank. | Open invoices if only the bank was entered there |
+| up to 0.98.7 | The list of payment events in the export stated payment days in universal time (UTC). Payments recorded shortly after midnight appeared there on the day before, on New Year’s Day in the previous year. The payment list and the report were correct. | Compare payment events around the turn of the year with the payment list |
 | 0.98.6 | Only the interface checked the notice before the first invoice. Automatic invoices could be created without confirmation. | Invoices created before the confirmation |
 | up to 0.98.5 | When an admin changed the tax of a con, “Profit & loss” also recalculated earlier payments without an invoice, even in past years. | Compare the VAT of past years with what you filed |
 | up to 0.98.5 | The same happened after an invoice was cancelled. A new invoice could change the tax of a past year without a notice. | Payments from past years whose invoice was cancelled or issued later |

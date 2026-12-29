@@ -8,7 +8,7 @@ import { hasZeroRate, rateText } from './steuer.js';
 import { marginBox, marginDraft, marginLand, marginOut, showProblems, splitBox, splitDraft, splitOut } from './verwaltung-steuer.js';
 import { margeCard } from './verwaltung-marge.js';
 import { flag } from './pflichtfelder.js';
-import { limitsLink, noticeCard, noticeSeen } from './finanz-hinweis.js';
+import { limitsLink, noticeCard, noticeLine } from './finanz-hinweis.js';
 import { askTaxChange, yearDiff } from './steuer-wechsel.js';
 import { bulkBody, loadBulk, newBulk } from './verwaltung-freigabe.js';
 export function rechnungSection(k) {
@@ -248,7 +248,7 @@ export function rechnungSection(k) {
           help(T('Den Kurs vor der Ausstellung für den jeweiligen Steuerzeitpunkt prüfen.')))]
         : margin ? [mbox.node] : [field(T('Steuerbefreiung'), select([['other', T('Sonstiger Grund')], ['small', T(L().tax.small)], ['charity', T('Gemeinnütziger Träger')]], c.basis || 'other', v => { c.basis = v; })),
           field(T('Hinweis zur Steuer auf der Rechnung'), taxNote, L().tax.smallNote ? T('Bei Kleinunternehmern wird der Hinweis automatisch gesetzt. Bei Gemeinnützigkeit die konkrete Rechtsgrundlage eintragen.') : code() === 'CH' ? T('Wer nicht im Register der Steuerpflichtigen steht, darf auf der Rechnung nicht auf die Mehrwertsteuer hinweisen. Bitte leer lassen.') : T('Nur ausfüllen, wenn ein Hinweis nötig ist.'))];
-    const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'), ' ', limitsLink(el), st.notice?.seen ? el('div', { class: 'help', text: noticeSeen(st.notice.seen) }) : null,
+    const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'), ' ', limitsLink(el),
       more('erechnung', !code() || code() === 'DE' ? T('Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.') : T('Dieses Modul erzeugt PDF-Rechnungen, keine elektronischen Rechnungen in strukturierter Form.')));
     const node = watch(foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { id: 'inv-cfg', cls: 'rf', open: false },
       sec('palette', T('Aussehen und Sprache'),
@@ -470,10 +470,11 @@ export function rechnungSection(k) {
       if (!st && !err) { load(); return el('div', { class: 'card vw-sec' }, el('p', { class: 'muted', text: T('Lädt …') })); }
       if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Noch einmal versuchen'))));
       if (st.notice && !st.notice.seen) return el('div', { class: 'vw-sec' }, noticeCard(el, { v: st.notice.v, canEdit: st.canEdit, send: v => api('orga/rechnungen/hinweis', { ok: true, v }), done: () => load() }));
-      if (!st.ready) return el('div', { class: 'vw-sec' }, el('div', { class: 'warn', role: 'note', text: !code() || code() === 'DE' ? T('Trage zuerst den Aussteller ein: Name, Anschrift und Steuernummer oder USt-IdNr. Dann lassen sich Rechnungen erstellen.') : T('Trage zuerst den Aussteller ein (Name und Anschrift), dann lassen sich Rechnungen erstellen.') }), issuerCard(), cfgCard());
+      if (!st.ready) return el('div', { class: 'vw-sec' }, el('div', { class: 'warn', role: 'note', text: !code() || code() === 'DE' ? T('Trage zuerst den Aussteller ein: Name, Anschrift und Steuernummer oder USt-IdNr. Dann lassen sich Rechnungen erstellen.') : T('Trage zuerst den Aussteller ein (Name und Anschrift), dann lassen sich Rechnungen erstellen.') }), noticeLine(el, st.notice?.seen), issuerCard(), cfgCard());
       const warn = (st.warnings && st.warnings[st.cfg.variant]) || [];
       return el('div', { class: 'vw-sec' },
         warn.length && !making && !bulk ? el('div', { class: 'warn', role: 'status' }, warn.map(w => el('p', { style: 'margin:0', text: T(w) }))) : null,
+        noticeLine(el, st.notice?.seen),
         making ? newCard() : null, bulk ? bulkCard() : null, waitCard(), listCard(), st.margin ? margeCard({ el, help, foldCard, money: v => money(v), data: st.margin }) : null, cfgCard(), issuerCard());
     },
   };

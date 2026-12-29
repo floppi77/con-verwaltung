@@ -1,6 +1,6 @@
 # Finanzfunktionen: Umfang, Grenzen und bekannte Fehler
 
-[English version](Finance-Features.md) · Stand: Version 0.98.7, 29. Dezember 2026
+[English version](Finance-Features.md) · Stand: Version 0.98.8, 29. Dezember 2026
 
 Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfunktionen. Sie rechnet mit den Angaben, die du einträgst.
 
@@ -52,7 +52,7 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 1. Trag unter **Einstellungen › Land & Recht** Land, Rechtsform und Steuerstatus ein. Die App macht dazu Vorschläge.
 2. Leg unter **Verpflegung & Preise** die Preise fest und unter **Zahlung** die Zahlungswege.
 3. Schalte unter **Con › Module** die **Rechnungen** ein. Ab Werk sind sie aus.
-4. Lies den Hinweis, der dabei erscheint, und bestätige ihn als Admin. Gespeichert werden Name, Zeitpunkt und Version. Er gilt für alle Cons und auch für „Gewinn & Verlust“ und „Daten für die Steuer“. Ohne Bestätigung entsteht keine Rechnung, Auswertungen und Export bleiben offen.
+4. Lies den Hinweis, der dabei erscheint, und bestätige ihn als Admin. Gespeichert werden Name, Zeitpunkt und Version. Er gilt für alle Cons und auch für „Gewinn & Verlust“ und „Daten für die Steuer“. Ohne Bestätigung entsteht keine Rechnung, Auswertungen und Export bleiben offen. Mit **Hinweis ansehen** kannst du ihn dort später wieder öffnen.
 5. Trag den **Rechnungsaussteller** ein. In Deutschland gehört eine Steuernummer oder USt-IdNr. dazu.
 6. Wähl unter **Einstellungen für diese Con** die Steuer. Übernachtung, Speisen, Getränke und Programm können eigene Sätze haben (**Preise nach Leistungen aufteilen**). Ein Satz darf höchstens 30 % betragen. In Deutschland und Österreich verlangt die App einen Grund, wenn eine Rechnung keine Umsatzsteuer enthält oder eine Position mit 0 % darauf steht.
 7. Sieh dir mit **Beispielrechnung ansehen** das Ergebnis als PDF an und geh es Punkt für Punkt durch.
@@ -105,6 +105,8 @@ Ein Update behebt den Fehler für die Zukunft. Bereits gespeicherte Angaben änd
 | bis 0.98.6 | Die App erstellte Rechnungen ohne Umsatzsteuer oder mit 0 %, auch wenn der Grund fehlte, und nahm Steuersätze bis 100 % an. | Rechnungen ohne Steuer aus Deutschland und Österreich, ungewöhnliche Sätze |
 | bis 0.98.6 | Stand unter „Land & Recht“ eine Steuerbefreiung, in der Con aber eine Steuer, warnte die App nur. „Gewinn & Verlust“ zeigte den Widerspruch nicht. | Steuerstatus unter „Land & Recht“ mit den Rechnungseinstellungen jeder Con vergleichen |
 | bis 0.98.6 | Änderte ein Gast nach einer Preiserhöhung nur seinen Namen oder die Ernährung, bekam er den neuen Preis. | Beträge von Anmeldungen, die nach einer Preisänderung bearbeitet wurden |
+| bis 0.98.7 | Fehlte beim Rechnungsaussteller die Kontonummer, stand trotzdem „auf folgendes Konto“ auf der Rechnung, darunter nur der Name der Bank. | Offene Rechnungen, falls dort nur die Bank eingetragen war |
+| bis 0.98.7 | Die Liste der Zahlungsereignisse im Export nannte Zahlungstage in Weltzeit (UTC). Kurz nach Mitternacht gebuchte Zahlungen standen dort am Vortag, an Neujahr im Vorjahr. Zahlungsliste und Auswertung waren richtig. | Zahlungsereignisse vom Jahreswechsel mit der Zahlungsliste vergleichen |
 | 0.98.6 | Den Hinweis vor der ersten Rechnung prüfte nur die Oberfläche. Automatische Rechnungen konnten ohne Bestätigung entstehen. | Rechnungen, die vor der Bestätigung entstanden sind |
 | bis 0.98.5 | Änderte ein Admin die Steuer einer Con, rechnete „Gewinn & Verlust“ auch frühere Zahlungen ohne Rechnung neu, selbst in Vorjahren. | Umsatzsteuer der Vorjahre mit deinen Meldungen vergleichen |
 | bis 0.98.5 | Dasselbe geschah nach dem Storno einer Rechnung. Eine neue Rechnung konnte die Steuer eines Vorjahrs ohne Hinweis ändern. | Zahlungen aus Vorjahren, deren Rechnung storniert oder erst später ausgestellt wurde |

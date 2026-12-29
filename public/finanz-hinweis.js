@@ -34,6 +34,15 @@ export function openLimits(el) {
 }
 export const limitsLink = el => el('button', { type: 'button', class: 'fin-link', onclick: () => openLimits(el) }, T('Was die App nicht kann und bekannte Fehler'));
 
+/** Der Text des Hinweises, vor dem Bestätigen und beim späteren Nachlesen derselbe. */
+const words = el => [
+  el('p', { style: 'margin:0', text: T('Die App schreibt Rechnungen und stellt Auswertungen zusammen. Sie rechnet mit den Angaben, die du einträgst. Ob eine Leistung steuerpflichtig ist, welcher Satz gilt und ob du Kleinunternehmer bist, entscheidest du. Die App kann das nicht prüfen.') }),
+  el('ul', { class: 'law-points' },
+    el('li', null, el('b', { text: T('Vorher prüfen') }), el('span', { text: T('Sieh dir Rechnungen und Auswertungen an, bevor du sie verschickst oder weitergibst.') })),
+    el('li', null, el('b', { text: T('Im Zweifel fragen') }), el('span', { text: T('Bist du bei der Steuer unsicher, klär sie vor der ersten Rechnung mit deiner Steuerberatung.') })),
+    el('li', null, el('b', { text: T('Keine Kasse, keine Buchhaltung') }), el('span', null, T('Für Bargeld und für deine Steuererklärung brauchst du weitere Aufzeichnungen.'), ' ', limitsLink(el))))];
+const PLEDGE = () => T('Ich prüfe Steuersätze, Rechnungen und Auswertungen, bevor ich sie verwende.');
+
 /** Text, Haken und Knopf. send(v) speichert und liefert den neuen Stand; done(notice) danach. */
 function body(el, { v, canEdit, go: goText, send, done }) {
   const err = el('p', { class: 'err', role: 'alert', hidden: true, style: 'margin:0' });
@@ -42,13 +51,8 @@ function body(el, { v, canEdit, go: goText, send, done }) {
     go.disabled = true; err.hidden = true;
     try { const r = await send(v); await done(r?.notice || null); } catch (e) { err.textContent = e.message; err.hidden = false; go.disabled = !box.checked; }
   } }, goText);
-  return { go, parts: [
-    el('p', { style: 'margin:0', text: T('Die App schreibt Rechnungen und stellt Auswertungen zusammen. Sie rechnet mit den Angaben, die du einträgst. Ob eine Leistung steuerpflichtig ist, welcher Satz gilt und ob du Kleinunternehmer bist, entscheidest du. Die App kann das nicht prüfen.') }),
-    el('ul', { class: 'law-points' },
-      el('li', null, el('b', { text: T('Vorher prüfen') }), el('span', { text: T('Sieh dir Rechnungen und Auswertungen an, bevor du sie verschickst oder weitergibst.') })),
-      el('li', null, el('b', { text: T('Im Zweifel fragen') }), el('span', { text: T('Bist du bei der Steuer unsicher, klär sie vor der ersten Rechnung mit deiner Steuerberatung.') })),
-      el('li', null, el('b', { text: T('Keine Kasse, keine Buchhaltung') }), el('span', null, T('Für Bargeld und für deine Steuererklärung brauchst du weitere Aufzeichnungen.'), ' ', limitsLink(el)))),
-    el('label', { class: 'check', style: 'display:flex;gap:10px;align-items:flex-start' }, box, el('span', { text: T('Ich prüfe Steuersätze, Rechnungen und Auswertungen, bevor ich sie verwende.') })),
+  return { go, parts: [...words(el),
+    el('label', { class: 'check', style: 'display:flex;gap:10px;align-items:flex-start' }, box, el('span', { text: PLEDGE() })),
     err],
   help: el('p', { class: 'help', style: 'margin:0', text: canEdit ? T('Gespeichert werden dein Name, der Zeitpunkt und die Version der App. Die Frage kommt nur wieder, wenn sich der Hinweis ändert.') : T('Das bestätigt nur ein Admin.') }) };
 }
@@ -65,15 +69,20 @@ export const askNotice = (el, { v, rootApi }) => new Promise(resolve => {
   d = openWindow(el, 'fin-notice', TITLE(), x => [b.go, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => x.close() }, T('Abbrechen'))], ...b.parts, b.help);
   d.addEventListener('close', () => resolve(result));
 });
-/** Zeile, wer wann bestätigt hat. */
-export const noticeSeen = seen => seen ? tf('Hinweis zu den Finanzfunktionen bestätigt von {*} am {*}, Version {*}.', seen.by, when(seen.ms), seen.app) : '';
+/** Wer wann bestätigt hat. Ohne Bestätigung (Demo) leer. */
+const seenText = seen => seen ? tf('Hinweis zu den Finanzfunktionen bestätigt von {*} am {*}, Version {*}.', seen.by, when(seen.ms), seen.app) : '';
+/** Den Hinweis später noch einmal lesen, mit dem Satz, der bestätigt wurde. */
+const openNotice = (el, seen) => openWindow(el, 'fin-read', T('Hinweis zu den Finanzfunktionen'), d => el('button', { class: 'btn btn-primary', type: 'button', onclick: () => d.close() }, T('Schließen')), ...words(el),
+  seen ? el('div', { class: 'fin-seen' }, el('p', null, el('b', { text: T('Bestätigt wurde:') }), ' ', PLEDGE()), el('p', { class: 'help', text: seenText(seen) })) : null);
+/** Zeile unter den Finanzseiten: wer bestätigt hat, dazu der Hinweis und die Grenzen zum Nachlesen. */
+export const noticeLine = (el, seen) => el('div', { class: 'help fin-line' }, seen ? el('span', { text: seenText(seen) }) : null, el('button', { type: 'button', class: 'fin-link', onclick: () => openNotice(el, seen) }, T('Hinweis ansehen')), limitsLink(el));
 
 let state; // Stand für „Gewinn & Verlust“ und „Daten für die Steuer“: undefined = noch nicht geladen, null = Demo (fragt nicht)
 /** Oben auf den Auswertungen: Hinweis zum Bestätigen, danach eine Zeile. Die Auswertung darunter bleibt immer nutzbar. */
 export function noticeTop({ el, rootApi }) {
   const box = el('div', { id: 'fin-top' });
   const draw = () => {
-    if (!state || state.seen) return box.replaceChildren(el('p', { class: 'help', style: 'margin:0' }, state ? noticeSeen(state.seen) + ' ' : '', limitsLink(el)));
+    if (!state || state.seen) return box.replaceChildren(noticeLine(el, state?.seen));
     const b = body(el, { v: state.v, canEdit: true, go: T('Bestätigen'), send: v => rootApi(PATH, { ok: true, v }), done: n => { state = n; draw(); } });
     box.replaceChildren(el('div', { class: 'card vw-sec', id: 'fin-notice' }, el('h3', { style: 'margin:0', text: TITLE() }), ...b.parts, el('div', { class: 'actions', style: 'justify-content:flex-start' }, b.go), b.help));
   };

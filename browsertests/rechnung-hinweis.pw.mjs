@@ -38,7 +38,11 @@ for (const lang of ['de', 'en']) test('Vor der ersten Rechnung steht der Hinweis
   await expect(win.locator('.fin-text h3').first()).toHaveText(lang === 'en' ? 'What the app does' : 'Was die App macht'); await expect(win.locator('.fin-rows li').first()).toContainText(lang === 'en' ? /up to 0\.98/ : /bis 0\.98/); await expect(win).not.toContainText('**'); await expect(win).not.toContainText('](');
   await clean(p); await shot(p, info, 'lesen-' + lang, win); await win.getByRole('button', { name: lang === 'en' ? 'Close' : 'Schließen' }).click(); await expect(win).toHaveCount(0); await expect(card.locator('.fin-link')).toBeFocused();
   await expect(go).toBeEnabled(); await go.click(); await expect(p.locator('#inv-new')).toBeVisible(); await expect(card).toHaveCount(0); expect(st.sent).toEqual([{ ok: true, v: 2 }]);
-  await expect(p.locator('#inv-cfg')).toContainText(lang === 'en' ? 'confirmed by lea' : 'bestätigt von lea');
+  const line = p.locator('.fin-line'); await expect(line).toBeVisible(); await expect(line).toContainText(lang === 'en' ? 'confirmed by lea' : 'bestätigt von lea');
+  // Später noch einmal lesen: derselbe Text, der bestätigte Satz, wer und wann; ohne Haken und ohne neue Bestätigung
+  const again = line.getByRole('button', { name: lang === 'en' ? 'View the notice' : 'Hinweis ansehen' }), read = p.locator('#fin-read'); await again.click();
+  await expect(read).toContainText(lang === 'en' ? 'No till, no bookkeeping' : 'Keine Kasse, keine Buchhaltung'); await expect(read.locator('.fin-seen')).toContainText(lang === 'en' ? 'confirmed by lea' : 'bestätigt von lea'); await expect(read.locator('input')).toHaveCount(0);
+  await clean(p); await shot(p, info, 'nochmal-' + lang, read); await read.getByRole('button', { name: lang === 'en' ? 'Close' : 'Schließen' }).click(); await shot(p, info, 'zeile-' + lang, p.locator('main')); await again.click(); await read.getByRole('button', { name: lang === 'en' ? 'Close' : 'Schließen' }).click(); await expect(read).toHaveCount(0); await expect(again).toBeFocused(); expect(st.sent.length).toBe(1);
 });
 test('Rechnungen einschalten fragt nach dem Hinweis; Abbrechen lässt das Modul aus', async ({ open }, info) => {
   const { slug, c } = await setup(); await api(c + 'orga/module', { modules: { rechnung: false } }, admin());
@@ -57,7 +61,8 @@ test('Auswertungen: Der Hinweis steht oben und sperrt nichts; eine Bestätigung 
   const top = p.locator('#fin-top'), card = p.locator('#fin-notice'); await expect(card).toBeVisible(); await expect(p.locator('.gv-pick')).toBeVisible(); await clean(p); await shot(p, info, 'guv', top);
   await p.goto('/#/einstellungen/finanzamt'); await expect(card).toBeVisible(); await expect(p.getByRole('button', { name: 'ZIP herunterladen' }).first()).toBeEnabled(); await clean(p);
   await card.locator('#fin-notice-ok').check(); await card.locator('#fin-notice-go').click(); await expect(card).toHaveCount(0); await expect(top).toContainText('bestätigt von lea'); expect(st.sent).toEqual([{ ok: true, v: 2 }]); await shot(p, info, 'bestaetigt', top);
-  await p.goto('/#/einstellungen/guv'); await expect(top).toContainText('bestätigt von lea'); await expect(card).toHaveCount(0);
+  const read = p.locator('#fin-read'), lesen = async () => { await top.getByRole('button', { name: 'Hinweis ansehen' }).click(); await expect(read.locator('.fin-seen')).toContainText('Ich prüfe Steuersätze'); await clean(p); await read.getByRole('button', { name: 'Schließen' }).click(); await expect(read).toHaveCount(0); }; await lesen();
+  await p.goto('/#/einstellungen/guv'); await expect(top).toContainText('bestätigt von lea'); await expect(card).toHaveCount(0); await lesen(); expect(st.sent.length).toBe(1);
   await p.goto('/#/einstellungen/land'); await expect(p.getByText('Ob sie steuerlich stimmen, prüft ihr selbst.')).toBeVisible(); await clean(p);
 });
 test('Fremde Schrift: Die Meldung steht am Namen, nicht an einem anderen Feld', async ({ open }, info) => {

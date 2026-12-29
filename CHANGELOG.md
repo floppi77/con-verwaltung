@@ -2,6 +2,29 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.8 – 29. Dezember 2026
+
+### Neu
+
+- Den bestätigten Hinweis zu den Finanzfunktionen kannst du jederzeit wieder ansehen, unter „Rechnungen“, „Gewinn & Verlust“ und „Daten für die Steuer“.
+- Die Rechnungsseite weist darauf hin, wenn beim Aussteller die Kontonummer fehlt.
+- Liegt ein Zahlungstag in einem früheren Jahr und vor der Anmeldung, fragt die App nach. Bei Ausgaben fragt sie ab einem Jahr.
+- Selbst betrieben: Die Rechnungsseite warnt, wenn die Prüfadresse auf Rechnungen nur im eigenen Netz funktioniert.
+
+### Behoben
+
+- „Auf folgendes Konto“ steht nur noch auf Rechnungen, wenn eine Kontonummer hinterlegt ist.
+- Eine lange Absenderzeile verliert auf der Rechnung nicht mehr ihr Ende.
+- Ein Empfängername nur aus Emojis ergibt keine Rechnung ohne Namen mehr.
+- Die Listen fürs Finanzamt nennen Zahlungstage in der Zeitzone der Con. Datum und Rechnungsart sind ausgeschrieben.
+- Die Ausgabenliste trennt am Handy keine Namen mehr mitten im Wort.
+
+### Sonstiges
+
+- Die DATEV-Datei nennt ihren Erstellungszeitpunkt in deutscher Zeit.
+
+<br>
+
 ## 0.98.7 – 29. Dezember 2026
 
 ### Neu
