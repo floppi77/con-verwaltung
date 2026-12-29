@@ -9,6 +9,7 @@ import { loadRegSettings } from './module/anmeldung/registration';
 import { type Check, pruefeCon } from './pruefung';
 import { autoOf, doneMs, STEPS } from './purge';
 import { openCount } from './module/pinnwand/meldungen';
+import { cfgOf, waitingInvoices } from './module/rechnung/rechnung';
 // @ts-ignore – reines JavaScript-Modul, gemeinsam mit der Oberfläche
 import { arrivalState } from '../public/anwesenheit.js';
 
@@ -98,6 +99,10 @@ export async function overview(req: Request, env: Env, con: ConRow) {
   if (mods.rundmail) {
     const n = (await one<{ n: number }>("SELECT COUNT(*) AS n FROM mailing_recipients WHERE con_id = ? AND status = 'failed'"))?.n || 0;
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Eine Rundmail konnte nicht zugestellt werden.' : n + ' Rundmails konnten nicht zugestellt werden.', ...at('rundmail', 'Rundmail') });
+  }
+  if (who.admin && mods.rechnung && mods.zahlung && cfgOf(con).auto !== 'off') {
+    const n = (await waitingInvoices(env, con)).size;
+    if (n) todo.push({ level: 'empfehlung', text: n === 1 ? 'Eine Rechnung wartet auf deine Freigabe.' : n + ' Rechnungen warten auf deine Freigabe.', ...at('rechnung', 'Rechnungen') });
   }
   const rep = await openCount(env, con, who.admin);
   if (rep.posts) todo.push({ level: 'kritisch', text: rep.intim ? 'Meldung zu intimen Bildern ohne Zustimmung: bitte sofort ansehen, spätestens nach 48 Stunden müssen sie weg.' : rep.posts === 1 ? 'Ein gemeldeter Beitrag wartet auf eine Entscheidung.' : rep.posts + ' gemeldete Beiträge warten auf eine Entscheidung.', ...at('meldungen', 'Meldungen') });

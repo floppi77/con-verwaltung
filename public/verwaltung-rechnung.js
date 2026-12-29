@@ -1,12 +1,13 @@
 // Rechnungen (Verwaltung einer Con › Anmeldung › Rechnungen; Modul „Rechnungen“, standardmäßig aus):
 // Aussteller (Verein/Firma, gilt für die ganze Instanz), Einstellungen dieser Con (Ausführung de/en-GB/en-US, Steuer, Fristen, Texte) mit Beispielrechnung,
-// neue Rechnung zu einer zugesagten Anmeldung (einzeln oder mehrere nacheinander), Liste mit Ansehen/Drucken/Herunterladen und Stornieren. Server: src/module/rechnung/.
+// neue Rechnung zu einer zugesagten Anmeldung (einzeln oder mehrere nach einer Prüfliste, siehe verwaltung-freigabe.js), Liste mit Ansehen/Drucken/Herunterladen und Stornieren. Server: src/module/rechnung/.
 import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
 import { hasZeroRate, rateText } from './steuer.js';
 import { marginBox, marginDraft, marginLand, marginOut, showProblems, splitBox, splitDraft, splitOut } from './verwaltung-steuer.js';
 import { margeCard } from './verwaltung-marge.js';
+import { bulkBody, loadBulk, newBulk } from './verwaltung-freigabe.js';
 export function rechnungSection(k) {
   const { el, api, toast, help, field, foldCard } = k;
   const code = () => (st && st.land) || '', L = () => landOf(code()), en = () => window.CV?.lang === 'en';
@@ -51,7 +52,8 @@ export function rechnungSection(k) {
       if (download || !w) { const a = el('a', { href: url, download: preview ? 'preview.pdf' : (x.variant === 'de' ? 'Rechnung-' : 'Invoice-') /* i18n-ok: Dateiname */ + x.number + '.pdf' }); document.body.append(a); a.click(); a.remove(); }
       else w.location.href = url;
       setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (e) { if (w) w.close(); toast(e.message); }
+      return true;
+    } catch (e) { if (w) w.close(); toast(e.message); return false; }
   }
   async function run(fn) {
     if (busy) return;
@@ -133,7 +135,11 @@ export function rechnungSection(k) {
   }
 
   /* ----- Einstellungen dieser Con ----- */
-  const cfgOfDraft = () => { if (!cfgDraft) { cfgDraft = { ...st.cfg, parts: splitDraft(st.cfg.split), mg: marginDraft(st.cfg, code(), st.prices?.types) }; cfgBase = flat(cfgDraft); } return cfgDraft; };
+  const cfgOfDraft = () => { if (!cfgDraft) { cfgDraft = { ...st.cfg, approve: st.cfg.approve !== false && st.autoState !== 'legacy', checked: false, parts: splitDraft(st.cfg.split), mg: marginDraft(st.cfg, code(), st.prices?.types) }; cfgBase = flat(cfgDraft); setupBase = setupOf(cfgDraft); } return cfgDraft; };
+  // Bestätigung der Beispielrechnung: gilt für genau die Angaben, mit denen sie angesehen wurde
+  const setupOf = c => { const { auto: _, approve: __, autoOk: ___, checked: ____, ...rest } = c; return flat(rest); };
+  let setupBase = '', sampleOf = null;
+  const mustCheck = () => { const c = cfgOfDraft(); return c.auto !== 'off' && !c.approve && !(st.autoState === 'send' && setupOf(c) === setupBase); };
   /** Eingaben → Anfrage an den Server, dazu die Fehler am Feld. */
   function cfgBody() {
     const c = cfgOfDraft(), taxed = c.taxMode === 'rate' && !st.salesTax, margin = c.taxMode === 'margin' && !st.salesTax;
@@ -141,6 +147,7 @@ export function rechnungSection(k) {
     if (taxed && !/^\s*\d{1,2}([.,]\d{1,4})?\s*$/.test(String(c.taxRate ?? ''))) problems.push(['cfg.taxRate', T('Bitte einen Steuersatz zwischen 0 und 100 % eintragen.')]);
     problems.push(...(s?.problems || []));
     if (!Number.isInteger(due) || due < 0 || due > 365) problems.push(['cfg.dueDays', T('Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.')]);
+    if (mustCheck() && !c.checked) problems.push(['cfg.checked', T('Bitte sieh dir zuerst die Beispielrechnung an und bestätige, dass sie stimmt.')]);
     const { parts: _, split: __, mg: ___, margin: ____, ...rest } = c;
     return { problems, body: { ...rest, ...(taxed ? { split: s.out } : {}), taxRate: String(c.taxRate ?? '').trim(), ...(m ? m.body : {}) } };
   }
@@ -154,15 +161,20 @@ export function rechnungSection(k) {
     async save() { await storeCfg(); await load(); }, discard() { cfgDraft = null; marks.cfg = null; },
   };
   k.addForm(issuerForm); k.addForm(cfgForm);
-  function sample() {
-    const { body, problems } = cfgBody();
+  let syncAuto = () => {};
+  async function sample() {
+    const body = cfgBody().body, problems = cfgBody().problems.filter(p => p[0] !== 'cfg.checked'), setup = setupOf(cfgOfDraft());
     if (problems.length) return fail('cfg', problems);
-    pdf(null, false, { cfg: body, ...(issuerForm.dirty() ? { issuer: issuerDraft } : {}) }, 'beispiel');
+    if (await pdf(null, false, { cfg: body, ...(issuerForm.dirty() ? { issuer: issuerDraft } : {}) }, 'beispiel')) { sampleOf = setup; syncAuto(); }
   }
   const AUTO = {
     off: T('Du erstellst jede Rechnung selbst.'),
     confirm: T('Mit der Zusage entsteht die Rechnung und geht als PDF an die Mailadresse der Anmeldung, noch unbezahlt mit Zahlungsfrist.'),
     paid: T('Sobald „Bezahlt“ gesetzt ist, entsteht die Rechnung und nennt den Betrag als eingegangen, bei Teilzahlung als Anzahlungsrechnung.'),
+  };
+  const PREPARE = {
+    confirm: T('Mit der Zusage kommt die Rechnung auf deine Liste, noch unbezahlt mit Zahlungsfrist. Erst mit deiner Freigabe entsteht sie und geht raus.'),
+    paid: T('Sobald „Bezahlt“ gesetzt ist, kommt die Rechnung auf deine Liste, bei Teilzahlung als Anzahlungsrechnung. Erst mit deiner Freigabe entsteht sie und geht raus.'),
   };
   const noMail = () => el('div', { class: 'warn', role: 'note' }, T('Der E-Mail-Versand ist noch nicht eingerichtet.') + ' ', el('a', { href: '/#/einstellungen/mail', text: T('E-Mail-Versand einrichten') }));
   function cfgCard() {
@@ -176,10 +188,27 @@ export function rechnungSection(k) {
     const syncZero = () => { zeroField.hidden = !(taxed || margin) || code() === 'US' || !(c.zeroNote || hasZeroRate(cfgBody().body)); };
     const taxSel = select([['none', !code() || code() === 'DE' || code() === 'AT' ? T('Ohne Umsatzsteuer (Kleinunternehmer, gemeinnützig, steuerfrei)') : T('Ohne Steuer')], ['rate', code() === 'CH' ? T('Mit Mehrwertsteuer') : T('Mit Umsatzsteuer / VAT / Sales Tax')], ...(marginLand(code()) || c.taxMode === 'margin' ? [['margin', T('Nur die Marge (Reiseleistungen)')]] : [])], c.taxMode, v => { c.taxMode = v; k.render(); });
     const due = input(c.dueDays, v => { c.dueDays = v; }); due.dataset.split = 'cfg.dueDays'; due.inputMode = 'numeric';
-    const autoText = el('p', { class: 'help' }), autoNeed = el('div', { class: 'vw-sec' });
+    const autoText = el('p', { class: 'help' }), autoNeed = el('div', { class: 'vw-sec' }), autoHow = el('div', { class: 'vw-sec' });
+    const how = (value, title, text) => el('label', { class: 'radio-card' }, el('input', { type: 'radio', name: 'inv-approve', value: String(value), checked: c.approve === value ? true : null, onchange: () => { c.approve = value; c.checked = false; drawAuto(); } }),
+      el('span', { class: 'rf-how' }, el('b', { text: title }), el('small', { text })));
+    const okBox = el('input', { type: 'checkbox', id: 'inv-checked', checked: c.checked ? true : null, oninput: e => { c.checked = e.target.checked; } }), okHint = el('p', { class: 'help' }), okRow = el('label', { class: 'checks rf-mail' }, okBox, el('span', null, T('Ich habe die Beispielrechnung geprüft: Aussteller, Steuersatz und Pflichtangaben stimmen.')));
+    okBox.dataset.split = 'cfg.checked';
+    const okPart = el('div', { class: 'vw-sec rf-ok' }, okRow, okHint, el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-sample-auto', onclick: () => sample() }, T('Beispielrechnung ansehen'))));
+    // Bestätigen geht erst nach dem Ansehen; ändert sich danach etwas, ist die Bestätigung hinfällig
+    syncAuto = () => {
+      const must = mustCheck(), seen = sampleOf !== null && sampleOf === setupOf(c);
+      if (!seen) c.checked = okBox.checked = false; // sonst nicht anfassen: Dies läuft auch mitten im Klick auf das Kästchen selbst
+      okRow.hidden = !must; okBox.disabled = !seen;
+      okHint.textContent = !must ? T('Du hast die Beispielrechnung bestätigt. Änderst du Rechnungseinstellungen, Aussteller oder Preise, warten neue Rechnungen wieder auf deine Freigabe.')
+        : seen ? T('Änderst du später Rechnungseinstellungen, Aussteller oder Preise, warten neue Rechnungen wieder auf deine Freigabe.') : T('Sieh dir zuerst die Beispielrechnung an. Danach kannst du hier bestätigen.');
+    };
     const drawAuto = () => {
-      autoText.textContent = AUTO[c.auto] || AUTO.off;
+      autoText.textContent = c.auto === 'off' ? AUTO.off : (c.approve ? PREPARE : AUTO)[c.auto];
+      autoHow.replaceChildren(...(c.auto === 'off' ? [] : [el('div', { class: 'rf-hows', role: 'radiogroup', 'aria-label': T('Vor dem Verschicken') },
+        how(true, T('Vorbereiten, ich gebe frei (empfohlen)'), T('Du siehst Empfänger, Betrag und Steuer, bevor eine Rechnung entsteht.')),
+        how(false, T('Ohne Freigabe erstellen und mailen'), T('Rechnungen gehen sofort raus. Auffällige warten trotzdem auf dich, zum Beispiel bei einem von Hand festgelegten Betrag.'))), ...(c.approve ? [] : [okPart])]));
       autoNeed.replaceChildren(...(c.auto === 'off' ? [] : [help(T('Das geht nur mit Rechnungsadresse (im Anmeldeformular angegeben oder von dir nachgetragen). Verschickt wird nur mit eingerichtetem Mailversand, sonst bleibt die Rechnung zum Nachsenden in der Liste.')), st.mailReady ? null : noMail()].filter(Boolean)));
+      syncAuto();
     };
     drawAuto();
     const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: () => {
@@ -215,11 +244,12 @@ export function rechnungSection(k) {
         field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
         field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('optional'))),
       sec('blitz', T('Automatik'),
-        field(T('Rechnung automatisch erstellen und mailen'), select([['off', T('Nicht automatisch: Ich erstelle sie von Hand')], ['confirm', T('Bei Zusage des Platzes')], ['paid', T('Bei Zahlungseingang')]], c.auto, v => { c.auto = v; drawAuto(); })),
-        autoText, autoNeed),
+        field(T('Rechnungen automatisch anlegen'), select([['off', T('Nicht automatisch: Ich erstelle sie von Hand')], ['confirm', T('Bei Zusage des Platzes')], ['paid', T('Bei Zahlungseingang')]], c.auto, v => { c.auto = v; drawAuto(); })),
+        autoText, autoHow, autoNeed),
       el('div', { class: 'actions' }, save, st.canEdit ? el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-sample', onclick: sample }, T('Beispielrechnung ansehen')) : null),
       note), 'cfg');
-    syncZero(); node.addEventListener('input', syncZero); node.addEventListener('change', syncZero); node.addEventListener('click', () => queueMicrotask(syncZero));
+    const sync = () => { syncZero(); syncAuto(); };
+    sync(); node.addEventListener('input', sync); node.addEventListener('change', sync); node.addEventListener('click', () => queueMicrotask(sync));
     return node;
   }
 
@@ -240,7 +270,6 @@ export function rechnungSection(k) {
   const AFTER = () => help(T('Teilnehmende finden die Rechnung sofort unter „Meine Anmeldung“. Eine Mail bekommen sie nur, wenn du sie verschickst oder das Kästchen gesetzt ist.'));
 
   /* ----- Mehrere Rechnungen: nacheinander über dieselben Wege wie einzeln ----- */
-  const totalOf = c => c.amount - (st.invoices.find(i => i.registrationId === c.id && i.phase === 'advance' && i.kind === 'invoice' && !i.cancelledBy)?.total || 0);
   async function runBulk(list, mail) {
     if (busy) return;
     busy = true;
@@ -250,7 +279,7 @@ export function rechnungSection(k) {
       if (job.stop) break;
       const item = { ref: c.ref, name: c.name || c.email };
       try {
-        const r = await api('orga/rechnungen/erstellen', { registrationId: c.id, variant: st.cfg.variant, recipient: c.billing });
+        const r = await api('orga/rechnungen/erstellen', { registrationId: c.id, variant: st.cfg.variant, recipient: c.billing, advance: c.waiting === 'advance', check: c.check });
         Object.assign(item, { ok: true, number: r.number, warnings: r.warnings || [] });
         if (mail) { try { await api('orga/rechnungen/' + r.id + '/senden', {}); item.sent = true; } catch (e) { item.mailError = e.message; } }
       } catch (e) { item.reason = e.message; }
@@ -262,7 +291,7 @@ export function rechnungSection(k) {
   }
   function bulkCard() {
     const close = () => { bulk = null; k.render(); };
-    const head = el('div', { class: 'card-h' }, el('h3', { text: T('Mehrere Rechnungen erstellen') }), bulk.job ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: close }, bulk.results ? T('Schließen') : T('Abbrechen')));
+    const head = el('div', { class: 'card-h' }, el('h3', { text: bulk.only ? T('Rechnungen prüfen und freigeben') : T('Mehrere Rechnungen erstellen') }), bulk.job ? null : el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: close }, bulk.results ? T('Schließen') : T('Abbrechen')));
     const card = (...kids) => el('div', { class: 'card vw-sec', id: 'inv-bulk' }, head, ...kids);
     if (bulk.job) {
       const job = bulk.job;
@@ -279,35 +308,25 @@ export function rechnungSection(k) {
           el('span', { text: !x.ok ? tf('Nicht erstellt: {*}', x.reason) : x.mailError ? tf('Rechnung {*} erstellt, Mail nicht verschickt: {*}', x.number, x.mailError) : x.sent ? tf('Rechnung {*} erstellt und verschickt.', x.number) : tf('Rechnung {*} erstellt.', x.number) }),
           x.ok && x.warnings.length ? el('span', { class: 'help', text: x.warnings.map(T).join(' ') }) : null))));
     }
-    const cands = st.candidates;
-    if (!cands.length) return card(whyNone());
-    const able = cands.filter(c => c.billing), chosen = () => able.filter(c => bulk.sel.has(c.id));
-    const sum = el('p', { class: 'rf-sum', role: 'status' });
-    const start = el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-bulk-go', onclick: () => {
-      const list = chosen(), mail = bulk.mail && st.mailReady, total = money(list.reduce((a, c) => a + totalOf(c), 0), st.cfg.variant);
-      const ask = (list.length === 1 ? tf('1 Rechnung über {*} erstellen?', total) : tf('{*} Rechnungen über zusammen {*} erstellen?', list.length, total)) + ' ' + T('Erstellte Rechnungen lassen sich nicht ändern, nur stornieren.') + (mail ? ' ' + T('Jede geht gleich per Mail raus.') : '');
-      if (confirm(ask)) runBulk(list, mail);
-    } }, T('Rechnungen erstellen'));
-    const draw = () => { const list = chosen(); sum.textContent = tf('{*} ausgewählt, zusammen {*}', list.length, money(list.reduce((a, c) => a + totalOf(c), 0), st.cfg.variant)); start.disabled = busy || !list.length; };
-    const boxes = [], all = on => { bulk.sel = new Set(on ? able.map(c => c.id) : []); boxes.forEach(b => { if (!b.disabled) b.checked = on; }); draw(); };
-    const rows = cands.map(c => {
-      const box = el('input', { type: 'checkbox', id: 'rf-b-' + c.id, checked: c.billing && bulk.sel.has(c.id) ? true : null, disabled: c.billing ? null : true, onchange: e => { bulk.sel[e.target.checked ? 'add' : 'delete'](c.id); draw(); } });
-      boxes.push(box);
-      return el('li', null, el('label', { class: c.billing ? '' : 'off' }, box,
-        el('span', { class: 'rf-who' }, el('b', { text: c.ref + ' · ' + (c.name || c.email), translate: 'no' }),
-          el('small', { text: c.billing ? T('mit Rechnungsadresse') : T('Ohne Rechnungsadresse. Trage sie unter Teilnehmende › Anmeldungen ein oder erstelle die Rechnung einzeln.') }),
-          c.partial > 0 && c.partial < c.amount ? el('small', { text: T('Teilzahlung: Es entsteht eine normale Rechnung über den ganzen Betrag.') }) : null),
-        el('b', { class: 'rf-amount', text: money(totalOf(c), st.cfg.variant) })));
-    });
-    draw();
-    const w = (st.warnings && st.warnings[st.cfg.variant]) || [];
-    return card(
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => all(true) }, T('Alle')), el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => all(false) }, T('Keine'))),
-      el('ul', { class: 'rf-bulk' }, rows), sum,
-      w.length ? el('div', { class: 'warn', text: w.map(T).join(' ') }) : null,
-      help(T('Jede Rechnung geht an die Rechnungsadresse der Anmeldung, in der Ausführung aus den Einstellungen.')),
-      ...mailCheck(bulk.mail, v => { bulk.mail = v; }), AFTER(),
-      el('div', { class: 'actions' }, start));
+    return card(...bulkBody({ el, help, money, st, bulk, busy, whyNone, mailCheck, after: AFTER, create: runBulk, again: () => openBulk(bulk.only),
+      view: c => pdf(null, false, { registrationId: c.id, variant: st.cfg.variant, recipient: c.billing, advance: c.waiting === 'advance' }) }));
+  }
+  function openBulk(only) {
+    const mine = bulk = newBulk(only, only && st.mailReady); making = false;
+    return loadBulk(mine, st, api, () => { if (bulk === mine) k.render(); });
+  }
+  /** Was die Automatik offen hat: wartende Rechnungen, veraltete Bestätigung, alte Einstellung ohne Prüfung. */
+  function waitCard() {
+    const n = st.candidates.filter(c => c.waiting).length, s = st.autoState, old = s === 'stale' || s === 'legacy';
+    if (making || bulk || !(n || old)) return null;
+    const toCfg = () => { const node = document.getElementById('inv-cfg'); node.open = true; (node.querySelector('.rf-hows') || node).scrollIntoView({ block: 'center', behavior: 'smooth' }); };
+    return el('div', { class: 'card vw-sec rf-wait', id: 'inv-wait', role: 'status' },
+      n ? el('h3', { text: n === 1 ? T('Eine Rechnung wartet auf deine Freigabe') : tf('{*} Rechnungen warten auf deine Freigabe', n) }) : null,
+      s === 'stale' ? el('div', { class: 'warn', text: T('Rechnungseinstellungen, Aussteller oder Preise haben sich geändert, seit du die Beispielrechnung bestätigt hast. Bis du sie neu bestätigst, geht keine Rechnung ohne Freigabe raus.') })
+        : s === 'legacy' ? el('div', { class: 'warn', text: T('Bei dieser Con gehen Rechnungen raus, ohne dass sie jemand prüft. Wir empfehlen die Freigabe. Möchtest du dabei bleiben, bestätige in den Einstellungen einmal die Beispielrechnung.') })
+          : help(n === 1 ? T('Erst mit deiner Freigabe entsteht sie und geht raus.') : T('Erst mit deiner Freigabe entstehen sie und gehen raus.')),
+      el('div', { class: 'actions' }, n ? el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-review', onclick: () => openBulk(true) }, T('Prüfen und freigeben')) : null,
+        old ? el('button', { class: 'btn btn-soft', type: 'button', onclick: toCfg }, T('Zu den Einstellungen')) : null));
   }
 
   /* ----- Neue Rechnung ----- */
@@ -368,7 +387,7 @@ export function rechnungSection(k) {
         toast(text + ((r.warnings || []).length ? ' ' + r.warnings.map(T).join(' ') : ''), long ? 9000 : undefined); pick = ''; making = false; fresh(); await pdf({ id: r.id, variant, number: r.number }, false);
       }) }, T('Rechnung erstellen'))), AFTER());
     return el('div', { class: 'card vw-sec' }, head,
-      help(T('Eine erstellte Rechnung lässt sich nicht mehr ändern, nur stornieren und neu ausstellen. Hat die Person im Anmeldeformular eine Rechnungsadresse angegeben, ist sie schon ausgefüllt; sonst trägst du sie hier ein.')),
+      help(T('Sieh dir vorher die Vorschau an: Eine erstellte Rechnung lässt sich nicht mehr ändern, nur stornieren und neu ausstellen. Hat die Person im Anmeldeformular eine Rechnungsadresse angegeben, ist sie schon ausgefüllt; sonst trägst du sie hier ein.')),
       field(T('Anmeldung mit zugesagtem Platz'), sel), form);
   }
 
@@ -411,7 +430,7 @@ export function rechnungSection(k) {
     const rows = st.invoices, off = rows.filter(x => x.regCancelled || x.regAmount !== undefined).length;
     return el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: T('Ausgestellte Rechnungen') }),
       making || bulk ? null : el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-new', onclick: () => { making = true; k.render(); } }, ico('plus'), ' ', T('Neue Rechnung')),
-        el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-many', onclick: () => { bulk = { sel: new Set(st.candidates.filter(c => c.billing).map(c => c.id)), mail: false, job: null, results: null }; k.render(); } }, T('Mehrere erstellen')))),
+        el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-many', onclick: () => openBulk(false) }, T('Mehrere erstellen')))),
       off ? el('div', { class: 'warn', role: 'status', id: 'inv-off' }, el('b', { text: off === 1 ? T('Eine Rechnung passt nicht mehr zur Anmeldung.') : tf('{*} Rechnungen passen nicht mehr zur Anmeldung.', off) }), ' ', T('Storniere sie unter „Mehr“. Kostet die Anmeldung noch etwas, stell danach eine neue aus.')) : null,
       rows.length ? el('ul', { class: 'invs' }, rows.map(invoiceRow)) : help(T('Noch keine Rechnung ausgestellt.')));
   }
@@ -424,7 +443,7 @@ export function rechnungSection(k) {
       const warn = (st.warnings && st.warnings[st.cfg.variant]) || [];
       return el('div', { class: 'vw-sec' },
         warn.length && !making && !bulk ? el('div', { class: 'warn', role: 'status' }, warn.map(w => el('p', { style: 'margin:0', text: T(w) }))) : null,
-        making ? newCard() : null, bulk ? bulkCard() : null, listCard(), st.margin ? margeCard({ el, help, foldCard, money: v => money(v), data: st.margin }) : null, cfgCard(), issuerCard());
+        making ? newCard() : null, bulk ? bulkCard() : null, waitCard(), listCard(), st.margin ? margeCard({ el, help, foldCard, money: v => money(v), data: st.margin }) : null, cfgCard(), issuerCard());
     },
   };
 }

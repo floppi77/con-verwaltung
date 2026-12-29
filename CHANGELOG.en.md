@@ -2,6 +2,27 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.5 – 29 December 2026
+
+### New
+
+- Invoices that are created automatically can wait for your approval first. This is the recommended setting.
+- Without approval, invoices are only sent once you have viewed and confirmed the sample invoice.
+- Before creating several invoices you see recipient, amount, tax and a preview for each one. Unusual ones are at the top.
+- The overview tells you when invoices are waiting for your approval.
+
+### Fixed
+
+- English invoices showed German text for reductions.
+- USA: advance and final invoice now add up to exactly the tax of the registration. Before, it was sometimes off by one or two cents.
+- Registrations over €10,000 can be recorded as paid.
+
+### Other
+
+- The prepared e-invoice passes the official German validator. It is not built in yet.
+
+<br>
+
 ## 0.98.4 – 29 December 2026
 
 ### New

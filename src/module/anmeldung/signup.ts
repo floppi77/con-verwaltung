@@ -800,15 +800,20 @@ export async function boardAccess(req: Request, env: Env, con: ConRow) {
 }
 
 /** Für Rechnungen: die Kostenzeilen einer Anmeldung je Person (wie auf der Anmeldeseite) und was sonst zur Rechnung gehört. */
-export async function registrationForInvoice(env: Env, con: ConRow, regId: string) {
-  const reg = await env.DB.prepare('SELECT * FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<RegRow>();
-  if (!reg) return null;
-  const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
-    env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()]);
-  const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), c = costOf(s, tmap, persons);
+export async function registrationsForInvoice(env: Env, con: ConRow, ids: string[]) {
+  const list = JSON.stringify(ids), IN = '(SELECT value FROM json_each(?))';
+  const [s, types, regs, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
+    env.DB.prepare('SELECT * FROM registrations WHERE con_id = ? AND id IN ' + IN).bind(con.id, list).all<RegRow>(),
+    env.DB.prepare('SELECT * FROM registrants WHERE registration_id IN ' + IN + ' ORDER BY registration_id, sort').bind(list).all<PersonRow & { registration_id: string }>()]);
+  const tmap = new Map(types.map(t => [t.id, t])), of = new Map<string, PersonRow[]>();
+  for (const p of rows.results) of.set(p.registration_id, [...(of.get(p.registration_id) || []), p]);
+  return new Map(regs.results.map(reg => [reg.id, forInvoice(s, tmap, reg, of.get(reg.id) || [])]));
+}
+function forInvoice(s: Awaited<ReturnType<typeof loadRegSettings>>, tmap: Parameters<typeof billOf>[1], reg: RegRow, rows: PersonRow[]) {
+  const persons = rows.map(toIn), c = costOf(s, tmap, persons);
   const amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount;
   const own = onlyWay(s, persons[0]?.payWay || ''), other = [...new Set(payWays(own, 0).map(w => w.name))]; // PayPal, Wero …: nennt die Rechnung neben dem Konto
   return { reg, ways: other.length ? { names: other.join(', '), only: !transferOn(own) } : undefined, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
     persons: persons.map((p, i) => ({ days: p.days, name: (p.firstName + ' ' + p.lastName).trim(), ...billOf(s, tmap, p, c.lines[i]) })),
-    firstPerson: rows.results[0] ? { name: (rows.results[0].first_name + ' ' + rows.results[0].last_name).trim() } : { name: '' } };
+    firstPerson: rows[0] ? { name: (rows[0].first_name + ' ' + rows[0].last_name).trim() } : { name: '' } };
 }

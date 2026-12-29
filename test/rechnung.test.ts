@@ -176,7 +176,7 @@ it('Rechnung per Mail mit PDF, Rechnungsadresse im Formular, Automatik, Download
   await call(C + 'orga/anmeldung/einstellungen', { enabled: true, refPrefix: 'MC', dayGuests: true, overnight: false, admission: 'orga', prices: { dayGuest: 1000 } }, T);
   await call(C + 'orga/module', { modules: { rechnung: true } }, T);
   expect((await call(C + 'orga/rechnungen/aussteller', { name: 'Verein e. V.', address: 'Weg 1\n12345 Ort', iban: 'DE89 3704 0044 0532 0130 00', bic: 'COBADEFFXXX', bank: 'Bank', taxNo: '12/345/678' }, T)).status).toBe(200);
-  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'none', taxNote: 'Keine Umsatzsteuer nach § 19 UStG.', dueDays: 14, auto: 'confirm' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'none', taxNote: 'Keine Umsatzsteuer nach § 19 UStG.', dueDays: 14, auto: 'confirm', approve: false, checked: true }, T)).status).toBe(200);
   // Formular kennt die Rechnungsadresse; Pflichtangaben
   expect((await call(C + 'anmeldung')).data.invoicing).toBe(true);
   const sign = (mail: string, billing?: unknown) => call(C + 'anmeldung', { inviteOk: false, email: mail, ...(billing === undefined ? {} : { billing }), persons: [{ firstName: 'Mia', lastName: 'Muster', stay: 'day', days: [day(30), day(31)] }] });

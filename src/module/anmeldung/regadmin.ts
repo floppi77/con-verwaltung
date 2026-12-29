@@ -22,7 +22,7 @@ import { mailBudget, mailCfg, sendWithImage } from '../../mail';
 import { mealPlanOf } from '../essen/plan';
 import { PAY_IMAGE_NOTE, payImage } from '../../girocode';
 import { datePlus, whenText } from '../../tz';
-import { type RegSettings, cents, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
+import { type RegSettings, cents, centsSum, euro, loadRegSettings, mealRule, tariffEffect } from './registration';
 import { cancelText, euroL, namesRef, payRef, withTexts } from '../../textvars';
 import { type PersonRow, cancelFreeNow, cancelPolicy, contractText, costOf, helperSums, allHelpers, openAmount, refundOf, toIn, typesOf, refText } from './signup';
 import { modulesOf, paidOk } from '../../modulkatalog';
@@ -292,9 +292,9 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
     if (b.helper !== undefined) { const c = await helperChange(env, con, reg, await langOf(req, env), () => !!b.helper); stmts.push(...c.stmts); warnings.push(...c.warnings); } // alle Personen auf einmal; einzeln: personHelper
     else if (b.amountOverride !== undefined) {
-      const before = reg.amount_override ?? reg.amount, after = b.amountOverride === null || b.amountOverride === '' ? reg.amount : cents(b.amountOverride, 'Betrag'), inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
+      const before = reg.amount_override ?? reg.amount, after = b.amountOverride === null || b.amountOverride === '' ? reg.amount : centsSum(b.amountOverride, 'Betrag'), inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
       if (inv) warnings.push(tf('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', lang, inv));
-      stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
+      stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : centsSum(b.amountOverride, 'Betrag'), reg.id));
     }
     // „Eingegangen am“: Tag dieser einen Zahlung. paid_ms bleibt der Tag der ersten.
     const received = b.paid === true && b.paidOn !== undefined && b.paidOn !== '' ? receivedMs(b.paidOn, con.time_zone, now) : null;
@@ -305,7 +305,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     const backStays = !!reg.refund_ms && b.refunded === undefined && !(b.status !== undefined && b.status !== reg.status); // wieder zugesagt: oben schon abgeschlossen
     if (b.paid !== undefined) {
       if (!b.paid && backStays) fail(409, 'Hier ist eine Rückzahlung vermerkt. Bitte zuerst bei „Zurückgezahlt“ den Haken wegnehmen, dann bei „Bezahlt“.');
-      const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : cents(b.paidAmount, 'Bezahlter Betrag');
+      const amt = b.paidAmount === undefined || b.paidAmount === null || b.paidAmount === '' ? null : centsSum(b.paidAmount, 'Bezahlter Betrag');
       if (received && reg.paid_ms && (amt === null || amt === paidSoFar(reg))) { // nur das Datum berichtigen: geht bei genau einer Zahlung
         const { results } = await env.DB.prepare('SELECT registration_id, paid, paid_ms, recorded_ms, details FROM payment_events WHERE registration_id = ? ORDER BY seq').bind(reg.id).all<EventRow>();
         if (paymentParts(paidSoFar(reg), reg.paid_ms, results).length > 1) fail(409, 'Hier gab es mehrere Zahlungen. Welches Datum soll sich ändern? Bitte schalte „Bezahlt“ aus und erfasse die Zahlungen einzeln neu.');
@@ -320,7 +320,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     // Zu viel gezahlt, der Platz bleibt: Der zurücküberwiesene Teil wird als eigener Vorgang abgeschlossen (Eingang und Rückzahlung),
     // bei der Anmeldung bleibt stehen, was wirklich da ist. Genommen wird von der letzten Zahlung – wie bei jeder Korrektur nach unten (paymentParts).
     if (b.overRefund !== undefined) {
-      const paid = paidSoFar(reg), over = reg.paid_ms ? paid - (reg.amount_override ?? reg.amount) : 0, back = cents(b.overRefund, 'Zurückgezahlter Betrag');
+      const paid = paidSoFar(reg), over = reg.paid_ms ? paid - (reg.amount_override ?? reg.amount) : 0, back = centsSum(b.overRefund, 'Zurückgezahlter Betrag');
       if (reg.status !== 'confirmed' || b.status !== undefined || b.paid !== undefined || over <= 0) fail(409, 'Hier wurde nichts zu viel gezahlt.');
       if (back <= 0 || back > over) fail(400, 'Zurückgezahlt werden kann höchstens, was zu viel gezahlt wurde: ' + euro(over) + '.');
       const sent = b.refundedOn !== undefined && b.refundedOn !== '' ? receivedMs(b.refundedOn, con.time_zone, now) : now;
@@ -333,7 +333,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (b.refunded !== undefined) {
       if (b.refunded && (b.status ?? reg.status) !== 'cancelled') fail(400, 'Eine Rückzahlung gibt es nur bei stornierten Anmeldungen.');
       if (b.refunded && !reg.paid_ms && b.paid !== true) fail(400, 'Hier ist keine Zahlung vermerkt, es gibt nichts zurückzuzahlen.');
-      const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : cents(b.refundAmount, 'Zurückgezahlter Betrag');
+      const amt = b.refundAmount === undefined || b.refundAmount === null || b.refundAmount === '' ? null : centsSum(b.refundAmount, 'Zurückgezahlter Betrag');
       if (b.refunded && reg.paid_ms && amt !== null && amt > paidSoFar(reg)) fail(400, 'Zurückgezahlt werden kann höchstens, was eingegangen ist: ' + euro(paidSoFar(reg)) + '.');
       const sent = b.refunded && b.refundedOn !== undefined && b.refundedOn !== '' ? receivedMs(b.refundedOn, con.time_zone, now) : null; // „Überwiesen am“
       stmts.push(b.refunded ? env.DB.prepare('UPDATE registrations SET refund_ms = ?, refund_amount = ?, updated_ms = ? WHERE id = ?').bind(sent ?? reg.refund_ms ?? now, amt, now, reg.id)

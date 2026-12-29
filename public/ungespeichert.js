@@ -30,13 +30,15 @@ export function leaveGuard({ root, forms, same }) {
   const saveOf = c => [...c.querySelectorAll('button')].find(b => isSave(b) && b.closest('.card') === c);
   /** Karten mit Änderungen, deren Knopf „Speichern“ noch da ist und etwas zu tun hat. */
   const cards = () => { const r = root(); return !r || !marks.size ? [] : [...r.querySelectorAll('.card')].filter(c => marks.has(head(c)) && saveOf(c)); };
-  const dirty = () => !!forms?.dirty() || cards().length > 0;
+  // Eingaben, die gleich noch vermerkt werden; ein sofortiger Wechsel darf ihnen nicht zuvorkommen (langsames Handy)
+  const late = []; const flush = () => { while (late.length) late.shift()(); };
+  const dirty = () => { flush(); return !!forms?.dirty() || cards().length > 0; };
   const touch = e => {
     const r = root(), up = []; if (e.target.type === 'search' || e.target.type === 'file') return;
     for (let c = e.target.closest?.('.card'); c && r?.contains(c); c = c.parentElement.closest('.card')) up.push([c, head(c)]);
     const choice = e.target.matches('select,[type=checkbox],[type=radio]' /* i18n-ok: Selektor */);
     // erst nachdem die Seite reagiert hat: Dann ist „Speichern“ eingeschaltet oder die Karte neu gezeichnet
-    if (up.length) setTimeout(() => { for (const [c, k] of up) if (!c.isConnected || saveOf(c)) { marks.set(k, { choice: choice && (marks.get(k)?.choice ?? true) }); break; } }, 0);
+    if (up.length) { setTimeout(flush, 0); late.push(() => { for (const [c, k] of up) if (!c.isConnected || saveOf(c)) { marks.set(k, { choice: choice && (marks.get(k)?.choice ?? true) }); break; } }); }
   };
   addEventListener('input', touch, true); addEventListener('change', touch, true);
   addEventListener('click', e => { const b = e.target.closest?.('button'), c = b?.closest('.card'); if (c && isSave(b)) pending = head(c); }, true);

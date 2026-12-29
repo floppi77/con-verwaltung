@@ -2,6 +2,27 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.5 – 29. Dezember 2026
+
+### Neu
+
+- Rechnungen, die automatisch entstehen, warten auf Wunsch erst auf deine Freigabe. Das ist die empfohlene Einstellung.
+- Ohne Freigabe gehen Rechnungen erst raus, wenn du die Beispielrechnung angesehen und bestätigt hast.
+- Vor dem Erstellen mehrerer Rechnungen siehst du je Rechnung Empfänger, Betrag, Steuer und eine Vorschau. Auffällige stehen oben.
+- Der Überblick meldet, wenn Rechnungen auf deine Freigabe warten.
+
+### Behoben
+
+- Auf englischen Rechnungen stand bei Ermäßigungen deutscher Text.
+- USA: Anzahlungs- und Schlussrechnung ergeben zusammen jetzt genau die Steuer der Anmeldung. Bisher wich sie manchmal um ein bis zwei Cent ab.
+- Anmeldungen über 10.000 € lassen sich als bezahlt buchen.
+
+### Sonstiges
+
+- Die vorbereitete E-Rechnung besteht das amtliche Prüfprogramm. Eingebaut ist sie noch nicht.
+
+<br>
+
 ## 0.98.4 – 29. Dezember 2026
 
 ### Neu

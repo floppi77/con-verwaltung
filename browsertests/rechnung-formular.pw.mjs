@@ -82,7 +82,8 @@ test('Mehrere Rechnungen: genau die gewählten, ohne Anschrift nicht wählbar', 
   const { slug, c } = await setup(['Anna', 'Bea', 'Cleo', 'Dana'], [true, true, true, false]); await aussteller(c);
   const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), box = p.locator('#inv-bulk');
   await p.locator('#inv-many').click(); const checks = box.locator('.rf-bulk input');
-  await expect(checks).toHaveCount(4); await expect(box.locator('.rf-bulk input:checked')).toHaveCount(3); await expect(box.locator('.rf-bulk input:disabled')).toHaveCount(1);
+  await expect(checks).toHaveCount(3); await expect(box.locator('.rf-bulk input:checked')).toHaveCount(3); await expect(box.locator('#inv-bulk-none summary')).toHaveText('Zurzeit nicht möglich (1)');
+  await box.locator('#inv-bulk-none summary').click(); await expect(box.locator('.rf-none li')).toHaveText(/Dana/);
   await box.getByRole('button', { name: 'Keine' }).click(); await expect(box.locator('#inv-bulk-go')).toBeDisabled(); await box.getByRole('button', { name: 'Alle' }).click(); await expect(box.locator('.rf-sum')).toHaveText(/3 ausgewählt, zusammen 45,00/);
   await box.locator('.rf-bulk li', { hasText: 'Bea' }).locator('input').uncheck(); await expect(box.locator('.rf-sum')).toHaveText(/2 ausgewählt, zusammen 30,00/);
   await narrow(p); await shot(p, info, 'mehrere', box);
@@ -96,6 +97,39 @@ test('Mehrere Rechnungen: genau die gewählten, ohne Anschrift nicht wählbar', 
   await p.locator('#inv-new').click(); await p.getByLabel('Anmeldung mit zugesagtem Platz').selectOption({ index: 1 });
   await expect(p.getByText('Teilnehmende finden die Rechnung sofort unter „Meine Anmeldung“.')).toBeVisible(); await expect(p.locator('#inv-mail')).not.toBeChecked();
   await narrow(p); await shot(p, info, 'liste');
+});
+
+test('Freigabe: Zusage bereitet vor, Auffälliges ist nicht angehakt, nach der Vorschau „angesehen“, danach entstehen die Rechnungen', async ({ open }, info) => {
+  const { slug, c } = await setup(['Anna', 'Bea'], [true, true]); await aussteller(c);
+  await api(c + 'orga/rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: 19, dueDays: 14, auto: 'confirm' }, admin());
+  const bea = (await api(c + 'orga/anmeldung/liste', undefined, admin())).registrations.find(r => r.email.startsWith('bea')); await api(c + 'orga/anmeldung/reg/' + bea.id, { amountOverride: 1200 }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), wait = p.locator('#inv-wait'), box = p.locator('#inv-bulk');
+  await expect(wait).toContainText('2 Rechnungen warten auf deine Freigabe'); await narrow(p); await shot(p, info, 'warten', wait);
+  await p.locator('#inv-review').click(); const row = n => box.locator('.rf-bulk li', { hasText: n });
+  await expect(row('Bea').locator('input')).not.toBeChecked(); await expect(row('Bea')).toContainText('Betrag von Hand festgelegt'); await expect(row('Bea')).toContainText('12,00'); await expect(row('Bea')).toContainText('19 %');
+  await expect(row('Anna').locator('input')).toBeChecked(); await expect(box.locator('.rf-sum')).toHaveText(/1 ausgewählt, zusammen 15,00/);
+  await narrow(p); await shot(p, info, 'freigabe', box);
+  // angehakt, aber nicht angesehen: Die Rückfrage sagt es
+  await row('Bea').locator('input').check(); let ask = '', yes = false; p.on('dialog', d => { ask = d.message(); if (yes) d.accept(); else d.dismiss(); });
+  await box.locator('#inv-bulk-go').click(); await expect.poll(() => ask).toContain('Eine auffällige Rechnung davon hast du noch nicht angesehen.'); await expect(row('Bea').getByText('angesehen')).toBeHidden();
+  const pop = p.waitForEvent('popup').catch(() => null); await row('Bea').getByRole('button', { name: /Vorschau/ }).click(); await (await pop)?.close().catch(() => {}); await expect(row('Bea').getByText('angesehen')).toBeVisible();
+  ask = ''; yes = true; await box.locator('#inv-bulk-go').click(); await expect.poll(() => ask).toContain('27,00'); expect(ask).not.toContain('auffällig');
+  await expect(box.locator('.rf-results li')).toHaveCount(2); await expect(wait).toBeHidden(); expect((await api(c + 'orga/rechnungen', undefined, admin())).invoices.map(i => i.total).sort()).toEqual([1200, 1500]);
+});
+
+test('Automatik ohne Freigabe: erst nach angesehener Beispielrechnung, jede Änderung hebt die Bestätigung auf', async ({ open }, info) => {
+  const { slug, c } = await setup([], []); await aussteller(c);
+  const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), card = p.locator('#inv-cfg'), ok = p.locator('#inv-checked'); await card.locator('summary').first().click();
+  await card.getByLabel('Rechnungen automatisch anlegen').selectOption('confirm'); await expect(card.getByRole('radio', { name: /Vorbereiten, ich gebe frei/ })).toBeChecked(); await expect(ok).toHaveCount(0);
+  await card.getByRole('radio', { name: /Ohne Freigabe/ }).check(); await expect(ok).toBeDisabled(); await narrow(p); await shot(p, info, 'ohne-freigabe', card.locator('.rf-sec', { has: p.locator('.rf-hows') }));
+  await p.locator('#save').click(); await expect(card.getByText('Bitte sieh dir zuerst die Beispielrechnung an und bestätige, dass sie stimmt.').first()).toBeVisible();
+  const look = async () => { const pop = p.waitForEvent('popup').catch(() => null); await p.locator('#inv-sample-auto').click(); await (await pop)?.close().catch(() => {}); };
+  await look(); await expect(ok).toBeEnabled(); await ok.check();
+  await card.getByLabel('Zahlungsfrist in Tagen').fill('21'); await expect(ok).toBeDisabled(); await expect(ok).not.toBeChecked();
+  await look(); await ok.check(); await p.locator('#save').click(); await expect(p.locator('#savebar')).toBeHidden();
+  const st = async () => (await api(c + 'orga/rechnungen', undefined, admin())).autoState; expect(await st()).toBe('send');
+  await api(c + 'orga/anmeldung/einstellungen', { prices: { dayGuest: 1700, night: 4000, nightMeals: 5500 } }, admin()); expect(await st()).toBe('stale');
+  await p.reload(); await expect(p.locator('#inv-wait')).toContainText('haben sich geändert'); await narrow(p); await shot(p, info, 'veraltet', p.locator('#inv-wait'));
 });
 
 test('Beträge: englisch mit Punkt, deutsch mit Komma, auch im Eingabefeld', async ({ open }) => {

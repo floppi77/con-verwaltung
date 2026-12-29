@@ -177,10 +177,12 @@ export const REG_LABELS: Record<string, string> = {
 
 /* ---------- Prüfen ---------- */
 const MAX_CENTS = 1_000_000; // 10.000 €
-export function cents(v: unknown, label: string): number {
+/** Betrag einer ganzen Anmeldung (Zahlung, fester Betrag): Mehrere Personen kommen zusammen über die Grenze für einen Einzelpreis. */
+export const centsSum = (v: unknown, label: string) => cents(v, label, 10_000_000);
+export function cents(v: unknown, label: string, max = MAX_CENTS): number {
   if (v === '' || v == null) return 0;
   const n = Number(v);
-  if (!Number.isInteger(n) || n < 0 || n > MAX_CENTS) fail(400, label + ': bitte einen Betrag zwischen 0 und 10.000 ' + symbol() + ' angeben.');
+  if (!Number.isInteger(n) || n < 0 || n > max) fail(400, max > MAX_CENTS ? label + ': bitte einen Betrag zwischen 0 und 100.000 ' + symbol() + ' angeben.' : label + ': bitte einen Betrag zwischen 0 und 10.000 ' + symbol() + ' angeben.');
   return n;
 }
 function stamp(v: unknown, label: string): string {

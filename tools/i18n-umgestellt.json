@@ -34,6 +34,7 @@
   "public/verwaltung-protokoll.js",
   "public/verwaltung-raumplan.js",
   "public/verwaltung-raumskizze.js",
+  "public/verwaltung-freigabe.js",
   "public/verwaltung-rechnung.js",
   "public/verwaltung-steuer.js",
   "public/verwaltung-rezepte.js",
