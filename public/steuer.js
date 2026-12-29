@@ -8,8 +8,13 @@ export function taxRateIn(v) {
 }
 /** Steuer auf einen Betrag in Cent, kaufmännisch gerundet. Gerechnet wird mit ganzen Zahlen (Satz in Zehntausendsteln). */
 export const taxOn = (cents, rate) => cents > 0 && rate > 0 ? Math.floor((cents * Math.round(rate * 10000) + 500000) / 1000000) : 0;
-/** In der Marge enthaltene Umsatzsteuer in Cent, kaufmännisch gerundet wie auf dem Server (euer.ts). */
-export const taxInMargin = (cents, rate) => rate > 0 ? cents - Math.round(cents * 100 / (100 + rate)) : 0;
+/** Nettobetrag in Cent aus einem Bruttobetrag, kaufmännisch gerundet. Gerechnet wird mit ganzen Zahlen: Mit Kommazahlen kippt ein genauer halber Cent bei Sätzen wie 3,04 % manchmal zur falschen Seite. */
+export function netIn(cents, rate) {
+  const d = BigInt(1000000 + Math.round((rate || 0) * 10000)), n = BigInt(Math.round(Math.abs(cents))) * 1000000n, net = Number((2n * n + d) / (2n * d));
+  return cents < 0 ? -net : net;
+}
+/** In der Marge enthaltene Umsatzsteuer in Cent, gerundet wie auf dem Server (euer.ts). */
+export const taxInMargin = (cents, rate) => rate > 0 ? cents - netIn(cents, rate) : 0;
 /** Satz zur Anzeige: „8,875 %“ bzw. „8.875%“ */
 export const rateText = (rate, en = false) => en ? rate + '%' : String(rate).replace('.', ',') + ' %';
 

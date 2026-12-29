@@ -2,8 +2,6 @@ import { createHash, randomBytes } from 'node:crypto';
 import { afterEach, expect, it, vi } from 'vitest';
 // @ts-expect-error – Browser-Modul ohne Typen
 import { sha256Hex, sha256Plain } from '../public/pruefsumme.js';
-// @ts-expect-error – Browser-Modul ohne Typen
-import { keysOf } from '../public/kontoauszug.js';
 const ref = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 afterEach(() => vi.unstubAllGlobals());
 
@@ -15,8 +13,7 @@ it('Eigene Prüfsumme: bekannte Werte und jede Länge rund um die Blockgrenzen s
   for (let n = 0; n < 260; n++) { const b = new Uint8Array(randomBytes(n)); expect(sha256Plain(b), 'Länge ' + n).toBe(ref(b)); }
   const big = new Uint8Array(300_000).map((_, i) => (i * 31 + (i >> 8)) & 255); expect(sha256Plain(big)).toBe(ref(big));
 });
-it('Kontoabgleich ohne HTTPS (kein crypto.subtle): dieselben Schlüssel wie mit HTTPS', async () => {
-  const e = [{ day: '2026-12-24', cents: 4200, purpose: 'DEMO-0042 Änne', name: 'Änne Ößer' }, { day: '2026-12-24', cents: 4200, purpose: 'DEMO-0042 Änne', name: 'Änne Ößer' }];
-  const mit = await keysOf(e); vi.stubGlobal('crypto', { getRandomValues: (a: unknown) => a });
-  expect(await keysOf(e)).toEqual(mit); expect(mit[0]).not.toBe(mit[1]); expect(await sha256Hex('abc')).toMatch(/^ba7816bf/);
+it('Ohne HTTPS (kein crypto.subtle): sha256Hex liefert dasselbe wie mit HTTPS', async () => {
+  const mit = await sha256Hex('Änne Ößer'); vi.stubGlobal('crypto', {});
+  expect(await sha256Hex('Änne Ößer')).toBe(mit); expect(await sha256Hex('abc')).toMatch(/^ba7816bf/);
 });

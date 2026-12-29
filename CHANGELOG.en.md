@@ -2,6 +2,27 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.9 – 29 December 2026
+
+### New
+
+- Invoices in Germany: If a legal form such as “GmbH” or “e. V.” is in the name instead of under “Company”, the e-invoice notice still appears.
+
+### Fixed
+
+- A refund or withdrawn instalment no longer shifts the payment day of the remaining payment.
+- Later payments and the final invoice no longer change the tax of an advance invoice.
+- Required details on invoices must be visible. Invisible characters or emojis alone are not enough.
+- For DATEV, the bank account can no longer also be entered as an income or expense account.
+- The tax is right to the cent even with rare rates with decimals.
+- If you empty the payment day, a message appears at the field. Until now, today's date was used.
+
+### Other
+
+- Bank matching with a statement file has been removed. You enter payments in the registration.
+
+<br>
+
 ## 0.98.8 – 29 December 2026
 
 ### New

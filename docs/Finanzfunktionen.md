@@ -1,6 +1,6 @@
 # Finanzfunktionen: Umfang, Grenzen und bekannte Fehler
 
-[English version](Finance-Features.md) · Stand: Version 0.98.8, 29. Dezember 2026
+[English version](Finance-Features.md) · Stand: Version 0.98.9, 29. Dezember 2026
 
 Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfunktionen. Sie rechnet mit den Angaben, die du einträgst.
 
@@ -13,7 +13,7 @@ Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfu
 ## Was die App macht
 
 - Sie schreibt PDF-Rechnungen aus Anmeldung, Preisen und den hinterlegten Steuersätzen, vergibt fortlaufende Nummern und legt Stornorechnungen an.
-- Sie erfasst Zahlungen, Raten und Rückzahlungen und gleicht sie auf Wunsch mit einem Kontoauszug ab.
+- Sie erfasst Zahlungen, Raten und Rückzahlungen.
 - Sie erfasst Ausgaben mit Beleg und Prüfsumme.
 - Sie stellt daraus „Gewinn & Verlust“ und eine vorbereitende Einnahmenüberschussrechnung zusammen.
 - Sie exportiert alles als PDF, Tabellen und Belege.
@@ -33,7 +33,7 @@ Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfu
 - Sie kann Namen und Anschriften auf Rechnungen nur in lateinischen Buchstaben drucken.
 - Niemand hat die App nach handels- oder steuerrechtlichen Vorgaben (in Deutschland etwa den GoBD) geprüft oder bescheinigt. Ihr Einsatz allein erfüllt diese Vorgaben nicht.
 
-Bei Raten mit mehreren Steuersätzen kann in einem Jahr ein Cent zwischen den Sätzen wandern. Über alle Raten stimmt die Summe.
+Bei Raten mit mehreren Steuersätzen kann in einem Jahr ein Cent zwischen den Sätzen wandern. Bei sehr kleinen Raten kann ein Satz dabei einen Cent abgeben, dann steht in der DATEV-Datei eine Gegenbuchung über 0,01 €. Über alle Raten stimmt die Summe.
 
 ## Verantwortung
 
@@ -59,7 +59,7 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 
 ### Zahlungen und Rechnungen
 
-1. Buch Zahlungen von Hand oder mit **Kontoauszug abgleichen**. Zeilen, bei denen die App unsicher ist, musst du einzeln ankreuzen.
+1. Trag Zahlungen bei der Anmeldung ein, mit Betrag und Tag des Eingangs. Teilzahlungen und Rückzahlungen gehen auch.
 2. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag, Steuer und eine Vorschau.
 3. Lass automatische Rechnungen auf deine Freigabe warten. Das ist die empfohlene Einstellung.
 4. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht.
@@ -99,6 +99,13 @@ Ein Update behebt den Fehler für die Zukunft. Bereits gespeicherte Angaben änd
 
 | Betroffen | Fehler | Was du prüfen solltest |
 | - | - | - |
+| bis 0.98.8 | Eine Rückzahlung oder eine zurückgenommene Rate konnte den Zahlungstag der übrigen Zahlung verschieben, auch in ein anderes Jahr. | Anmeldungen mit mehreren Raten und Rückzahlung, vor allem rund um den Jahreswechsel |
+| bis 0.98.8 | Nach einer Anzahlungsrechnung konnten spätere Zahlungen oder die Schlussrechnung die Steuer der Anzahlung nachträglich ändern, auch im Vorjahr. Betroffen sind nur Cons mit mehreren Steuersätzen. | Umsatzsteuer von Zeiträumen mit Anzahlungsrechnungen mit deinen Meldungen vergleichen. Die App zeigt nach dem Update die berichtigten Werte. |
+| bis 0.98.8 | Der Kontoabgleich konnte Abgänge als Zahlung vorschlagen, wenn die Datei Soll und Haben in einer eigenen Spalte nannte. Seit 0.98.9 gibt es ihn nicht mehr. | Abgeglichene Zahlungen mit dem Konto vergleichen |
+| bis 0.98.8 | Bestand eine Pflichtangabe nur aus unsichtbaren Zeichen, entstand trotzdem eine Rechnung. Beim Grund für die Steuerfreiheit und bei Positionen galt das auch für Emojis. | Rechnungen mit leerem Namen, Grund oder leerer Position |
+| bis 0.98.8 | Die DATEV-Datei ließ sich herunterladen, wenn das Bankkonto zugleich als Erlös- oder Kostenkonto eingetragen war. | Kontonummern unter „Gewinn & Verlust“ prüfen und die Datei bei Bedarf neu erzeugen |
+| bis 0.98.8 | Bei seltenen Steuersätzen mit Nachkommastellen lag die Steuer bei einem genauen halben Cent um einen Cent daneben. 7 % und 19 % waren nicht betroffen. | Rechnungen mit ungewöhnlichen Sätzen |
+| bis 0.98.8 | Ein geleertes Feld für den Zahlungstag galt als „heute“. | Zahlungstage kurz nach dem Jahreswechsel |
 | bis 0.98.6 | Änderte ein Admin die Preisliste, eine Zimmerart oder einen Tarif, verteilte die App schon gebuchte Zahlungen neu auf die Steuersätze, auch in Vorjahren. Der Betrag der Anmeldung blieb gleich. Betroffen sind nur Cons mit mehreren Steuersätzen. | Umsatzsteuer früherer Zeiträume mit deinen Meldungen vergleichen, wenn du Preise nach den ersten Zahlungen geändert hast. Welche Preise damals galten, weiß die App bei diesen Anmeldungen nicht mehr |
 | bis 0.98.6 | Eine Anzahlungsrechnung mit eigenen Positionen konnte eine andere Steuer ausweisen als „Gewinn & Verlust“ für dieselbe Zahlung. | Steuer auf Anzahlungsrechnungen mit eigenen Positionen mit der Auswertung vergleichen |
 | bis 0.98.6 | Der Kontoabgleich wertete nur eine Statusspalte aus. Hatte die Datei mehrere, konnten zurückgebuchte oder vorgemerkte Umsätze als passend angehakt sein. Eine fremde Währung direkt am Betrag fiel nicht auf. | Abgeglichene Zahlungen mit dem Konto vergleichen |

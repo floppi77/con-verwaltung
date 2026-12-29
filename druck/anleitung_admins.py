@@ -259,7 +259,7 @@ def build():
     y = bullets(y, [
         'Meldet ein Kasten über der Liste Anmeldungen mit dem <b>Betrag 0 €</b>, war beim Anmelden noch kein Preis eingetragen. Trage ihn unter „Verpflegung &amp; Preise“ ein und tippe auf <b>„Mit jetzigen Preisen nachrechnen“</b>. Ohne Betrag gibt es keine Rechnung.',
         'In der Anmeldung gibt es je Person den Schalter <b>„Helfer, ohne Kosten“</b>. Diese Person zahlt nichts, die übrigen zahlen normal. Der Zugang geht an alle zusammen, sobald nichts mehr offen ist.',
-        'Nur Admins: In den Anmeldungen <b>„Kontoauszug abgleichen“</b> wählen, dann die CSV-Datei deiner Bank wählen. Die App ordnet Zahlungen nach Nummer, Name und Betrag zu. Gebucht wird erst, was du geprüft und bestätigt hast. Zeilen, bei denen sie unsicher ist, sind nicht angehakt. Was sie auslässt, etwa Abgänge und Rückbuchungen, zeigt „Nicht berücksichtigte Zeilen ansehen“. Der Auszug bleibt auf deinem Gerät, doppelt einlesen bucht nichts doppelt.',
+        '<b>Zahlungen</b> trägst du bei der Anmeldung ein. Unter <b>„Zahlung mit Betrag erfassen“</b> gibst du den insgesamt erhaltenen Betrag und den Tag des Eingangs an. Teilzahlungen und Rückzahlungen gehen auch.',
         'Gelöschte Anmeldungen liegen 30 Tage unter „Mehr Filter“ › <b>„Papierkorb“</b>. <b>„Zurückholen“</b> bringt sie mit Zahlung, Zimmer und Link zurück. Wer die eigene Anmeldung selbst löscht, ist sofort ganz weg.',
         'Die Stornoregel (Anmeldung › „Kostenlos stornieren bis“, dazu „Danach gilt“) steht auf der Anmeldeseite, in Zusage, Zahlungsbestätigung und beim Stornieren. '
         'Storniert jemand nach dem Bezahlen, zeigt die Anmeldung <b>„Rückzahlung fällig“</b> (vor der Frist) bzw. „nach der Frist“; überweisen musst du selbst, dann '

@@ -1,6 +1,6 @@
 # Finance features: scope, limits and known errors
 
-[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.8, 29 December 2026
+[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.9, 29 December 2026
 
 Con-Verwaltung is event software with supporting finance features. It calculates with the details you enter.
 
@@ -13,7 +13,7 @@ Con-Verwaltung is event software with supporting finance features. It calculates
 ## What the app does
 
 - It writes PDF invoices from the registration, your prices and the tax rates you entered, numbers them consecutively and creates credit notes.
-- It records payments, instalments and refunds, and matches them with a bank statement if you like.
+- It records payments, instalments and refunds.
 - It records expenses with receipt and checksum.
 - From this it compiles “Profit & loss” and a preparatory cash-basis profit statement.
 - It exports everything as PDF, spreadsheets and receipts.
@@ -33,7 +33,7 @@ Con-Verwaltung is event software with supporting finance features. It calculates
 - It can only print names and addresses on invoices in Latin letters.
 - Nobody has audited or certified the app against commercial or tax law requirements (in Germany, for example, the GoBD). Using it does not by itself meet them.
 
-With instalments and several tax rates, one cent can move between the rates within a year. The total across all instalments is right.
+With instalments and several tax rates, one cent can move between the rates within a year. With very small instalments a rate can give up one cent, which the DATEV file shows as a contra entry of €0.01. The total across all instalments is right.
 
 ## Responsibility
 
@@ -59,7 +59,7 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 
 ### Payments and invoices
 
-1. Record payments by hand or with **Match bank statement**. Lines the app is unsure about have to be ticked one by one.
+1. Enter payments on the registration, with the amount and the day received. Instalments and refunds work too.
 2. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount, tax and a preview.
 3. Let automatic invoices wait for your approval. This is the recommended setting.
 4. If something is wrong, cancel the invoice and issue a new one. It cannot be changed.
@@ -99,6 +99,13 @@ An update fixes the error from then on. It does not change details already saved
 
 | Affected | Error | What to check |
 | - | - | - |
+| up to 0.98.8 | A refund or a withdrawn instalment could shift the payment day of the remaining payment, even into another year. | Registrations with several instalments and a refund, especially around the turn of the year |
+| up to 0.98.8 | After an advance invoice, later payments or the final invoice could change the tax of the advance, even in the previous year. Only cons with several tax rates are affected. | Compare the VAT of periods with advance invoices with what you filed. After the update the app shows the corrected figures. |
+| up to 0.98.8 | Bank matching could suggest outgoing transactions as payments if the file stated debit and credit in a separate column. It was removed in 0.98.9. | Compare matched payments with your account |
+| up to 0.98.8 | If a required detail consisted only of invisible characters, an invoice was still created. For the tax exemption reason and for items this also applied to emojis. | Invoices with an empty name, reason or item |
+| up to 0.98.8 | The DATEV file could be downloaded even if the bank account was also entered as an income or expense account. | Check the account numbers under “Profit & loss” and create the file again if needed |
+| up to 0.98.8 | With rare tax rates with decimals, the tax was one cent off at an exact half cent. 7% and 19% were not affected. | Invoices with unusual rates |
+| up to 0.98.8 | An emptied payment day field counted as “today”. | Payment days shortly after the turn of the year |
 | up to 0.98.6 | When an admin changed the price list, a room type or a rate, the app redistributed payments already recorded across the tax rates, even in past years. The amount of the registration stayed the same. Only cons with several tax rates are affected. | Compare the VAT of earlier periods with what you filed if you changed prices after the first payments. The app no longer knows which prices applied to these registrations at the time |
 | up to 0.98.6 | An advance invoice with your own items could show a different tax than “Profit & loss” for the same payment. | Compare the tax on advance invoices with your own items with the report |
 | up to 0.98.6 | Bank matching evaluated only one status column. If the file had several, reversed or pending transactions could be ticked as matching. A foreign currency next to the amount went unnoticed. | Compare matched payments with your account |

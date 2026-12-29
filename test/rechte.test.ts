@@ -5,7 +5,7 @@ import { C, anmelden, call, con } from './hilfen-anmeldung';
    Neue Schnittstelle nur für Admins bzw. den Haupt-Admin? Dann hier eintragen. */
 let hauptToken = ''; // die Test-Instanz gilt für beide Prüfungen
 const ID = '00000000-0000-4000-8000-000000000000', REG = 'orga/anmeldung/reg/' + ID, RE = 'orga/rechnungen/' + ID;
-const NUR_ADMIN = ['GET orga/anmeldung/kontoabgleich', 'GET orga/datenschutz', 'GET orga/kennzahlen', 'GET orga/keys', 'GET orga/ausgaben', 'POST orga/ausgaben', 'POST orga/ausgaben/bezahlen', 'POST orga/ausgaben/stornieren',
+const NUR_ADMIN = ['GET orga/datenschutz', 'GET orga/kennzahlen', 'GET orga/keys', 'GET orga/ausgaben', 'POST orga/ausgaben', 'POST orga/ausgaben/bezahlen', 'POST orga/ausgaben/stornieren',
   'POST orga/anmeldung/entscheiden', 'POST orga/anmeldung/warteliste', 'POST orga/datenschutz/anmeldungen', 'POST orga/datenschutz/automatik', 'POST orga/datenschutz/nachrichten', 'POST orga/datenschutz/pinnwand',
   'POST orga/datenschutz/sensibel', 'POST orga/einladungen', 'POST orga/kennzahlen', 'POST orga/keys', 'POST orga/keys/delete', 'POST orga/keys/show', 'POST orga/kueche/allergie', 'POST orga/kueche/allergie-loeschen', 'POST orga/kueche/zaehlung', 'GET orga/kueche/links', 'POST orga/kueche/links', 'POST orga/kueche/links/show', 'POST orga/kueche/links/delete', 'POST orga/module',
   'POST orga/rechnungen/aussteller', 'POST orga/rezeptsammlung/loeschen', 'POST orga/rezeptsammlung/zuruecksetzen', 'POST orga/textbausteine/loeschen', 'POST orga/vorlage',
@@ -13,7 +13,7 @@ const NUR_ADMIN = ['GET orga/anmeldung/kontoabgleich', 'GET orga/datenschutz', '
   'GET orga/einladungen', 'POST orga/einladungen/senden', 'POST orga/einladungen/manuell', 'POST orga/einladungen/vorschau', 'GET orga/rechnungen', 'POST orga/rechnungen/einstellungen', 'POST orga/rechnungen/vorschau', 'POST orga/rechnungen/erstellen',
   'GET ' + RE + '/pdf', 'POST ' + RE + '/stornieren', 'POST ' + RE + '/senden', 'POST orga/anmeldung/einstellungen', 'POST orga/anmeldung/texte-vorschau', 'POST orga/anmeldung/plaetze-vorschau', 'POST orga/anmeldung/zimmerarten',
   'POST orga/anmeldung/zimmerarten/' + ID, 'POST orga/anmeldung/zimmerarten/' + ID + '/delete', 'POST orga/anmeldung/zimmer/' + ID, 'POST orga/anmeldung/person/' + ID + '/helfer',
-  'POST ' + REG + '/auskunft/senden', 'POST ' + REG + '/buchung', 'POST ' + REG + '/buchung/vorschau', 'POST ' + REG + '/eingang'];
+  'POST ' + REG + '/auskunft/senden', 'POST ' + REG + '/buchung', 'POST ' + REG + '/buchung/vorschau'];
 const AUCH_ORGA = ['GET orga/anmeldung', 'GET orga/anmeldung/liste', 'GET orga/anmeldung/csv', 'GET orga/people', 'GET orga/kueche', 'GET orga/rundmail', 'POST orga/messages', 'POST orga/programm',
   'POST orga/rooms', 'POST orga/mealpolls', 'POST orga/people/create', 'POST orga/qr', 'POST ' + REG, 'POST ' + REG + '/delete'];
 const NUR_HAUPTADMIN = ['GET admin/sicherung/datei', 'POST admin/admins/add', 'POST admin/admins/delete', 'POST admin/admins/relink', 'POST admin/sicherung/hochladen', 'POST admin/sicherung/monatlich', 'POST admin/sicherung/loeschen', 'POST admin/sicherung/zurueck', 'POST admin/verbrauch'];

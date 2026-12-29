@@ -10,6 +10,8 @@
  * Ändert ein Admin die Steuer der Con, können bisherige Zahlungen ohne Rechnung ihre alte Aufteilung behalten (payment_tax_fixed, taxChange).
  * Ändern sich Preisliste oder Buchung, behalten Zahlungen aus früheren Monaten ihre Aufteilung immer (taxHold); eine Anzahlungsrechnung zählt so, wie sie ausgestellt ist.
  */
+// @ts-ignore – reines JavaScript, auch im Browser benutzt
+import { netIn } from '../public/steuer.js';
 import type { ConRow } from './con';
 import { isDemo } from './demo/demo-basis';
 import type { Env } from './env';
@@ -32,13 +34,16 @@ import { loadForm } from './rechtsform';
 export type Rate = number | null | 'offen' | typeof TRAVEL | `marge:${number}`;
 export const marginRate = (r: Rate): number | null => typeof r === 'string' && r.startsWith('marge:') ? Number(r.slice(6)) : null;
 export interface TaxGroup { rate: Rate; gross: number; tax?: number }
-/** Festgehaltene Aufteilung: gilt für Zahlungen bis `until`. inv: nur, solange es diese Anzahlungsrechnung gibt. */
-export interface TaxLayer { until: number; groups: TaxGroup[]; inv?: string }
+/**
+ * Festgehaltene Aufteilung: gilt für Zahlungen bis `until`. to: Aufteilung einer Anzahlungsrechnung; sie gilt für die ersten `to` Cent der Anmeldung, egal an welchem Tag sie eingingen,
+ * und was danach kommt, zählt mit dem Rest. inv: Vermerk aus Versionen bis 0.98.8, zählt nicht mehr, weil die Anzahlungsrechnung selbst gilt.
+ */
+export interface TaxLayer { until: number; groups: TaxGroup[]; to?: number; inv?: string }
 export interface TaxPart { rate: Rate; gross: number; net: number; tax: number }
 interface TaxCfg { mode: 'none' | 'rate' | 'margin'; rate?: number; night?: number | null; day?: number | null; split?: TaxSplit | null; margin?: MarginCfg | null }
 
 /** Enthaltene Steuer, gerundet wie auf der Rechnung: Netto kaufmännisch gerundet, Steuer = Brutto − Netto. */
-export const taxIn = (gross: number, rate: Rate) => { const r = typeof rate === 'number' ? rate : marginRate(rate); return r ? gross - Math.round(gross * 100 / (100 + r)) : 0; };
+export const taxIn = (gross: number, rate: Rate) => { const r = typeof rate === 'number' ? rate : marginRate(rate); return r ? gross - netIn(gross, r) : 0; };
 /** Verteilung, wenn von der ganzen Anmeldung `paid` Cent bezahlt sind. */
 export function stand(groups: TaxGroup[], paid: number): TaxPart[] {
   const total = groups.reduce((a, g) => a + g.gross, 0);
@@ -57,27 +62,44 @@ export function split(groups: TaxGroup[], before: number, after: number): TaxPar
 }
 
 type PayFlow = Extract<Flow, { kind: 'pay' | 'refund' }>;
-/** Rückzahlung von Stand `from` auf Stand `to`: nimmt von der letzten Zahlung an rückwärts, jede mit der Steuer, mit der sie einging. */
-function giveBack(pays: { before: number; after: number; groups: TaxGroup[] }[], from: number, to: number): TaxPart[] {
-  const sum = new Map<Rate, TaxPart>();
-  for (const p of [...pays].reverse()) {
-    const hi = Math.min(from, p.after), lo = Math.max(to, p.before); if (hi <= lo) continue;
-    for (const x of split(p.groups, hi, lo)) { const s = sum.get(x.rate) || { rate: x.rate, gross: 0, net: 0, tax: 0 }; s.gross += x.gross; s.net += x.net; s.tax += x.tax; sum.set(x.rate, s); }
+/** Stück einer Zahlung: Cent `before` bis `after` der Anmeldung, aufgeteilt nach groups. base: Ab diesem Cent beginnt die Aufteilung (Rest nach einer Anzahlung). */
+interface Piece { before: number; after: number; groups: TaxGroup[]; base: number }
+const sorted = (l: TaxPart[]) => l.sort((a, b) => String(a.rate).localeCompare(String(b.rate)));
+/** Steueranteile zwischen Stand `from` und Stand `to`; to < from: Rückzahlung, von der letzten Zahlung an rückwärts, jede mit der Steuer, mit der sie einging. */
+function between(pays: Piece[], from: number, to: number): TaxPart[] {
+  const sum = new Map<Rate, TaxPart>(), up = to > from, high = Math.max(from, to), low = Math.min(from, to);
+  for (const p of pays) {
+    const hi = Math.min(high, p.after), lo = Math.max(low, p.before); if (hi <= lo) continue;
+    for (const x of up ? split(p.groups, lo - p.base, hi - p.base) : split(p.groups, hi - p.base, lo - p.base)) { const s = sum.get(x.rate) || { rate: x.rate, gross: 0, net: 0, tax: 0 }; s.gross += x.gross; s.net += x.net; s.tax += x.tax; sum.set(x.rate, s); }
   }
-  return [...sum.values()].filter(x => x.gross || x.tax);
+  return sorted([...sum.values()].filter(x => x.gross || x.tax));
+}
+/** Was von der ganzen Anmeldung nach der Anzahlungsrechnung übrig bleibt, je Satz wie auf der Schlussrechnung. null: geht nicht auf (Satz fehlt, Betrag gesunken) oder es gibt nur einen Satz ohne Betrag. */
+function restOf(all: TaxGroup[], advance: TaxGroup[]): TaxGroup[] | null {
+  const tax = (g: TaxGroup) => g.tax ?? taxIn(g.gross, g.rate), used = new Map(advance.map(g => [g.rate, g]));
+  const rest = all.map(g => { const a = used.get(g.rate); used.delete(g.rate); return a ? { rate: g.rate, gross: g.gross - a.gross, tax: tax(g) - tax(a) } : g; }).filter(g => g.gross);
+  return [...used.values()].some(a => a.gross) || !rest.length || rest.some(g => g.gross < 0) ? null : rest;
 }
 /** Steueranteile je Geldbewegung (nur Zahlungen und Rückzahlungen, in der Reihenfolge von moneyFlows). */
-function taxParts(flows: Flow[], of: Map<string, TaxGroup[]>, fixed: Map<string, TaxLayer[]>): Map<Flow, TaxPart[]> {
-  const out = new Map<Flow, TaxPart[]>(), paid = new Map<string, { before: number; after: number; groups: TaxGroup[] }[]>();
+function taxParts(flows: Flow[], x: Split): Map<Flow, TaxPart[]> {
+  const out = new Map<Flow, TaxPart[]>(), paid = new Map<string, Piece[]>();
   for (const f of flows) {
     if (f.kind === 'cost') continue;
-    const layers = fixed.get(f.id), now = of.get(f.id)!;
-    if (!layers) { out.set(f, split(now, f.before, f.after)); continue; }
+    if (!x.fixed.has(f.id) && !x.advance.has(f.id)) { out.set(f, sorted(split(x.of.get(f.id)!, f.before, f.after))); continue; }
     const mine = paid.get(f.id) || []; paid.set(f.id, mine);
-    if (f.kind === 'refund') { out.set(f, giveBack(mine, f.before, f.after)); continue; }
-    const groups = layers.find(l => f.ms <= l.until)?.groups ?? now;
-    mine.push({ before: f.before, after: f.after, groups }); out.set(f, split(groups, f.before, f.after));
+    if (f.kind === 'pay') mine.push(...piecesOf(f, x));
+    out.set(f, between(mine, f.before, f.after));
   }
+  return out;
+}
+interface Split { of: Map<string, TaxGroup[]>; fixed: Map<string, TaxLayer[]>; advance: Map<string, { to: number; groups: TaxGroup[] }> }
+/** Eine Zahlung in Stücke zerlegen: der Teil unter der Anzahlungsrechnung und der Rest. */
+function piecesOf(f: PayFlow, { of, fixed, advance }: Split): Piece[] {
+  const a = advance.get(f.id), out: Piece[] = [], from = Math.max(f.before, a?.to ?? 0);
+  if (a && f.before < a.to) out.push({ before: f.before, after: Math.min(f.after, a.to), groups: a.groups, base: 0 });
+  if (f.after <= from) return out;
+  const groups = fixed.get(f.id)?.find(l => f.ms <= l.until)?.groups ?? of.get(f.id)!, rest = a ? restOf(groups, a.groups) : null;
+  out.push(rest ? { before: from, after: f.after, groups: rest, base: a!.to } : { before: from, after: f.after, groups, base: 0 });
   return out;
 }
 
@@ -118,14 +140,9 @@ function ownGroups(c: Rates, s: RegSettings, types: Map<string, TypeRow>, r: Pri
 }
 /** Geplante Änderung einer Con: neue Preisliste (s, types, dazu die vereinbarten Preise) oder eine Anmeldung nach dem Bearbeiten (reg). So lässt sich vorher rechnen, was sie bewirkt. */
 export interface Plan { s?: RegSettings; types?: TypeRow[]; agreed?: Map<string, string>; reg?: PricedReg & { id: string; persons: PersonIn[] } }
-/** Verteilt ein Beleg den Betrag genauso wie diese Aufteilung? Ein Cent je Satz ist Rundung (Marge). */
-function sameSplit(a: TaxGroup[], b: TaxGroup[], sum: number) {
-  const x = stand(a, sum), y = stand(b, sum), of = (l: TaxPart[], r: Rate) => l.filter(p => p.rate === r).reduce((n, p) => [n[0] + p.gross, n[1] + p.tax], [0, 0]);
-  return [...x, ...y].every(p => { const [g, t] = of(x, p.rate), [h, u] = of(y, p.rate); return Math.abs(g - h) <= 1 && Math.abs(t - u) <= 1; });
-}
-/** Für jede Anmeldung mit Zahlungen: ihre Steuersätze mit Beträgen. fixed: festgehaltene Aufteilung bisheriger Zahlungen, soweit sie gilt (stored: alles Gespeicherte); billed: Anmeldungen mit vollständiger Rechnung, für sie gilt nur diese. without: diese Rechnungsnummer weglassen (Vorschau auf ein Storno). plan: mit dieser Änderung rechnen. cache: gemeinsam für zwei Läufe hintereinander, damit nichts doppelt gelesen wird. */
-async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo[], { without, plan = {}, cache = new Map() }: { without?: string; plan?: Plan; cache?: Map<string, Promise<unknown>> } = {}): Promise<{ of: Map<string, TaxGroup[]>; numbers: Map<string, string[]>; fixed: Map<string, TaxLayer[]>; stored: Map<string, TaxLayer[]>; billed: Set<string>; advanceAt: Map<string, number> }> {
-  const pays = flows.filter(f => f.kind !== 'cost') as PayFlow[], billed = new Set<string>(), of = new Map<string, TaxGroup[]>(), numbers = new Map<string, string[]>(), advanceAt = new Map<string, number>(), docs = new Map<string, TaxGroup[]>();
+/** Für jede Anmeldung mit Zahlungen: ihre Steuersätze mit Beträgen. advance: Aufteilung der Anzahlungsrechnung, auch einer stornierten, solange nicht neu abgerechnet ist; fixed: festgehaltene Aufteilung bisheriger Zahlungen, soweit sie gilt (stored: alles Gespeicherte); billed: Anmeldungen mit vollständiger Rechnung, für sie gilt nur diese. without: diese Rechnungsnummer weglassen (Vorschau auf ein Storno). plan: mit dieser Änderung rechnen. cache: gemeinsam für zwei Läufe hintereinander, damit nichts doppelt gelesen wird. */
+async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo[], { without, plan = {}, cache = new Map() }: { without?: string; plan?: Plan; cache?: Map<string, Promise<unknown>> } = {}): Promise<Split & { numbers: Map<string, string[]>; stored: Map<string, TaxLayer[]>; billed: Set<string>; advanceAt: Map<string, number> }> {
+  const pays = flows.filter(f => f.kind !== 'cost') as PayFlow[], billed = new Set<string>(), of = new Map<string, TaxGroup[]>(), numbers = new Map<string, string[]>(), advanceAt = new Map<string, number>(), advance: Split['advance'] = new Map();
   const once = <T>(key: string, run: () => Promise<T>) => { if (!cache.has(key)) cache.set(key, run()); return cache.get(key) as Promise<T>; };
   const { results: inv } = await once('inv', () => env.DB.prepare(`SELECT COALESCE(registration_id, advance_for) AS reg, number, issued_ms, json_extract(data, '$.phase') AS phase, json_extract(data, '$.taxMode') AS mode, json_extract(data, '$.taxRate') AS rate,
       json_extract(data, '$.groups') AS groups, json_extract(data, '$.gross') AS gross, json_extract(data, '$.tax') AS tax, json_extract(data, '$.margin') AS margin FROM invoices
@@ -139,9 +156,9 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
   for (const p of pays) {
     if (of.has(p.id) || mixed.get(p.con)?.has(p.id)) continue;
     const own = byReg.get(p.id) || []; if (own.length) numbers.set(p.id, own.map(i => i.number));
-    const merged = mergeInvoices(own.map(i => ({ groups: parse<TaxGroup[] | null>(i.groups, null) ?? [{ rate: i.mode === 'rate' ? i.rate : null, gross: i.gross, tax: i.tax }], margin: parse<{ rate: number; cover: number } | null>(i.margin, null) })));
+    const groupsOf = (list: typeof own) => mergeInvoices(list.map(i => ({ groups: parse<TaxGroup[] | null>(i.groups, null) ?? [{ rate: i.mode === 'rate' ? i.rate : null, gross: i.gross, tax: i.tax }], margin: parse<{ rate: number; cover: number } | null>(i.margin, null) }))), merged = groupsOf(own), first = own.filter(i => i.phase === 'advance');
+    if (first.length) { const groups = groupsOf(first), to = groups.reduce((a, g) => a + g.gross, 0); advanceAt.set(p.id, first[0].issued_ms); if (to > 0) advance.set(p.id, { to, groups }); }
     if (own.some(i => i.phase !== 'advance')) { billed.add(p.id); of.set(p.id, merged); continue; }
-    if (own.length) { advanceAt.set(p.id, Math.max(...own.map(i => i.issued_ms))); docs.set(p.id, merged); }
     // Keine (vollständige) Rechnung: Einstellungen der Con
     const c = cfg.get(p.con), rates = c ? ratesOf(c) : null;
     if (rates?.length === 1) of.set(p.id, [{ rate: rates[0], gross: 0 }]);
@@ -160,22 +177,16 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
     for (const r of amounts.results) if (regs.has(r.id)) of.set(r.id, plan.reg?.id === r.id ? ownGroups(c, s, tmap, plan.reg, plan.reg.persons)
       : ownGroups(c, s, tmap, plan.agreed?.has(r.id) ? { ...r, agreed: plan.agreed.get(r.id)! } : r, (byR.get(r.id) || []).map(toIn)));
   }
-  // Eine Anzahlungsrechnung hat Vorrang vor allem, was vor ihr festgehalten wurde: Darauf stehen die Einstellungen von damals
+  // Eine Anzahlungsrechnung hat Vorrang vor allem, was vor ihr festgehalten wurde. Ist sie storniert, zählt das Geld weiter wie darauf (to), bis neu abgerechnet wird
   const fixed = new Map<string, TaxLayer[]>(), stored = new Map<string, TaxLayer[]>();
   for (const x of (await once('fixed', () => env.DB.prepare('SELECT id, layers FROM payment_tax_fixed').all<{ id: string; layers: string }>())).results) {
-    const every = parse<TaxLayer[]>(x.layers, []), list = billed.has(x.id) ? [] : every.filter(l => l.inv ? numbers.get(x.id)?.includes(l.inv) : l.until > (advanceAt.get(x.id) ?? 0)); stored.set(x.id, every);
+    const every = parse<TaxLayer[]>(x.layers, []), list = billed.has(x.id) ? [] : every.filter(l => !l.inv && !l.to && l.until > (advanceAt.get(x.id) ?? 0)), old = billed.has(x.id) || advance.has(x.id) ? undefined : every.find(l => l.to); stored.set(x.id, every);
+    if (old && of.has(x.id)) advance.set(x.id, { to: old.to!, groups: old.groups });
     if (list.length && of.has(x.id)) fixed.set(x.id, list);
   }
-  // Steht auf der Anzahlungsrechnung etwas anderes, als die Einstellungen ergäben (eigene Positionen, seither geänderte Buchung oder Steuer), zählt für das Geld bis dahin der Beleg
-  for (const [id, doc] of docs) {
-    const sum = doc.reduce((a, g) => a + g.gross, 0), at = advanceAt.get(id)!; // verglichen wird, was für dieses Geld sonst gälte: auch ein später festgehaltener Stand
-    if (sum && !sameSplit(groupsAt({ of, fixed }, id, at), doc, sum)) fixed.set(id, [{ until: at, groups: doc }, ...(fixed.get(id) || []).filter(l => !l.inv)]);
-  }
-  return { of, numbers, fixed, stored, billed, advanceAt };
+  return { of, numbers, fixed, advance, stored, billed, advanceAt };
 }
 
-/** Aufteilung, nach der das Geld bis zu diesem Zeitpunkt zählt, auch wenn danach schon einmal „nur neue“ gewählt wurde. */
-const groupsAt = (x: { of: Map<string, TaxGroup[]>; fixed: Map<string, TaxLayer[]> }, id: string, at: number) => x.fixed.get(id)?.find(l => at <= l.until)?.groups ?? x.of.get(id)!;
 const sumTax = (p: TaxPart[]) => p.reduce((a, x) => a + x.tax, 0);
 /** Vermerke schreiben. Nur die genannten Anmeldungen: Wer gerade eine Rechnung hat, behält seinen Vermerk; solange sie gilt, zählt sie. */
 const keepLayers = (env: Env, conId: string, rows: [string, TaxLayer[]][]) => rows.length ? [env.DB.prepare("INSERT INTO payment_tax_fixed (id, con_id, layers) SELECT json_extract(value, '$[0]'), ?1, json_extract(value, '$[1]') FROM json_each(?2) WHERE 1 ON CONFLICT(id) DO UPDATE SET layers = excluded.layers")
@@ -195,27 +206,18 @@ export async function taxChange(env: Env, conId: string, settings: string, now =
   const { flows, cons, past } = await moneyFlows(env), own = flows.filter(f => f.kind !== 'cost' && f.con === conId) as PayFlow[];
   if (!own.length) return null;
   const cache = new Map(), was = await taxGroups(env, own, cons, past, { cache }), will = row.old === row.next ? was : await taxGroups(env, own, cons.map(c => c.id === conId ? { ...c, tax: row.next } : c), past, { cache });
-  // „Alle“ hebt frühere Entscheidungen auf, nur Anzahlungsrechnungen gelten weiter: für das Geld, das beim Ausstellen da war
-  const onlyInv = new Map([...will.fixed].map(([id, l]) => [id, l.filter(x => x.inv)] as const).filter(([, l]) => l.length));
-  for (const id of was.numbers.keys()) if (!was.billed.has(id) && !onlyInv.has(id)) {
-    const at = was.advanceAt.get(id)!;
-    onlyInv.set(id, [{ until: at, groups: groupsAt(was, id, at), inv: was.numbers.get(id)!.at(-1)! }]);
-  }
-  const before = taxParts(own, was.of, was.fixed), all = taxParts(own, will.of, onlyInv), later = taxParts(own, will.of, will.fixed), plain = taxParts(own, will.of, new Map());
+  // „Alle“ hebt frühere Entscheidungen auf, nur Anzahlungsrechnungen gelten weiter. Eine stornierte zählt nicht mehr
+  const none: Split = { of: will.of, fixed: new Map(), advance: new Map([...will.advance].filter(([id]) => will.advanceAt.has(id))) };
+  const before = taxParts(own, was), all = taxParts(own, none), later = taxParts(own, will);
   const clear = (id: string) => !was.of.get(id)!.some(g => g.rate === 'offen'); // was ungeklärt war, bleibt nicht ungeklärt
   const same = (f: Flow, x: Map<Flow, TaxPart[]>) => JSON.stringify(x.get(f)) === JSON.stringify(before.get(f));
   const hit = own.filter(f => clear(f.id) && !same(f, all)), keep = new Set(own.filter(f => clear(f.id) && !same(f, later)).map(f => f.id));
-  const inv = new Set(own.filter(f => onlyInv.has(f.id) && !same(f, plain)).map(f => f.id)); // hier zählt die Anzahlungsrechnung statt der neuen Einstellung
   const put = (rows: [string, TaxLayer[]][]) => keepLayers(env, conId, rows), diff = new Map<string, number>();
   for (const f of hit) { const y = f.day.slice(0, 4); diff.set(y, (diff.get(y) || 0) + sumTax(all.get(f)!) - sumTax(before.get(f)!)); }
   return { years: [...diff].filter(([, v]) => v).sort(), count: new Set(hit.map(f => f.id)).size, sum: hit.reduce((a, f) => a + (f.kind === 'pay' ? f.amount : 0), 0),
     stmts: who => {
-      const byInv = [...onlyInv].filter(([id]) => inv.has(id)), old = (id: string) => was.stored.get(id) || []; // auch was gerade nicht gilt: Wird eine Rechnung storniert, zählt es wieder
-      if (who === 'all') return [env.DB.prepare('DELETE FROM payment_tax_fixed WHERE con_id = ?').bind(conId), ...put(byInv)];
-      if (who === 'auto') return put(byInv.map(([id, l]) => [id, [...old(id).filter(x => !x.inv || !l.some(y => y.inv === x.inv)), ...l]]));
-      // Geld unter einer Anzahlungsrechnung behält auch nach deren Storno die Steuer, die darauf steht
-      const paidUnder = (id: string): TaxLayer[] => { const at = was.billed.has(id) ? undefined : was.advanceAt.get(id); return at === undefined ? [] : [{ until: at, groups: groupsAt(was, id, at) }]; };
-      return put([...keep].map(id => [id, [...old(id), ...paidUnder(id), { until: now, groups: was.of.get(id)! }]]));
+      if (who === 'all') return [env.DB.prepare('DELETE FROM payment_tax_fixed WHERE con_id = ?').bind(conId)];
+      return who === 'auto' ? [] : put([...keep].map(id => [id, [...(was.stored.get(id) || []), { until: now, groups: was.of.get(id)! }]]));
     } };
 }
 
@@ -226,12 +228,15 @@ export async function taxChange(env: Env, conId: string, settings: string, now =
 export async function taxShift(env: Env, conId: string, before: string, drafts: Map<string, { advance: boolean; list: { groups: TaxGroup[]; margin?: { rate: number; cover: number } | null }[] }>): Promise<Map<string, [string, number][]>> {
   const { flows, cons, past } = await moneyFlows(env), own = flows.filter(f => f.kind !== 'cost' && f.con === conId && drafts.has(f.id)) as PayFlow[], out = new Map<string, [string, number][]>();
   if (!own.length) return out;
-  const { of, fixed } = await taxGroups(env, own, cons, past), next = new Map(of), left = new Map(fixed);
-  for (const [id, d] of drafts) { const doc = mergeInvoices(d.list); left.delete(id); if (!d.advance) next.set(id, doc); else if (of.has(id)) left.set(id, [{ until: Infinity, groups: doc }]); }
-  const was = taxParts(own, of, fixed), will = taxParts(own, next, left), years = new Map<string, Map<string, { diff: number; n: number }>>();
+  const was = await taxGroups(env, own, cons, past), next: Split = { of: new Map(was.of), fixed: new Map(was.fixed), advance: new Map(was.advance) };
+  for (const [id, d] of drafts) {
+    const doc = mergeInvoices(d.list); next.fixed.delete(id); // alles Festgehaltene liegt vor der neuen Rechnung
+    if (d.advance) next.advance.set(id, { to: doc.reduce((a, g) => a + g.gross, 0), groups: doc }); else { next.of.set(id, doc); if (d.list.length < 2) next.advance.delete(id); }
+  }
+  const old = taxParts(own, was), will = taxParts(own, next), years = new Map<string, Map<string, { diff: number; n: number }>>();
   for (const f of own) if (f.day < before) {
     const mine = years.get(f.id) || new Map<string, { diff: number; n: number }>(), y = f.day.slice(0, 4), v = mine.get(y) || { diff: 0, n: 0 }; years.set(f.id, mine);
-    v.diff += sumTax(will.get(f)!) - sumTax(was.get(f)!); v.n++; mine.set(y, v);
+    v.diff += sumTax(will.get(f)!) - sumTax(old.get(f)!); v.n++; mine.set(y, v);
   }
   for (const [id, mine] of years) { const list = [...mine].filter(([, v]) => Math.abs(v.diff) > v.n).map(([y, v]) => [y, v.diff] as [string, number]).sort(); if (list.length) out.set(id, list); }
   return out;
@@ -244,10 +249,11 @@ export async function taxShift(env: Env, conId: string, before: string, drafts: 
 export async function taxOnCancel(env: Env, conId: string, regId: string, number: string, now = Date.now()): Promise<D1PreparedStatement[]> {
   const { flows, cons, past } = await moneyFlows(env), own = flows.filter(f => f.kind !== 'cost' && f.id === regId) as PayFlow[];
   if (!own.length) return [];
-  const cache = new Map(), was = await taxGroups(env, own, cons, past, { cache }), next = await taxGroups(env, own, cons, past, { without: number, cache }), at = was.billed.has(regId) ? now : was.advanceAt.get(regId) ?? now, groups = groupsAt(was, regId, at);
-  const before = taxParts(own, was.of, was.fixed), after = taxParts(own, next.of, next.fixed);
+  const cache = new Map(), was = await taxGroups(env, own, cons, past, { cache }), next = await taxGroups(env, own, cons, past, { without: number, cache }), old = was.stored.get(regId) || [];
+  const before = taxParts(own, was), after = taxParts(own, next), a = was.billed.has(regId) ? undefined : was.advance.get(regId), groups = a?.groups ?? was.of.get(regId)!, at = was.advanceAt.get(regId) ?? 0;
   if (groups.some(g => g.rate === 'offen') || own.every(f => JSON.stringify(before.get(f)) === JSON.stringify(after.get(f)))) return [];
-  return keepLayers(env, conId, [[regId, [{ until: at, groups }, ...(was.stored.get(regId) || [])]]]);
+  // Anzahlung: Was vor ihr festgehalten wurde, betraf nur Geld, das sie abdeckt. Vollständige Rechnung: Sie ersetzt eine früher stornierte Anzahlung
+  return keepLayers(env, conId, [[regId, a ? [{ until: at, to: a.to, groups }, ...old.filter(l => !l.to && !l.inv && l.until > at)] : [{ until: now, groups }, ...old.filter(l => !l.to && !l.inv)]]]);
 }
 
 /** Con mit mehreren Steuersätzen (Übernachtung und Tagesgast oder nach Leistung)? Nur dann muss die Aufteilung einzelner Zahlungen festgehalten werden. */
@@ -260,6 +266,16 @@ async function splitsOf(env: Env, conId: string, regId: string | null) {
 }
 /** Aufteilung einer Anmeldung als JSON (null = ein Satz für alles oder nicht sicher zu bestimmen). */
 export async function taxSplitOf(env: Env, con: ConRow, regId: string) { const [x] = await splitsOf(env, con.id, regId); return x ? JSON.stringify(x[1]) : null; }
+/**
+ * Zurückgezahltes Geld wird als eigener Vorgang abgeschlossen: Steueranteile der Cent `from` bis `to` der Anmeldung, so wie sie eingingen. null: Eine Anzahlungsrechnung oder festgehaltene
+ * Steuer gibt es nicht, dann genügt die Aufteilung der ganzen Anmeldung.
+ */
+export async function taxOfPart(env: Env, con: ConRow, regId: string): Promise<((from: number, to: number) => TaxLayer[]) | null> {
+  const { flows, cons, past } = await moneyFlows(env), own = flows.filter(f => f.kind === 'pay' && f.id === regId) as PayFlow[]; if (!own.length) return null;
+  const x = await taxGroups(env, own, cons, past); if (x.of.get(regId)!.some(g => g.rate === 'offen') || (!x.fixed.has(regId) && !x.advance.has(regId))) return null;
+  const pieces = own.flatMap(f => piecesOf(f, x));
+  return (from, to) => [{ until: Number.MAX_SAFE_INTEGER, groups: between(pieces, from, to).map(({ rate, gross, tax }) => ({ rate, gross, tax })) }];
+}
 /** Vor dem Löschen von Anmeldungen: Aufteilung der Zahlungen festhalten. Klappt das nicht, wird trotzdem gelöscht (der Betrag steht dann als „offen“ da). */
 export async function rememberSplit(env: Env, con: Pick<ConRow, 'id' | 'slug'>, regId: string | null = null) {
   try {
@@ -279,7 +295,7 @@ export async function taxHold(env: Env, con: Pick<ConRow, 'id' | 'settings' | 't
   if (!r || (r.taxMode !== 'rate' && r.taxMode !== 'margin') || ratesOf({ mode: r.taxMode, rate: r.taxRate, night: r.nightRate, day: r.dayRate, split: r.split, margin: r.margin }).length < 2) return []; // ein Satz für alles: nichts zu verteilen
   const start = zonedMs(zonedParts(now, con.time_zone).date.slice(0, 8) + '01', '00:00', con.time_zone), { flows, cons, past } = await moneyFlows(env);
   const own = flows.filter(f => f.kind !== 'cost' && f.con === con.id && f.live && (!plan.reg || f.id === plan.reg.id)) as PayFlow[]; if (!own.some(f => f.ms < start)) return [];
-  const cache = new Map(), was = await taxGroups(env, own, cons, past, { cache }), next = await taxGroups(env, own, cons, past, { plan, cache }), before = taxParts(own, was.of, was.fixed), after = taxParts(own, next.of, next.fixed);
+  const cache = new Map(), was = await taxGroups(env, own, cons, past, { cache }), next = await taxGroups(env, own, cons, past, { plan, cache }), before = taxParts(own, was), after = taxParts(own, next);
   const hit = new Set(own.filter(f => f.ms < start && !was.of.get(f.id)!.some(g => g.rate === 'offen') && JSON.stringify(before.get(f)) !== JSON.stringify(after.get(f))).map(f => f.id));
   return keepLayers(env, con.id, [...hit].map(id => [id, [...(was.stored.get(id) || []), { until: start - 1, groups: was.of.get(id)! }]]));
 }
@@ -292,7 +308,7 @@ export const keptTax = async (env: Env, conId: string) => await env.DB.prepare(`
 export interface Entry { day: string; kind: Flow['kind']; con: string; ref: string; name: string; category: Category | null; rate: Rate; gross: number; net: number; tax: number; invoices: string[] }
 /** unbilled: Anmeldungen mit Zahlungen im Zeitraum, deren Steuer aus den Einstellungen kommt, weil es keine vollständige Rechnung gibt. */
 export async function entries(env: Env, from: string, to: string) {
-  const { flows, cons, past, currency } = await moneyFlows(env), { of, numbers, fixed, billed } = await taxGroups(env, flows, cons, past), parts = taxParts(flows, of, fixed), out: Entry[] = [], bare = new Set<string>(); let bareSum = 0;
+  const { flows, cons, past, currency } = await moneyFlows(env), tax = await taxGroups(env, flows, cons, past), { numbers, billed } = tax, parts = taxParts(flows, tax), out: Entry[] = [], bare = new Set<string>(); let bareSum = 0;
   for (const f of flows) {
     if (f.day < from || f.day > to) continue;
     const base = { day: f.day, kind: f.kind, con: f.conName, ref: f.ref, name: f.name };
@@ -376,9 +392,13 @@ export async function saveDatev(env: Env, b: Record<string, unknown>) {
   for (const [k, v] of Object.entries(obj(b.income)).slice(0, 20)) if (/^(ohne|offen|reise|(marge:)?\d{1,2}(\.\d{1,4})?)$/.test(k)) { const a = account(v, 'Teilnahmebeiträge'); if (a) income[k] = a; }
   for (const k of Object.keys(categories) as Category[]) { const a = account(obj(b.costs)[k], categories[k][0]); if (a) costs[k] = a; }
   const next: DatevCfg = { consultant, client, length, bank, income, costs };
+  if (bankTwice(next)) throw new ApiError(400, BANK_TWICE);
   await env.DB.prepare('INSERT INTO settings (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value').bind(KEY, JSON.stringify(next)).run();
   return json({ ok: true, datev: next });
 }
+/** Geld fließt vom Bankkonto auf ein anderes Konto: Steht dort zweimal dasselbe, wäre jede Buchung wirkungslos. Gleiche Konten für mehrere Einnahmen sind in Ordnung. */
+const BANK_TWICE = 'Das Bankkonto ist auch bei den Einnahmen oder Ausgaben eingetragen. Dort gehören andere Konten hin.';
+const bankTwice = (c: DatevCfg) => !!c.bank && [...Object.values(c.income), ...Object.values(c.costs)].includes(c.bank);
 export const rateKey = (r: Rate) => r === null ? 'ohne' : String(r);
 
 const FIELDS = ('Umsatz (ohne Soll/Haben-Kz);Soll/Haben-Kennzeichen;WKZ Umsatz;Kurs;Basis-Umsatz;WKZ Basis-Umsatz;Konto;Gegenkonto (ohne BU-Schlüssel);BU-Schlüssel;Belegdatum;Belegfeld 1;Belegfeld 2;Skonto;Buchungstext;Postensperre;Diverse Adressnummer;Geschäftspartnerbank;Sachverhalt;Zinssperre;Beleglink;'
@@ -424,6 +444,7 @@ export async function datevFile(env: Env, url: URL, lang: Lang) {
   const next = new Date(from + 'T12:00:00Z'); next.setUTCFullYear(next.getUTCFullYear() + 1);
   if (to >= next.toISOString().slice(0, 10)) throw new ApiError(400, 'Eine DATEV-Datei umfasst höchstens ein Geschäftsjahr.');
   if (!rows.length) throw new ApiError(404, 'In diesem Zeitraum gibt es keine Zahlungen.');
+  if (bankTwice(cfg)) throw new ApiError(409, BANK_TWICE);
   const missing = datevMissing(cfg, rows);
   if (missing.length) throw new ApiError(409, 'Es fehlen noch Angaben: ' + missing.map(m => t(m, lang)).join(', ') + '.');
   return new Response(cp1252(datevText(rows, cfg, from, to)), { headers: { 'content-type': 'text/csv; charset=windows-1252', 'content-disposition': 'attachment; filename="EXTF_Buchungsstapel_' + from + '_' + to + '.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); // i18n-ok: HTTP

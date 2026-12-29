@@ -26,7 +26,7 @@ const EN: Record<string, string> = {
   // Einladungen, Rundmail, Textbausteine
   'Einladungen in die Warteschlange': 'Invitations queued', 'Einladungen weiter verschickt': 'Sending of invitations continued', 'Einladungslink erzeugt': 'Invitation link created', 'Von Hand eingeladen': 'Invited manually',
   'Probemail an sich selbst': 'Test email to oneself', 'Rundmail weiter verschickt': 'Sending of newsletter continued', 'Rundmail verschickt': 'Newsletter sent',
-  'Hinweis zu Rechnungen und Steuern bestätigt': 'Notice on invoices and tax confirmed', 'Hinweis zu den Finanzfunktionen bestätigt': 'Notice on the finance features confirmed', 'Neue Steuer gilt auch für bisherige Zahlungen ohne Rechnung': 'New tax also applies to earlier payments without an invoice', 'Bisherige Zahlungen ohne Rechnung behalten ihre Steuer': 'Earlier payments without an invoice keep their tax',
+  'Hinweis zu Rechnungen und Steuern bestätigt': 'Notice on invoices and tax confirmed', 'Hinweis zu den Finanzfunktionen bestätigt': 'Notice on the finance features confirmed', 'Zahlung aus dem Kontoauszug übernommen': 'Payment taken from the bank statement', 'Neue Steuer gilt auch für bisherige Zahlungen ohne Rechnung': 'New tax also applies to earlier payments without an invoice', 'Bisherige Zahlungen ohne Rechnung behalten ihre Steuer': 'Earlier payments without an invoice keep their tax',
   'Textbaustein gelöscht': 'Text snippet deleted', 'Textbaustein gespeichert': 'Text snippet saved',
   // Pinnwand
   'Raumliste gespeichert': 'Room list saved', 'Tischliste gespeichert': 'Table list saved', 'Raumplan hochgeladen': 'Room plan uploaded', 'Raumplan gelöscht': 'Room plan deleted', 'Tische auf dem Raumplan platziert': 'Tables placed on the room plan', 'Raumskizze gespeichert': 'Room sketch saved',
@@ -57,6 +57,7 @@ const RULES: [RegExp, string][] = [
   [/^Fassung (\d+) des Hinweises, Version (\S+)$/, 'Text version $1 of the notice, app version $2'],
   [/^Neue Steuer gilt auch für bisherige Zahlungen ohne Rechnung \(Umsatzsteuer (.*)\)$/, 'New tax also applies to earlier payments without an invoice (VAT $1)'],
   [/^Anmeldung (\S*\d{4}(?: \(.*\))?) (geändert|gelöscht|bearbeitet)$/, 'Registration $1 @2'],
+  [/^Eingang: (.*) am (\d\d\.\d\d\.\d{4})$/, 'Received: $1 on $2'],
   [/^Mail an Anmeldung(.*)$/, 'Email to registration$1'],
   [/^Anmeldung (\S*\d{4}(?: \(.*\))?)$/, 'Registration $1'],
   [/^Zusage für (\d+) Anmeldung(?:en|\(en\))?$/, 'Confirmation for #1{registration|registrations}'],

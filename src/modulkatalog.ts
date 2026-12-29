@@ -59,7 +59,7 @@ export const MODULE_INFO: ModuleInfo[] = [
     desc: 'Anmeldung mit Übernachtung: Zimmerarten, Belegung, Zimmerwahl und Zimmerplan, auf Wunsch automatisch verteilt. Aus: Jeder kümmert sich selbst um die Übernachtung.' },
   { id: 'zahlung', area: 'Anmeldung', ic: '💶', title: 'Preise & Zahlung', needs: ['anmeldung'],
     short: 'Preise, Tarife, Zahlungswege, Storno',
-    desc: 'Preise je Nacht oder Tag, mit und ohne Verpflegung, Tarife (z. B. Kinder, Mitglieder), Zahlungsinfo mit Verwendungszweck und QR-Code, „bezahlt“ abhaken oder mit dem Kontoauszug abgleichen, Stornoregel und Zahlungserinnerung. Aus: Die Teilnahme ist kostenlos, das Konto für die Pinnwand kommt schon mit der Zusage.' },
+    desc: 'Preise je Nacht oder Tag, mit und ohne Verpflegung, Tarife (z. B. Kinder, Mitglieder), Zahlungsinfo mit Verwendungszweck und QR-Code, „bezahlt“ abhaken, Stornoregel und Zahlungserinnerung. Aus: Die Teilnahme ist kostenlos, das Konto für die Pinnwand kommt schon mit der Zusage.' },
   { id: 'konten', area: 'Anmeldung', ic: '🪪', title: 'Teilnehmer-Konten', needs: ['anmeldung', 'pinnwand'],
     short: 'Zugang zur Pinnwand per Link aus der Mail',
     desc: 'Wer bezahlt hat (ohne „Preise & Zahlung“ schon mit der Zusage), bekommt per Mail einen Link, der direkt an der Pinnwand anmeldet. Dann kann die Pinnwand nur für Angemeldete offen sein. Gilt für künftige Cons weiter.' },

@@ -3,6 +3,7 @@
 import { noticeTop } from './finanz-hinweis.js';
 import { T as say, tf as fill } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
+import { needField } from './pruefregeln.js';
 import { ico } from './symbole.js';
 /** USA, englisch: Die Umsatzsteuer heißt dort „sales tax“, nicht „VAT“. */
 const taxWord = s => landOf(window.CV_LAND).tax.addOn && window.CV?.lang === 'en' ? s.replace(/^VAT\b/, 'Sales tax').replace(/\bVAT\b/g, 'sales tax') : s; // i18n-ok: englisches Wort
@@ -141,8 +142,11 @@ export function guvSection(k) {
     b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range()); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
   }
   let datev = null; // Entwurf der DATEV-Angaben
+  /** Steht das Bankkonto auch bei Einnahmen oder Ausgaben, das Feld dort markieren (der Server prüft es auch). */
+  const bankTwice = () => { const bank = document.getElementById('dv-bank')?.value.trim(), f = bank && [...document.querySelectorAll('[id^=dv-e-],[id^=dv-a-]')].find(x => x.value.trim() === bank); if (f) needField(f, T('Das ist dein Bankkonto. Hier gehört ein anderes Konto hin.')); return !!f; }; // i18n-ok: Selektor
   async function saveDatev() { const r = await rootApi('admin/euer/datev', datev); data.datev = r.datev; datev = null; }
   async function datevFile(b) {
+    if (bankTwice()) return;
     b.disabled = true;
     try {
       if (datev) await saveDatev();
@@ -164,7 +168,7 @@ export function guvSection(k) {
       el('div', { class: 'dv-grid' }, rates.map(r => inp('e-' + r.replace(/[.:]/g, '-'), r === 'ohne' /* i18n-ok: Wert */ ? T('ohne Umsatzsteuer') : r === 'offen' /* i18n-ok: Wert */ ? T('Steuersatz ungeklärt') : r === 'reise' /* i18n-ok: Wert */ ? T('Reiseleistungen (Einkauf)') : marge(r) !== null ? tf('Marge mit {*} %', percent(marge(r))) : tf('mit {*} %', percent(r)), cur.income[r], (d, v) => { d.income[r] = v; }))),
       el('h4', { text: T('Konten für Ausgaben') }),
       el('div', { class: 'dv-grid' }, Object.entries(names).map(([c, n]) => inp('a-' + c, n, cur.costs[c], (d, v) => { d.costs[c] = v; }))),
-      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'dv-save', 'data-save': 'ja' /* i18n-ok: Wert */, onclick: async e => { const b = e.currentTarget; b.disabled = true; try { if (datev) await saveDatev(); toast(T('Gespeichert.')); } catch (x) { toast(x.message, 8000); } finally { b.disabled = false; } } }, T('Angaben speichern')),
+      el('div', { class: 'actions' }, el('button', { type: 'button', class: 'btn btn-soft', id: 'dv-save', 'data-save': 'ja' /* i18n-ok: Wert */, onclick: async e => { if (bankTwice()) return; const b = e.currentTarget; b.disabled = true; try { if (datev) await saveDatev(); toast(T('Gespeichert.')); } catch (x) { toast(x.message, 8000); } finally { b.disabled = false; } } }, T('Angaben speichern')),
         el('button', { type: 'button', class: 'btn btn-primary', id: 'dv-file', onclick: e => datevFile(e.currentTarget) }, T('DATEV-Datei herunterladen'))));
   }
   function exportCard() {

@@ -389,6 +389,7 @@ export function rechnungSection(k) {
       prior ? help(T('Schlussrechnung') + ' · ' + prior.number + ' · −' + money(prior.total, variant)) :
         chosen.partial > 0 && chosen.partial < chosen.amount ? field(T('Rechnungsart'), select([['regular', T('Rechnung')], ['advance', T('Anzahlungsrechnung') + ' · ' + money(chosen.partial, variant)]], extra.advance ? 'advance' : 'regular', v => { extra.advance = v === 'advance'; })) : null,
       field(T('Name des Empfängers'), who('name', { max: 120 })),
+      window.CV_LAND === 'DE' ? help(T('Geht die Rechnung an ein Unternehmen oder einen Verein? Dann trag den Namen bei „Firma / Verein“ ein. Nur so erkennt die App, ob eine E-Rechnung nötig sein kann.')) : null,
       field(T('Firma / Verein'), who('company', { max: 120 }), null, T('optional')),
       field(T('Anschrift des Empfängers'), who('address', { multi: true, rows: 3, max: 300, ph: T('Straße Nr.\nPLZ Ort\nLand') })),
       field(T('USt-IdNr. des Empfängers'), who('vatId', { max: 30 }), null, T('optional')),

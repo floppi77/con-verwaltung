@@ -113,10 +113,6 @@ Wer das alles nicht möchte, schaltet Tisch-Chat, Direktnachrichten und Flohmark
 
 **Aufbewahren:** [§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html), [§ 132 BAO](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10003940&Paragraf=132), [Art. 958f OR](https://www.fedlex.admin.ch/eli/cc/27/317_321_377/de), in Großbritannien [5](https://www.gov.uk/self-employed-records/how-long-to-keep-your-records) bis [6 Jahre](https://www.gov.uk/charge-reclaim-record-vat/keeping-vat-records), in den USA [3 bis 7 Jahre](https://www.irs.gov/businesses/small-businesses-self-employed/how-long-should-i-keep-records). Die App schlägt eine sichere Frist vor. Einnahmenüberschussrechnung und DATEV gibt es nur für Deutschland, überall sonst eine schlichte Übersicht über Einnahmen und Ausgaben.
 
-## Kontoauszug abgleichen
-
-Die App erkennt die Spalten vieler Banken selbst. Für Großbritannien und die USA kennt sie außer Bank of America und Monzo jetzt auch Barclays ([Aufbau](https://beancount.io/tools/csv-to-beancount/barclays)), Lloyds ([Aufbau](https://github.com/ggirtsou/lloyds)) und Chase ([Aufbau](https://beancount.io/tools/csv-to-beancount/chase)). Geprüft ist das mit nachgebauten Dateien, nicht mit echten Auszügen. Für Girokonten von Capital One fanden wir keine Beschreibung des Aufbaus. Gebucht wird nie etwas von selbst.
-
 ## Einladungen
 
 - USA: Werbliche Mails brauchen eine gültige Postanschrift und eine Abmeldemöglichkeit ([CAN-SPAM Act](https://www.law.cornell.edu/uscode/text/15/7704)). Ohne eingetragene Anschrift verschickt die App dort keine Einladungen.

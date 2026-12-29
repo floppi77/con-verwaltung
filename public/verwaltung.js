@@ -31,7 +31,6 @@ import { copyNotice, editBooking } from './verwaltung-buchung.js';
 import { refresher } from './neu-laden.js';
 import { fieldError, liveNumbers, markProblems, needField, regProblems } from './pruefregeln.js';
 import { accountIn, ibanText, withoutPayLines } from './konto.js';
-import { bankView } from './verwaltung-konto.js';
 import { OTHER_MAX, cardFills, discountOf, linkIn, paypalIn, paypalLink, waysOn, weroIn } from './zahlwege.js';
 import { MODULE_WORDS, wordsFor } from './suchwoerter.js';
 import { lawTag, rechtlichesSection } from './verwaltung-rechtliches.js';
@@ -239,10 +238,11 @@ function partialPayment(r) {
     el('button', { type: 'button', class: 'btn btn-soft btn-sm', onclick: () => {
       const paidAmount = parseEuro(amount.value);
       if (!paidAmount) return needField(amount, T('Betrag bitte wie „35,00“ eingeben.'));
+      if (!on.value) return needField(on, T('Bitte den Tag eintragen, an dem das Geld geflossen ist.')); // ein geleertes Feld heißt nicht „heute“
       // Ein Tippfehler im Jahr verschiebt die Zahlung in ein anderes Steuerjahr: nachfragen, wenn der Tag in einem früheren Jahr und vor der Anmeldung liegt
       const since = new Date(r.createdMs).toLocaleDateString('sv-SE', { timeZone: list?.timeZone }), de = d => new Date(d + 'T12:00:00Z').toLocaleDateString(window.CV?.locale || 'de-DE', { timeZone: 'UTC' }); // i18n-ok: Datumsform
-      if (on.value && on.value < since && on.value.slice(0, 4) < today.slice(0, 4) && !confirm(tf('Der Zahlungstag {*} liegt vor der Anmeldung vom {*}. Die Zahlung zählt dann im Jahr {*}. Stimmt das?', de(on.value), de(since), on.value.slice(0, 4)))) return on.focus();
-      act('orga/anmeldung/reg/' + r.id, { paid: true, paidAmount, ...(on.value && on.value !== today ? { paidOn: on.value } : {}), ...booking.values() }, T('Zahlung gespeichert.'));
+      if (on.value < since && on.value.slice(0, 4) < today.slice(0, 4) && !confirm(tf('Der Zahlungstag {*} liegt vor der Anmeldung vom {*}. Die Zahlung zählt dann im Jahr {*}. Stimmt das?', de(on.value), de(since), on.value.slice(0, 4)))) return on.focus();
+      act('orga/anmeldung/reg/' + r.id, { paid: true, paidAmount, ...(on.value !== today ? { paidOn: on.value } : {}), ...booking.values() }, T('Zahlung gespeichert.'));
     } }, T('Zahlung speichern')));
 }
 /** Frühester Tag für „Überwiesen am“: der erste Zahlungseingang (der Server prüft das noch einmal). */
@@ -262,7 +262,8 @@ function refundBox(r) {
         const v = amt.value.trim(), c = v ? parseEuro(v) : null;
         if (e.target.checked && v && (c === null || c === undefined)) { e.target.checked = false; needField(amt, T('Betrag bitte wie „35,00“ eingeben.')); return; }
         if (e.target.checked && c === 0) { e.target.checked = false; needField(amt, T('Eine Rückzahlung über 0 gibt es nicht. Behältst du den Beitrag, lass den Haken bei „Zurückgezahlt“ weg.')); return; }
-        act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c, ...(on.value && on.value !== today ? { refundedOn: on.value } : {}), ...booking.values() } : { refunded: false },
+        if (e.target.checked && !on.value) { e.target.checked = false; needField(on, T('Bitte den Tag eintragen, an dem das Geld geflossen ist.')); return; }
+        act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c, ...(on.value !== today ? { refundedOn: on.value } : {}), ...booking.values() } : { refunded: false },
           e.target.checked ? T('Rückzahlung vermerkt.') : T('Rückzahlung wieder offen.')).then(ok => { if (!ok) e.target.checked = done; }); } })));
 }
 
@@ -287,7 +288,8 @@ function overBox(r) {
     el('div', { class: 'cols' }, field(T('Zurückgezahlter Betrag'), amt), field(T('Überwiesen am'), on)),
     el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => {
       const c = parseEuro(amt.value); if (!c || c > r.over) { needField(amt, tf('Bitte einen Betrag bis {*} eingeben.', euroTxt(r.over))); return; }
-      act('orga/anmeldung/reg/' + r.id, { overRefund: c, ...(on.value && on.value !== today ? { refundedOn: on.value } : {}) }, T('Rückzahlung vermerkt.'));
+      if (!on.value) { needField(on, T('Bitte den Tag eintragen, an dem das Geld geflossen ist.')); return; }
+      act('orga/anmeldung/reg/' + r.id, { overRefund: c, ...(on.value !== today ? { refundedOn: on.value } : {}) }, T('Rückzahlung vermerkt.'));
     } }, T('Rückzahlung vermerken'))));
 }
 
@@ -933,7 +935,7 @@ const PURGE_FIX = [
 ];
 // Vorlage vor 0.65: [eckige Klammern], die die App jetzt aus den Einstellungen füllt (Daten in datenschutz-umstellung.js)
 import('./datenschutz-umstellung.js').then(m => { for (const f of m.UMSTELLUNG) PURGE_FIX.push(f); }).catch(() => {});
-const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && (!k || !(varInfo('seite', k)?.empty ?? true)) && (k !== 'Zahlungsdienste' || waysOn(draft, window.CV.currency).some(w => w !== 'transfer'))); // i18n-ok: Name eines Platzhalters
+const purgeFixes = v => PURGE_FIX.filter(([k, re]) => re.test(v) && (!k || k === '-' || !(varInfo('seite', k)?.empty ?? true)) && (k !== 'Zahlungsdienste' || waysOn(draft, window.CV.currency).some(w => w !== 'transfer'))); // i18n-ok: Name eines Platzhalters
 function applyPurgeFixes(t) {
   const fx = purgeFixes(t.value); let v = t.value;
   for (const [, re, rep] of fx) v = v.replace(re, rep);
@@ -958,12 +960,13 @@ function textBox(fields, label, key, o, note, extra, opt) {
     const p = off ? [] : problems('seite', [t.value], key), open = key === 'privacyText' && !off ? openBrackets(t.value) : 0;
     if (open) p.push(tf('Noch {*} in [eckigen Klammern] aus der Vorlage (im Feld farbig hinterlegt): bitte ausfüllen oder streichen.', open === 1 ? T('eine Stelle') : tf('{*} Stellen', open)));
     const fix = key === 'privacyText' && !off ? purgeFixes(t.value) : [];
-    const vars = fix.filter(f => f[0]), fresh = fix.length > vars.length; // ohne Platzhalter: neue Angaben, die der Text noch nicht nennt
+    const vars = fix.filter(f => f[0] && f[0] !== '-'), gone = fix.some(f => f[0] === '-'), fresh = fix.some(f => !f[0]); // '': neue Angaben, die der Text noch nicht nennt; '-': ein Satz, der nicht mehr stimmt
     if (fresh) p.push(T('Dein Text nennt noch nicht alles, was die App inzwischen speichert (z. B. Sicherungen, Papierkorb, Anmelde-Links). Mit „Text ergänzen“ setzt du die fehlenden Sätze ein. Bitte danach prüfen und speichern.'));
+    if (gone) p.push(T('Dein Text nennt noch den Abgleich mit dem Kontoauszug. Den gibt es nicht mehr. Der Knopf unten entfernt den Satz. Bitte danach prüfen und speichern.'));
     if (vars.length) p.push(tf('Platzhalter einsetzen? Mit Platzhaltern wie {{*}} passt die App den Text selbst an die Einstellungen an, z. B. Fristen, Abfragen und Mail-Anbieter.', (vars[0][0])));
     warn.hidden = !p.length; warn.replaceChildren(...[el('ul', null, p.map(x => el('li', { text: x }))),
       open ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => nextBracket(t) }, T('Zur nächsten offenen Stelle')) : null,
-      fix.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => applyPurgeFixes(t) }, fresh ? T('Text ergänzen') : T('Platzhalter einsetzen')) : null].filter(Boolean));
+      fix.length ? el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => applyPurgeFixes(t) }, fresh ? T('Text ergänzen') : vars.length ? T('Platzhalter einsetzen') : T('Satz entfernen')) : null].filter(Boolean));
   };
   fields.push({ key: 'seite:' + key, label: { infoText: T('Infotext'), privacyText: T('Datenschutz'), paymentText: T('Zahlungsinfo') }[key], field: t });
   setTimeout(check);
@@ -1078,7 +1081,7 @@ const canPay = s => !!(s.paymentText || (s.payTransfer !== false && (s.payIban |
 /** Verwendungszweck: Anfang nach Wahl, dahinter setzt die App immer die Nummer der Anmeldung, auf Wunsch auch den Namen. */
 function refBox() {
   const clean = v => v.toUpperCase().replace(/[^A-Z0-9-]/g, ''), was = JSON.parse(saved).refPrefix || '', sent = (data.counts || {}).confirmed > 0, uk = LAND[landCode(window.CV_LAND)].pay === 'uk';
-  const out = el('b', { translate: 'no' }), old = el('p', { class: 'note warn', role: 'status', text: tf('In schon verschickten E-Mails steht noch „{*}“. Zahlungen damit erkennt der Kontoabgleich nicht mehr an der Nummer.', was) });
+  const out = el('b', { translate: 'no' }), old = el('p', { class: 'note warn', role: 'status', text: tf('In schon verschickten E-Mails steht noch „{*}“. Achte beim Eintragen der Zahlungen auf beide Nummern.', was) });
   const draw = () => { const no = (draft.refPrefix ? draft.refPrefix + '-' : '') + '0042', full = no + (draft.refName === true ? ' Anna ' + T('Beispiel') : ''); // i18n-ok: Beispielname
     out.textContent = uk && full.length > 18 ? no : full; old.hidden = !(was && sent && was !== draft.refPrefix); };
   const i = text(() => draft.refPrefix, v => { draft.refPrefix = clean(v); draw(); }, { max: 10, ph: T('z. B. SPIEL27'), rule: 'refPrefix' }); i.addEventListener('blur', () => { i.value = draft.refPrefix; });
@@ -1484,8 +1487,6 @@ async function act(path, body, ok) {
   } catch (e) { toast(e.message, 6000); return null; }
 }
 
-const bank = bankView({ el, api, toast, help, euroTxt, fmtDate, fullName: p => fullName(p), rerender: () => render(), reload: () => loadList(true), list: () => list,
-  prefix: () => (data.settings.refPrefix || ''), demo: () => !!data.demo, accounts: () => mods().konten && mods().pinnwand });
 /** Anmeldungen über 0, für deren Teilnahmeart inzwischen ein Preis eingetragen ist: nachrechnen oder bewusst bei 0 lassen (nur Admins). */
 function unpricedBox() {
   const u = list.unpriced || []; if (!u.length || !payOn() || !isAdmin) return null;
@@ -1502,7 +1503,6 @@ function unpricedBox() {
 }
 function secRegs() {
   if (!list) return loading();
-  if (bank.isOpen() && payOn() && isAdmin) return bank.view();
   const S = list.summary, regs = list.registrations;
   const q = regQuery.trim().toLowerCase();
   const filters = [
@@ -1577,8 +1577,7 @@ function secRegs() {
         S.meals.total ? tile(T('Essen'), String(S.meals.total), tf('veg. {*} · vegan {*}', S.meals.veg, S.meals.vegan)) : null,
         payOn() ? tile(T('Bezahlt'), euroTxt(S.money.paid), tf('von {*}', euroTxt(S.money.due)) + (S.money.openCount ? tf(' · {*} offen', S.money.openCount) : '')) : null)),
     el('div', { class: 'reg-tools' }, search,
-      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'reg-reload', onclick: reloadList }, T('Neu laden')),
-      payOn() && isAdmin && regs.length ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'reg-bank', onclick: () => { bank.open(); scrollTo(0, 0); } }, T('Kontoauszug abgleichen')) : null),
+      el('button', { class: 'btn btn-ghost btn-sm', type: 'button', id: 'reg-reload', onclick: reloadList }, T('Neu laden'))),
     el('div', { class: 'fchips reg-filter' + (more ? ' more' : ''), role: 'group', 'aria-label': T('Liste filtern') }, el('span', { class: 'kl-h', text: T('Anmeldungen:') }), main, el('button', { type: 'button', class: 'fchip fmore', id: 'reg-more', 'aria-expanded': String(more), onclick: () => { moreFilters = !more; if (more && EXTRA.includes(regFilter)) regFilter = 'active'; render(); } }, more ? T('Weniger Filter') : T('Mehr Filter')), extra),
     el('div', { class: 'list-top' },
       el('h3', { id: 'reg-list-title', tabindex: '-1' }, base !== 'active' ? f[1] + (base === 'trash' ? '' : ': ') : null, base === 'trash' ? null : tf('{*} in {*}', pers(nPers), pluralT(shown.length, 'Anmeldung', 'Anmeldungen'))),

@@ -31,9 +31,9 @@ import { payWays } from '../../zahlwege';
 import { addedTax, basePersonCost, mealRule, personCost } from '../anmeldung/registration';
 import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, coverOf, marginIn, ratedLines, ratesIn, sharesFor, splitIn, spread, travelOf } from './leistung';
 import { slipOf } from './zahlteil';
-import { eInvoiceHint } from './erechnung';
+import { eInvoiceHint, toBusiness } from './erechnung';
 import pkg from '../../../package.json';
-import { unprintable, withoutPictures } from '../../pdf';
+import { shows, unprintable } from '../../pdf';
 import { isDemo } from '../../demo/demo-basis';
 import { marginCsv, marginFile } from '../../finanzamt';
 import { marginView } from '../../marge';
@@ -110,7 +110,7 @@ function marginNote(v: Variant, mixed: boolean) {
   const own = land() === 'AT' ? 'Reiseleistungen/Sonderregelung' : 'Sonderregelung für Reisebüros';
   return v === 'de' ? (mixed ? 'Für die Positionen ohne Steuerangabe gilt: ' : '') + own : (mixed ? 'For items without tax: ' : '') + 'Margin scheme – Travel agents (' + own + ')';
 }
-const issuerReady = (i: IssuerCfg) => !!(i.name.trim() && i.address.trim());
+const issuerReady = (i: IssuerCfg) => shows(i.name) && shows(i.address);
 
 export { cleanAccountNo, cleanRouting, cleanSortCode };
 /** Britische VAT gibt es nur mit Land Großbritannien – oder wenn noch kein Land gewählt ist (so galt es vor dieser Einstellung). */
@@ -122,7 +122,7 @@ const ukVat = (variant: Variant) => variant === 'en-GB' && (land() === 'GB' || !
  */
 function needIssuerNo(variant: Variant, cfg: InvoiceCfg, i: IssuerCfg, amount: number) {
   const c = land(), rate = cfg.taxMode !== 'none', vat = i.vatId.trim();
-  if (c === 'DE' && (variant === 'de' || landChosen()) && !i.taxNo.trim() && !vat) throw new ApiError(400, 'Für Rechnungen aus Deutschland verlangt die App die Steuernummer oder USt-IdNr. des Ausstellers. Bitte trag sie oben beim Aussteller ein.');
+  if (c === 'DE' && (variant === 'de' || landChosen()) && !shows(i.taxNo) && !vat) throw new ApiError(400, 'Für Rechnungen aus Deutschland verlangt die App die Steuernummer oder USt-IdNr. des Ausstellers. Bitte trag sie oben beim Aussteller ein.');
   if (c === 'AT' && rate && !vat && amount > 40000) throw new ApiError(400, 'Rechnungen über 400 € mit Umsatzsteuer brauchen in Österreich die UID-Nummer des Ausstellers. Bitte trag sie oben beim Aussteller ein.');
   if (c === 'CH' && rate && !vat) throw new ApiError(400, 'Mehrwertsteuer darf nur ausweisen, wer im Register der Steuerpflichtigen eingetragen ist. Bitte die MWST-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
   if (c === 'GB' && landChosen() && rate && !vat) throw new ApiError(400, 'VAT darf nur ausweisen, wer dafür registriert ist. Bitte die VAT-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
@@ -137,11 +137,11 @@ function noForbiddenTax(cfg: InvoiceCfg, status = '') {
 }
 /** Deutschland und Österreich: Eine Rechnung ohne Umsatzsteuer nennt den Grund (§ 14 Abs. 4 Nr. 8 UStG, § 11 Abs. 1 UStG 1994). In Deutschland gilt das auch für kleine Beträge (§ 33 UStDV). */
 const mustSayWhy = (v: Variant) => (land() === 'DE' && (v === 'de' || landChosen())) || land() === 'AT';
-const noReason = (cfg: InvoiceCfg) => cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim();
+const noReason = (cfg: InvoiceCfg) => cfg.taxMode === 'none' && cfg.basis !== 'small' && !shows(cfg.taxNote);
 function needReason(cfg: InvoiceCfg, s: Pick<Snapshot, 'variant' | 'groups'>) {
   if (!mustSayWhy(s.variant)) return;
   if (noReason(cfg)) throw new ApiError(409, 'Auf der Rechnung fehlt der Grund, warum sie keine Umsatzsteuer enthält. Bitte wähl ihn in den Rechnungseinstellungen bei „Steuerbefreiung“ oder trag ihn als Hinweis zur Steuer ein.');
-  if (s.groups?.some(g => g.rate === 0) && !cfg.zeroNote?.trim()) throw new ApiError(409, 'Eine Position steht mit 0 % auf der Rechnung, der Grund dafür fehlt. Bitte trag ihn in den Rechnungseinstellungen bei „Grund für 0 %“ ein.');
+  if (s.groups?.some(g => g.rate === 0) && !shows(cfg.zeroNote)) throw new ApiError(409, 'Eine Position steht mit 0 % auf der Rechnung, der Grund dafür fehlt. Bitte trag ihn in den Rechnungseinstellungen bei „Grund für 0 %“ ein.');
 }
 /** Steht irgendwo 0 %? Dann gehört der Grund auf die Rechnung (§ 14 Abs. 4 Nr. 8 UStG, § 11 Abs. 1 UStG 1994, Art. 226 Nr. 11 MwStSystRL). In den USA steht die Steuer nicht im Preis. */
 const needsZeroNote = (c: InvoiceCfg) => land() !== 'US' && (c.taxMode === 'rate' || isMargin(c)) && ratesIn(ratesFor(c)).includes(0);
@@ -152,7 +152,7 @@ export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: Issue
   const w: string[] = [];
   if (taxClash(cfg, status)) w.push('Unter „Land & Recht“ steht, dass du keine Umsatzsteuer ausweist, hier ist aber eine Steuer eingestellt. Ein falscher Steuerausweis kann eine Steuerschuld auslösen. Bis das geklärt ist, entsteht keine Rechnung.');
   if (status === 'regel' && cfg.taxMode === 'none') w.push('Unter „Land & Recht“ steht, dass du Umsatzsteuer ausweist, hier ist aber „Ohne Umsatzsteuer“ eingestellt. Bitte klär das vor der nächsten Rechnung.');
-  if (needsZeroNote(cfg) && !cfg.zeroNote?.trim()) w.push(mustSayWhy(variant) ? 'Eine Leistung steht mit 0 % auf der Rechnung. Dann gehört der Grund dazu, zum Beispiel die Steuerbefreiung oder „durchlaufender Posten“. Bitte trag ihn unter „Steuer“ ein. Vorher entsteht keine Rechnung.' : 'Eine Leistung steht mit 0 % auf der Rechnung. Dann gehört der Grund dazu, zum Beispiel die Steuerbefreiung oder „durchlaufender Posten“. Bitte trag ihn unter „Steuer“ ein.');
+  if (needsZeroNote(cfg) && !shows(cfg.zeroNote)) w.push(mustSayWhy(variant) ? 'Eine Leistung steht mit 0 % auf der Rechnung. Dann gehört der Grund dazu, zum Beispiel die Steuerbefreiung oder „durchlaufender Posten“. Bitte trag ihn unter „Steuer“ ein. Vorher entsteht keine Rechnung.' : 'Eine Leistung steht mit 0 % auf der Rechnung. Dann gehört der Grund dazu, zum Beispiel die Steuerbefreiung oder „durchlaufender Posten“. Bitte trag ihn unter „Steuer“ ein.');
   if (mustSayWhy(variant) && noReason(cfg)) w.push('Bitte den Grund für die Steuerbefreiung angeben, er gehört auf die Rechnung. Gemeinnützigkeit allein genügt nicht. Vorher entsteht keine Rechnung.');
   if (isMargin(cfg) && !cfg.margin!.stay && !Object.values(cfg.margin!.types || {}).some(Boolean)) w.push('Es fehlen die Einkaufskosten für die Übernachtung. Ohne sie zählt der ganze Preis als Marge.');
   if (land() === 'AT' && cfg.taxMode !== 'none' && !issuer.vatId.trim()) w.push('Mit Umsatzsteuer gehört in Österreich die UID-Nummer des Ausstellers auf die Rechnung, spätestens über 400 €. Bitte beim Aussteller eintragen.');
@@ -330,9 +330,9 @@ export function lineText(label: string, v: Variant): string {
 }
 const cleanRecipient = (b: Record<string, unknown>): Recipient => {
   const r = { name: oneLine(b.name, 120, 'den Namen'), company: oneLine(b.company, 120, 'die Firma'), address: multiline(b.address, 300), vatId: oneLine(b.vatId, 30, 'die USt-IdNr.'), reference: oneLine(b.reference, 60, 'die Referenz') };
-  // Emojis druckt das PDF nicht: Ein Name nur aus Emojis stünde dort leer
-  if (!withoutPictures(r.name) && !withoutPictures(r.company)) throw new ApiError(400, 'Bitte einen Namen oder eine Firma für den Empfänger eintragen.');
-  if (!withoutPictures(r.address)) throw new ApiError(400, 'Bitte die Anschrift des Empfängers eintragen.');
+  // Emojis und unsichtbare Zeichen druckt das PDF nicht: Ein Name nur daraus stünde dort leer
+  if (!shows(r.name) && !shows(r.company)) throw new ApiError(400, 'Bitte einen Namen oder eine Firma für den Empfänger eintragen.');
+  if (!shows(r.address)) throw new ApiError(400, 'Bitte die Anschrift des Empfängers eintragen.');
   return r;
 };
 const sign = (n: number) => -n;
@@ -412,7 +412,7 @@ async function prepareInvoices(env: Env, con: ConRow, list: InvoiceInput[]): Pro
   });
   // Die Steuer dieser Rechnung gilt auch für Geld, das schon da ist. Weicht sie von der bisherigen Auswertung ab, ändern sich vielleicht gemeldete Zeiträume: vorher sagen.
   const own = new Set(list.filter(o => Array.isArray(o.items) && o.items.length).map(o => o.registrationId)), look: Parameters<typeof taxShift>[3] = new Map();
-  for (const d of drafts) if (!(d instanceof ApiError) && (own.has(d.registrationId) || kept.results.some(k => k.id === d.registrationId)))
+  for (const d of drafts) if (!(d instanceof ApiError) && (d.prior || own.has(d.registrationId) || kept.results.some(k => k.id === d.registrationId)))
     look.set(d.registrationId, { advance: d.snap.phase === 'advance', list: [...(d.prior ? [d.prior] : []), d.snap].map(x => ({ groups: x.groups || [], margin: x.margin })) });
   const shift = look.size ? await taxShift(env, con.id, zonedParts(Date.now(), con.time_zone).date.slice(0, 8) + '01', look) : new Map<string, [string, number][]>();
   for (const d of drafts) {
@@ -440,7 +440,7 @@ export function reviewOf(d: InvoiceDraft): { flags: Flag[]; look: boolean } {
   if (s.groups?.some(g => g.rate === 0)) flags.push('zero');
   if (s.phase === 'regular' && s.lines.some(l => l.total < 0)) flags.push('discount');
   if (s.phase === 'advance' || s.phase === 'final') flags.push(s.phase);
-  if (s.recipient.company.trim() || s.recipient.vatId.trim()) flags.push('company');
+  if (toBusiness(s.recipient)) flags.push('company');
   return { flags, look: d.hints.length > 0 || flags.some(f => f === 'fixed' || f === 'prices' || f === 'over') };
 }
 /** Prüfliste vor dem Erstellen: je Anmeldung Betrag, Steuer, Empfänger und Auffälliges. Schreibt nichts und vergibt keine Nummer. */
@@ -539,12 +539,12 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     gbp: ukVat(variant) && taxable && currency() !== 'GBP' && cfg.gbpRate ? { rate: cfg.gbpRate, source: cfg.rateSource!, date: cfg.rateDate!, amount: Math.round(tax*cfg.gbpRate) } : undefined,
     issuer: pickIssuer(issuer), recipient, lines, taxMode: taxable && (!travel || groups.some(g => g.rate !== null)) ? 'rate' : 'none', taxRate: cfg.taxRate, ...(travel ? { margin: { rate: cfg.margin!.rate, cover } } : {}),
     taxNote: travel ? marginNote(variant, groups.some(g => g.rate !== null)) : taxable ? '' : cfg.basis === 'small' ? (de ? rules().tax.smallNote : rules().tax.smallNoteEn) : cfg.taxNote,
-    gross, net: gross-tax, tax, paid, ...(groups.some(g => g.rate === 0) && cfg.zeroNote?.trim() && land() !== 'US' ? { zeroNote: cfg.zeroNote.trim() } : {}), intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}), ...(d.ways ? { ways: d.ways } : {}) };
+    gross, net: gross-tax, tax, paid, ...(groups.some(g => g.rate === 0) && shows(cfg.zeroNote) && land() !== 'US' ? { zeroNote: cfg.zeroNote!.trim() } : {}), intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}), ...(d.ways ? { ways: d.ways } : {}) };
   // Eigene Positionen: Sätze, die in den Einstellungen nicht vorkommen, und 0 % ohne Begründung verdienen einen zweiten Blick
   const odd = own && taxable ? own.filter(l => l.rate != null && l.rate !== 0 && !ratesIn(rates).includes(l.rate)) : [];
   const hints = [eInvoiceHint(snap as unknown as Snapshot),
     odd.length ? 'Eine Position hat einen Steuersatz, den es in den Rechnungseinstellungen dieser Con nicht gibt. Bitte prüf, ob er stimmt.' : '',
-    land() !== 'US' && groups.some(g => g.rate === 0) && !cfg.zeroNote?.trim() && !needsZeroNote(cfg) ? 'Eine Position steht mit 0 % auf der Rechnung, der Grund dafür fehlt. Er gehört dazu, zum Beispiel die Steuerbefreiung. Trag ihn in den Rechnungseinstellungen unter „Steuer“ ein.' : '',
+    land() !== 'US' && groups.some(g => g.rate === 0) && !shows(cfg.zeroNote) && !needsZeroNote(cfg) ? 'Eine Position steht mit 0 % auf der Rechnung, der Grund dafür fehlt. Er gehört dazu, zum Beispiel die Steuerbefreiung. Trag ihn in den Rechnungseinstellungen unter „Steuer“ ein.' : '',
     unprintable(lines.map(l => l.desc).join(' ')).length ? 'In den Positionen stehen Schriftzeichen, die das PDF nicht darstellen kann. Dort erscheinen Fragezeichen.' : '',
   ].filter(Boolean); // nur für diese Rechnung, der Rest gilt für alle
   return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, hints, warnings: [...invoiceWarnings(variant, cfg, issuer, status), ...hints], account: accountHint(issuer, !!d.ways || (!!paid && paid.amount >= gross)) };

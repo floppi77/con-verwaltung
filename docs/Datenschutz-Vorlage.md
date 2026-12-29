@@ -91,7 +91,7 @@ Darüber hinaus geben wir deine Daten nicht weiter und verkaufen sie nicht.
 - Sensible Angaben – Allergien und Unverträglichkeiten, Ernährungsform, Rauchen, Hinweise aus Essensabfragen, deine Bemerkung an die Orga, Geschlecht, „unter 18“ mit Aufsichtsperson, Zimmerwunsch{Tarif sensibel} – löschen wir {Löschung sensible Daten}; die Con endet am {Enddatum}, danach braucht sie niemand mehr.
 - Private Nachrichten auf der Pinnwand (Tisch-Chat, Direktnachrichten, Flohmarkt-Nachrichten) und Push-Abos löschen wir {Löschung Nachrichten}.
 - Die übrigen Anmeldedaten löschen wir {Löschung Anmeldedaten}.
-- Zahlungsunterlagen (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend]. Zahlungseingänge gleicht die Orga auf ihrem eigenen Gerät mit dem Kontoauszug ab; der Auszug selbst wird nicht in der App gespeichert, nur Betrag, Tag und ein Prüfwert der Zeile.
+- Zahlungsunterlagen (Name, Betrag, Verwendungszweck, Zahlungsdatum) bewahren wir auf, solange das Gesetz es verlangt [z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend].
 - {Aufbewahrung Rechnungen}
 - Für Einladungen behalten wir deinen Namen und deine E-Mail-Adresse, wenn du eingewilligt hast, bis du die Einwilligung widerrufst – auch dann, wenn die Con selbst gelöscht wird.
 - Pinnwand-Daten sind eine Woche nach der Con nur noch für den Admin sichtbar (Archiv) und werden {Löschung Pinnwand} gelöscht.{Löschung Archiv}

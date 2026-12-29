@@ -96,10 +96,10 @@ export function conProblems(d) {
 }
 
 /* ---------- Anzeige ---------- */
-/** Meldung unter dem Feld zeigen oder wegnehmen (text leer). Steht das Feld in keiner .f-Gruppe, wird es nur rot markiert. */
+/** Meldung unter dem Feld zeigen oder wegnehmen (text leer). Steht das Feld in keiner Gruppe (.f oder .dv-f), wird es nur rot markiert. */
 function mark(field, text) {
   const input = field.matches('input,textarea,select') ? field : field.querySelector('input,textarea,select') || field;
-  const own = field.classList.contains('err-box'), box = own ? field : field.closest('.f'); // err-box: Gruppe aus mehreren Eingaben, Meldung am Ende darin
+  const own = field.classList.contains('err-box'), box = own ? field : field.closest('.f,.dv-f'); // err-box: Gruppe aus mehreren Eingaben, Meldung am Ende darin
   let row = field; while (!own && box && row.parentElement !== box) row = row.parentElement;
   let m = box && [...box.children].find(x => x.classList.contains('f-err') && x.ruleOf === field);
   if (!text) { if (field.classList.contains('has-err')) { field.classList.remove('has-err'); if (!own) input.removeAttribute('aria-invalid'); input.removeAttribute('aria-describedby'); } if (m) m.remove(); return; }

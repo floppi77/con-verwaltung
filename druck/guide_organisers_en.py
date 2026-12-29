@@ -211,7 +211,7 @@ def build():
         'the list.',
         'Everyone enters first and last names; the board shows “Anna Al.” (if two match “Anna Alb.”), nickname '
         'optionally in brackets. Or under <b>People &amp; PINs</b> “nicknames only”. Then the nickname is the name.',
-        'Tick off <b>payments</b> one by one or match them with your <b>bank statement</b> (CSV) under <b>Participants › Registrations</b>. Registrations deleted by mistake stay in the <b>bin</b> for 30 days.',
+        'Enter <b>payments</b> on the registration under <b>Participants › Registrations</b>, with the amount and the day received. Instalments and refunds work too. Registrations deleted by mistake stay in the <b>bin</b> for 30 days.',
         'Tick <b>Helper, free of charge</b> per person (also when inviting); tick off <b>arrival</b>.',
         'If the admin has switched on the <b>Invoices</b> module, under <b>Registration › Invoices</b> an admin enters the issuer (club/company, tax number, bank account) and the tax type. Then choose a registration, check the draft with “Preview invoice (PDF)”, then select <b>“Create invoice”</b>. You can view it, print it or email it with the PDF. On confirmation or payment the app can also prepare invoices for you to approve. For an advance invoice, record the total received so far on the registration first. The final invoice deducts the advance.',
         'For the <b>rooms</b>, overnight guests state their gender and optionally whether they smoke. This is about protecting non-smokers, as clothes smell in the room too (you offer “diverse” under '

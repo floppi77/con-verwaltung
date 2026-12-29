@@ -91,7 +91,7 @@ Beyond this we do not pass on your data and do not sell it.
 - Sensitive information – allergies and intolerances, diet, smoking, remarks from meal polls, your note to the organisers, gender, “under 18” with supervising person, room wish{Tarif sensibel} – is deleted {Löschung sensible Daten}; the con ends on {Enddatum}, after that nobody needs it any more.
 - Private messages on the board (table chat, direct messages, flea market messages) and push subscriptions are deleted {Löschung Nachrichten}.
 - The remaining registration data is deleted {Löschung Anmeldedaten}.
-- Payment records (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you]. The organisers match incoming payments with their bank statement on their own device; the statement itself is not stored in the app, only the amount, the day and a check value of the line.
+- Payment records (name, amount, payment reference, payment date) are kept as long as the law requires [e.g. up to 10 years under § 147 of the German Fiscal Code (AO) – only if this applies to you].
 - {Aufbewahrung Rechnungen}
 - For invitations we keep your name and email address, if you have agreed, until you withdraw your consent – even if the con itself is deleted.
 - Board data is only visible to the admin one week after the con (archive) and is deleted {Löschung Pinnwand}.{Löschung Archiv}

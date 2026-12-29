@@ -132,12 +132,6 @@ test('Ersetzter Anmelde-Link: Rückfrage nennt den nächsten Schritt und führt 
   await expect(p.locator('#devicemodal')).toBeVisible(); await expect(p.locator('#acct-forgot')).toBeVisible(); await clean(p);
 });
 
-test('Kontoauszug abgleichen: Beispiel einlesen, Zahlungen eintragen', async ({ open }) => {
-  const p = await open('admin', V + '#anmeldungen'); await p.locator('#reg-bank').click();
-  const [d] = await Promise.all([p.waitForEvent('download'), p.locator('button', { hasText: 'Beispiel-Auszug' }).click()]);
-  await p.locator('input[type=file]').first().setInputFiles(await d.path()); await expect(p.locator('.bank-row, .bank-t').first()).toBeVisible(); await clean(p);
-});
-
 test('Datenauskunft: selbst anfordern, sie geht nur an die eigene Adresse', async ({ open }) => {
   const name = id(), mail = name.toLowerCase() + '@example.org', f = await api(C + 'anmeldung'), day = f.days[0];
   const reg = await api(C + 'anmeldung', { email: mail, inviteOk: false, payWay: 'transfer', persons: [{ firstName: 'Dora', lastName: name, stay: 'day', days: [day], mealAnswers: jaZuAllem(f) }] });
@@ -501,7 +495,7 @@ test('„Tisch eröffnen“ passt in jeder Handybreite in den Knopf', async ({ o
 
 test('„Springe zu …“ findet deutsche und englische Wörter, egal in welcher Sprache die Seite steht', async ({ open }) => {
   const W = { aussehen: 'Farben Farbe Design Farbschema color colours branding', con: 'Adresse Uhrzeit Zeitzone address venue timezone', module: 'Funktionen features', texte: 'Datenschutz privacy', zahlung: 'IBAN Überweisung Verwendungszweck PayPal bank+transfer payment+reference', anmeldung: 'Frist Kinder Stornofrist deadline minors',
-    zimmer: 'Unterkunft Betten accommodation beds', essen: 'Tarif Preise fees discount', anmeldungen: 'Kontoabgleich Rückzahlung Papierkorb bank+statement refund participants', ankunft: 'einchecken check-in', export: 'Namensschilder badges', kueche: 'Allergien allergies', kochen: 'Einkaufsliste groceries',
+    zimmer: 'Unterkunft Betten accommodation beds', essen: 'Tarif Preise fees discount', anmeldungen: 'Teilnehmende Rückzahlung Papierkorb bank+transfer refund participants', ankunft: 'einchecken check-in', export: 'Namensschilder badges', kueche: 'Allergien allergies', kochen: 'Einkaufsliste groceries',
     raeume: 'Raumplan Karte floor+plan map', infos: 'Nachricht announcement', programm: 'Turnier program tournament', druck: 'Tischaufsteller poster', orgalinks: 'Helfer organizers volunteers', datenschutz: 'DSGVO erase', ausgaben: 'Gewinn profit', rechnung: 'Quittung receipt', spiele: 'Flohmarkt marketplace', protokoll: 'Protokoll audit', historie: 'rückgängig undo' };
   for (const lang of ['de', 'en']) {
     const p = await open('admin', V, { lang }); await expect(p.locator('#vw-jump')).toBeVisible();

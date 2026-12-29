@@ -1,8 +1,7 @@
-// Zweifelhafte Fälle beim Geld: Kontoauszug mit Storno-, widersprüchlichen und abgebrochenen Zeilen, Rückzahlung über 0,
+// Zweifelhafte Fälle beim Geld: Rückzahlung über 0,
 // auffällig hohe Umsatzsteuer bei einer Ausgabe und Rechnung mit Schriftzeichen, die das PDF nicht darstellen kann.
 import { admin, api, expect, inspect, test } from './umgebung.mjs';
 const TAG = off => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
-const DE = iso => iso.split('-').reverse().join('.');
 const clean = async p => expect(await p.evaluate(inspect)).toEqual({ text: [], wide: 0, out: [], zoom: [] });
 const shot = async (p, info, name) => { if (process.env.CV_SHOTS) await p.screenshot({ path: process.env.CV_SHOTS + '/kz-' + name + '-' + info.project.name + '.png', fullPage: true }); };
 
@@ -24,38 +23,6 @@ async function setup(people, modules) {
 }
 /** Alle schreibenden Anfragen der Seite an die Anmeldungen. */
 const posts = p => { const out = []; p.on('request', r => { if (r.method() === 'POST' && r.url().includes('/orga/anmeldung/')) out.push(r.url()); }); return out; };
-
-test('Kontoauszug mit Status und leerer Info-Spalte: Zurückgebuchtes und Vorgemerktes wird nicht vorausgewählt, steht aber da', async ({ open }) => {
-  const { slug, regs } = await setup([['Testa', 'Erfunden'], ['Probo', 'Ausgedacht'], ['Dritta', 'Beispiel']]), [a, b, d] = await regs(), p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), sent = posts(p);
-  const rows = [['Datum', 'Betrag', 'Währung', 'Verwendungszweck', 'Status', 'Info'], [DE(TAG(-2)), '119,00', 'EUR', a.ref, 'Reversed', ''], [DE(TAG(-2)), '119,00', 'EUR', b.ref, 'Pending', ''], [DE(TAG(-1)), '119,00', 'EUR', d.ref, 'Gebucht', '']];
-  await p.locator('#reg-bank').click(); await p.locator('#bank-file').setInputFiles({ name: 'auszug.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.map(r => r.join(';')).join('\r\n'), 'utf8') });
-  const exact = p.locator('.card', { has: p.getByRole('heading', { name: 'Passt genau' }) }); await expect(exact.locator('.bank-row')).toHaveCount(1); await expect(exact).toContainText(d.ref); await expect(exact.getByRole('checkbox')).toBeChecked(); await expect(p.locator('.bank-row input:checked')).toHaveCount(1);
-  const main = p.locator('main'); await main.locator('details', { hasText: 'Reversed' }).first().evaluate(x => { x.open = true; }).catch(() => {}); await expect(main).toContainText('119,00 · EUR · ' + a.ref + ' · Reversed'); await expect(main).toContainText('119,00 · EUR · ' + b.ref + ' · Pending'); expect(sent).toEqual([]);
-});
-
-test('Kontoauszug: nur die saubere Zeile ist vorausgewählt, nicht gezählte Zeilen stehen mit Grund darunter', async ({ open }, info) => {
-  const { slug, regs } = await setup([['Testa', 'Erfunden'], ['Probo', 'Ausgedacht']]), [a, b] = await regs();
-  const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), sent = posts(p);
-  const rows = [['Buchungstag', 'Name Zahlungsbeteiligter', 'Buchungstext', 'Verwendungszweck', 'Betrag', 'Status'],
-    [DE(TAG(-1)), 'Testa Erfunden', 'Gutschrift', a.ref + ' Testa Erfunden', '119,00', 'gebucht'],
-    [DE(TAG(-1)), 'Probo Ausgedacht', 'Storno Gutschrift', b.ref + ' Probo Ausgedacht', '119,00', 'gebucht'],
-    [DE(TAG(-2)), 'Widerspruch Beispiel', 'Gutschrift', 'Zeile mit zwei Zeichen', '-119,00 H', 'gebucht'],
-    [DE(TAG(-2)), 'Abbruch Beispiel', 'Gutschrift', 'Abgebrochene Zahlung', '119,00', 'Cancelled']];
-  await p.locator('#reg-bank').click();
-  await p.locator('#bank-file').setInputFiles({ name: 'auszug.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.map(r => r.join(';')).join('\r\n'), 'utf8') });
-  const group = title => p.locator('.card', { has: p.getByRole('heading', { name: title }) }), exact = group('Passt genau'), check = group('Bitte ansehen');
-  await expect(exact.locator('.bank-row')).toHaveCount(1); await expect(exact).toContainText(a.ref); await expect(exact.getByRole('checkbox')).toBeChecked();
-  await expect(check.locator('.bank-row')).toHaveCount(1); await expect(check).toContainText(b.ref); await expect(check.getByRole('checkbox')).not.toBeChecked();
-  await expect(check.locator('.bank-why')).toContainText('Im Auszug steht dazu „Storno Gutschrift“. Prüfe zuerst, ob das Geld wirklich auf dem Konto ist.');
-  await expect(p.locator('#bank-foot')).toContainText('in 1 Zahlung'); await expect(p.locator('.bank-row', { hasText: 'Beispiel' })).toHaveCount(2); // beide nur in der zugeklappten Karte
-  const left = p.locator('#bank-left'); await expect(left.locator('summary')).toHaveText('Nicht berücksichtigte Zeilen ansehen (2)'); await expect(left.locator('.bank-row').first()).toBeHidden();
-  await left.locator('summary').click(); await expect(left.locator('.bank-row')).toHaveCount(2);
-  const odd = left.locator('.bank-row', { hasText: 'Widerspruch Beispiel' }), stop = left.locator('.bank-row', { hasText: 'Abbruch Beispiel' });
-  await expect(odd).toContainText('Betrag oder Tag nicht eindeutig'); await expect(odd).toContainText('-119,00 H'); await expect(odd).toContainText('Zeile mit zwei Zeichen');
-  await expect(stop).toContainText('Storniert oder abgelehnt'); await expect(stop).toContainText('Cancelled'); await expect(stop).toContainText('Abgebrochene Zahlung');
-  await clean(p); await shot(p, info, 'auszug');
-  expect(sent).toEqual([]); expect((await regs()).map(r => r.paidMs || 0)).toEqual([0, 0]);
-});
 
 test('Rückzahlung über 0: Haken geht zurück, Meldung am Feld, nichts geht an den Server', async ({ open }, info) => {
   const { slug, c, regs } = await setup([['Testa', 'Erfunden']]), [a] = await regs();
@@ -98,4 +65,31 @@ test('Rechnung: fremde Schriftzeichen beim Empfänger, Meldung und keine Rechnun
   await p.getByRole('button', { name: 'Rechnung erstellen', exact: true }).click();
   await expect(p.locator('.toast')).toContainText('Das PDF kann diese Schriftzeichen nicht darstellen: 张 伟. Bitte trag Name und Anschrift beim Empfänger in lateinischen Buchstaben ein.');
   await clean(p); await shot(p, info, 'rechnung'); await expect(name).toHaveValue('张伟'); expect(await count()).toBe(0);
+});
+
+test('Zahlung ohne Tag: Meldung am Feld statt still „heute“', async ({ open }, info) => {
+  const { slug, c, regs } = await setup([['Testa', 'Erfunden'], ['Testo', 'Erfunden']]), [a, b] = await regs();
+  await api(c + 'orga/anmeldung/reg/' + b.id, { paid: true }, admin()); await api(c + 'orga/anmeldung/reg/' + b.id, { status: 'cancelled', notify: false }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), sent = posts(p), msg = 'Bitte den Tag eintragen, an dem das Geld geflossen ist.';
+  const row = p.locator('.reg-row[data-id="' + a.id + '"]'); await row.locator('summary').first().click(); await row.locator('summary', { hasText: 'Zahlung mit Betrag erfassen' }).click();
+  const day = row.getByLabel('Eingegangen am'), save = row.getByRole('button', { name: 'Zahlung speichern' });
+  await row.getByLabel('Insgesamt erhalten').fill('58,23'); await day.fill(''); await save.click();
+  await expect(row.locator('.f-err')).toHaveText(msg); await expect(day).toBeFocused(); await expect(day).toHaveAttribute('aria-invalid', 'true'); await clean(p); await shot(p, info, 'ohne-tag'); expect(sent).toEqual([]);
+  await day.fill(TAG(0)); await expect(row.locator('.f-err')).toHaveCount(0); await save.click(); await expect.poll(async () => (await regs())[0].paidAmount).toBe(5823); expect(sent).toHaveLength(1);
+  // Rückzahlung: derselbe Schutz, der Haken geht zurück
+  await p.locator('#reg-more').click(); await p.locator('#fchip-cancelled').click(); const weg = p.locator('.reg-row[data-id="' + b.id + '"]'); await weg.locator('summary').first().click();
+  const done = weg.getByRole('switch', { name: 'Zurückgezahlt' }), on = weg.getByLabel('Überwiesen am'); await on.fill(''); await done.click();
+  await expect(done).not.toBeChecked(); await expect(weg.locator('.f-err')).toHaveText(msg); expect(sent).toHaveLength(1);
+  await on.fill(TAG(0)); await done.click(); await expect.poll(async () => (await regs())[1].refund.state).toBe('done');
+});
+
+test('DATEV: Bankkonto auch als Erlös- oder Kostenkonto, Meldung am Feld', async ({ open }, info) => {
+  const p = await open('admin', '/#/einstellungen'), sent = [];
+  // Die Demo sperrt das Formular; hier so anzeigen wie in einer echten Instanz
+  await p.route(/\/api\/admin\/euer\?/, async r => { const x = await r.fetch(); await r.fulfill({ response: x, json: { ...await x.json(), sample: false } }); });
+  await p.goto('/#/einstellungen/guv'); p.on('request', r => { if (r.url().includes('/euer/datev')) sent.push(r.url()); });
+  await p.locator('label', { hasText: 'Einnahmenüberschuss' }).first().click(); await p.locator('summary', { hasText: 'DATEV-Datei für die Steuerberatung' }).click();
+  const other = p.locator('#dv-a-food'); await p.locator('#dv-bank').fill('1200'); await other.fill('1200');
+  for (const id of ['#dv-save', '#dv-file']) { await p.locator(id).click(); await expect(p.locator('.f-err')).toHaveText('Das ist dein Bankkonto. Hier gehört ein anderes Konto hin.'); await expect(other).toBeFocused(); await expect(p.locator(id)).toBeEnabled(); }
+  await clean(p); await shot(p, info, 'datev'); expect(sent).toEqual([]);
 });

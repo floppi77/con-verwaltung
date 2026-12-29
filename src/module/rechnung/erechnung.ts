@@ -14,15 +14,18 @@ export function abroad(r: Snapshot['recipient']): boolean {
   if (code) return code !== 'D' && code !== 'DE';
   return l.length > 2 && !/\d/.test(last) && l.slice(0, -1).some(x => /\d{4}/.test(x)) && COUNTRY[last.toLowerCase()] !== 'DE';
 }
+/** Rechtsform im Namen („Test GmbH“, „Spielekreis e. V.“): Auch ohne Eintrag bei „Firma“ geht die Rechnung dann an ein Unternehmen oder einen Verein. */
+const LEGAL_FORM = /(^|[\s,(])(g?GmbH|gUG|UG|AG|KG|KGaA|OHG|e?GbR|PartG(mbB)?|eG|e\. ?G\.|e\. ?K\.|e\.? ?V\.?|mbH|Ltd\.?|LLC|Inc\.?|GesbR|\p{L}*([Vv]erein|[Vv]erband|[Ss]tiftung))(?=$|[\s,.)&])/u;
+export const toBusiness = (r: Snapshot['recipient']): boolean => !!(r.company.trim() || r.vatId.trim()) || LEGAL_FORM.test(r.name);
 /**
  * Deutschland: Rechnungen an Unternehmen im Inland müssen E-Rechnungen sein (§ 14 Abs. 2 UStG), nach § 27 Abs. 38 UStG für Umsätze ab 2027,
  * wenn der eigene Umsatz im Vorjahr über 800.000 € lag, sonst ab 2028. Die Fristen enden mit dem Tag der Rechnung: Leistungen aus 2026 dürfen bis 30.06.2027
  * als PDF berechnet werden (FAQ des BMF zur E-Rechnung), Leistungen aus 2027 bis 31.12.2027. Vor der Leistung zählt der Tag der Rechnung. Ausgenommen sind Kleinunternehmer (§ 34a UStDV) und Beträge bis 250 € (§ 33 UStDV).
- * Ob der Empfänger Unternehmer ist und wo er ansässig ist, weiß die App nicht: Firma, USt-IdNr. und Anschrift sind nur Anzeichen, deshalb ein Hinweis und keine Sperre.
+ * Ob der Empfänger Unternehmer ist und wo er ansässig ist, weiß die App nicht: Firma, Rechtsform im Namen, USt-IdNr. und Anschrift sind nur Anzeichen, deshalb ein Hinweis und keine Sperre.
  * Es zählt das Land des Veranstalters, nicht die Ausführung: Auch eine englische Rechnung aus Deutschland ist betroffen.
  */
 export function eInvoiceHint(s: Snapshot): string {
-  if ((s.land ? s.land !== 'DE' : s.variant !== 'de') || s.kind !== 'invoice' || (s.taxMode !== 'rate' && !s.margin) || s.gross <= 25000 || !(s.recipient.company.trim() || s.recipient.vatId.trim())) return '';
+  if ((s.land ? s.land !== 'DE' : s.variant !== 'de') || s.kind !== 'invoice' || (s.taxMode !== 'rate' && !s.margin) || s.gross <= 25000 || !toBusiness(s.recipient)) return '';
   const from = [s.issueDate, s.periodTo || s.issueDate].sort()[0]; // Leistung oder, bei Rechnungen davor, der Tag der Rechnung
   if (from < '2027' && s.issueDate <= '2027-06-30') return '';
   if (abroad(s.recipient)) return 'Diese Rechnung geht an ein Unternehmen mit Anschrift oder USt-IdNr. aus dem Ausland. Ob dafür in Deutschland eine E-Rechnung nötig ist, hängt davon ab, wo es ansässig ist. Klär das bitte mit deiner Steuerberatung.';

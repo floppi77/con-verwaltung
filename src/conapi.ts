@@ -46,7 +46,6 @@ import { conStats } from './kennzahlen';
 import { accessReset, accessSend, accessSendAll, accountForgot, accountLink, accountLinkAgain, accountLogin, accountSession, accountSetup, accountSetupCheck } from './module/konten/accounts';
 import { boardAccess, cancelRegistration, deleteRegistration, myRegistration, resendLink, signup, signupForm, usernameCheck, updateRegistration } from './module/anmeldung/signup';
 import { bookingPreview, bookingSave } from './module/anmeldung/buchung';
-import { bankBook, bankKeys } from './module/anmeldung/kontoabgleich';
 import { deleteLodgingType, getRegAdmin, renameLodging, saveLodgingType, saveRegSettings } from './module/anmeldung/registration';
 import { addItem, deleteItem, inbox, listMarket, markRead, sendMessage, updateItem } from './module/flohmarkt/market';
 import { addMessage, deleteMessage, ics, orgaDelete, orgaRemovePin, orgaRename, seen } from './module/pinnwand/extras';
@@ -174,7 +173,6 @@ const plain: Record<string, H> = {
   'POST orga/anmeldung/plaetze-vorschau': capacityPreview,
   'POST orga/anmeldung/nachrechnen': regRecalc,
   'POST orga/anmeldung/warteliste': waitMove,
-  'GET orga/anmeldung/kontoabgleich': bankKeys,
   'GET orga/schnellauswahl': quickPicksGet,
   'POST orga/schnellauswahl': quickPicksSave,
   'POST orga/rundmail/probe': mailingTest,
@@ -359,8 +357,6 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   if (rest === 'orga/anmeldung/papierkorb' && req.method === 'GET') { await requireOrga(req, env, con); return trashList(env, con); }
   m = rest.match(/^orga\/anmeldung\/papierkorb\/([0-9a-f-]{36})\/(zurueck|loeschen)$/);
   if (m && req.method === 'POST') { await requireOrga(req, env, con); return m[2] === 'zurueck' ? trashRestore(req, env, con, m[1]) : trashErase(env, con, m[1]); }
-  m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})\/eingang$/);
-  if (m && req.method === 'POST') return bankBook(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/reg\/([0-9a-f-]{36})(\/delete)?$/);
   if (m && req.method === 'POST') return (m[2] ? regDelete : regUpdate)(req, env, con, m[1]);
   m = rest.match(/^orga\/anmeldung\/person\/([0-9a-f-]{36})\/(zimmer|checkin|pinnwand|angaben|essen|helfer)$/);

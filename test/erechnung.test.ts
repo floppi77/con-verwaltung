@@ -64,6 +64,10 @@ it('Hinweis auf die Pflicht zur E-Rechnung: nur an Unternehmen im Inland, über 
     ['2027-06-30', '2026-12-31'], ['2027-07-01', '2026-12-31'], ['2028-02-01', '2026-12-31'], ['2027-12-31', '2027-12-31'], ['2028-01-01', '2027-12-31']].map(([a, b]) => art(a, b)))
     .toEqual(['nichts', 'nichts', 'je nach Umsatz', 'je nach Umsatz', 'Pflicht', 'Pflicht', 'je nach Umsatz', 'Pflicht', 'nichts', 'Pflicht', 'Pflicht', 'je nach Umsatz', 'Pflicht']);
   expect(hint({ recipient: { ...s.recipient, company: '' } })).toBe(''); expect(hint({ recipient: { ...s.recipient, company: '', vatId: 'DE123456789' } })).not.toBe('');
+  // Rechtsform im Namensfeld statt bei „Firma“: derselbe Hinweis. Gewöhnliche Namen lösen ihn nicht aus
+  const name = (n: string) => hint({ recipient: { ...s.recipient, company: '', name: n } }) !== '';
+  for (const n of ['Test GmbH', 'Test UG (haftungsbeschränkt)', 'Muster & Co. KG', 'Spielekreis e. V.', 'Spielekreis e.V.', 'Brettspielverein Ort', 'Muster gGmbH, Anna Test', 'Muster GbR', 'Test Ltd.']) expect(name(n), n).toBe(true);
+  for (const n of ['Anna Test', 'Agnes Kgoma', 'Eva Verena Vogel', 'Hugo Ohg', 'E. V. Muster', 'Inca Ltdorf', 'Magda Ug']) expect(name(n), n).toBe(false);
   expect(hint({ gross: 25000 })).toBe(''); expect(hint({ taxMode: 'none' })).toBe(''); expect(hint({ taxMode: 'none', margin: { rate: 19, cover: 0 } })).not.toBe('');
   expect(hint({ kind: 'cancellation' })).toBe(''); expect(hint({ land: 'AT' })).toBe(''); 
   // Es zählt das Land des Veranstalters, nicht die Ausführung. Ohne gewähltes Land ist nur die deutsche Ausführung ein Anzeichen

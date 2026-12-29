@@ -17,7 +17,7 @@ export type Flow = { con: string; conName: string; day: string; ms: number; amou
   | { kind: 'pay' | 'refund'; before: number; after: number; live: boolean }
   | { kind: 'cost'; category: Category; tax: number });
 
-/** „Eingegangen am“ einer einzelnen Zahlung (von Hand eingetragen oder aus dem Kontoauszug). */
+/** „Eingegangen am“ einer einzelnen Zahlung. */
 export const receivedOf = (details: string | null | undefined): number | null => { try { const x = JSON.parse(details || '{}').received; return Number.isSafeInteger(x) && x > 0 ? x : null; } catch { return null; } };
 
 /**
@@ -32,11 +32,18 @@ export function paymentParts(amount: number, paidMs: number, events: EventRow[])
     // paid_ms ist der Tag der ersten Zahlung und bleibt bei weiteren stehen: Eine Rate zählt an ihrem genannten Tag, sonst an dem Tag, an dem sie eingetragen wurde
     const received = receivedOf(e.details), own = !parts.length || e.paid_ms !== before ? e.paid_ms : null;
     if (diff > 0) parts.push({ ms: received ?? own ?? e.recorded_ms, amount: diff });
-    else if (!diff && parts.length === 1 && e.paid_ms) parts[0].ms = received ?? e.paid_ms; // nur das Datum geändert
+    else if (!diff && parts.length === 1 && e.paid_ms && e.paid_ms !== before) parts[0].ms = received ?? e.paid_ms; // nur das Datum berichtigt; steht derselbe Tag da, war es etwas anderes, z. B. eine Rückzahlung
     before = e.paid_ms;
     while (diff < 0) { const p = parts[parts.length - 1], cut = Math.min(p.amount, -diff); p.amount -= cut; diff += cut; if (!p.amount) parts.pop(); }
   }
   return parts.reduce((a, p) => a + p.amount, 0) === amount ? parts : [{ ms: paidMs, amount }];
+}
+
+/** Gespeichertes Zahlungsdatum einer Anmeldung, wenn von diesen Zahlungen nur die ersten `keep` Cent bleiben: der früheste Tag, der noch zählt. */
+export function firstDay(parts: { ms: number; amount: number }[], keep: number): number | null {
+  let left = keep; const days: number[] = [];
+  for (const p of parts) { if (left <= 0) break; days.push(p.ms); left -= p.amount; }
+  return days.length ? Math.min(...days) : null;
 }
 
 const PAID = 'g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0';

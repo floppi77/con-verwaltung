@@ -33,8 +33,7 @@ it('Kassenbuch und alle Auswertungen stimmen auf den Cent überein', async () =>
     let paid = 0; const raten = 1 + rnd(3), ziel = i % 7 === 3 ? ganz - 1500 : i % 7 === 5 ? ganz + 250 : ganz;
     for (let k = 1; k <= raten; k++) {
       const next = k === raten ? ziel : paid + 1 + rnd(Math.floor((ziel - paid) / 2)), am = day(-rnd(900)), diff = next - paid;
-      if (rnd(3) === 0 && next <= ganz) { const x = await call(C + 'orga/anmeldung/reg/' + r.id + '/eingang', { key: [...crypto.getRandomValues(new Uint8Array(32))].map(b => b.toString(16).padStart(2, '0')).join(''), cents: diff, day: am, paidBefore: paid }, T); expect(x.status, JSON.stringify(x.data)).toBe(200); }
-      else await tun(r.id, { paid: true, paidAmount: next, paidOn: am });
+      await tun(r.id, { paid: true, paidAmount: next, paidOn: am });
       buch.push({ day: am, cents: diff, tax: steuer(next) - steuer(paid) }); teile.push({ am, cents: diff }); paid = next;
     }
     if (i % 4 === 1) { // stornieren, ganz oder teilweise zurück
@@ -64,8 +63,15 @@ it('Kassenbuch und alle Auswertungen stimmen auf den Cent überein', async () =>
   expect((await call(C + 'orga/ausgaben', { category: 'food', amount: 100, tax: 100, payee: 'X', number: 'Y', date: day(-1), paidDate: '' }, T)).status).toBe(400);
 
   const konten = { consultant: '29098', client: '1', length: 4, bank: '1200', income: { '19': '8400', '7': '8300' }, costs: Object.fromEntries(kat.map((k, i) => [k, String(4200 + i)])) };
-  expect((await call('admin/euer/datev', { ...konten, bank: '120' }, T)).status).toBe(400); expect((await call('admin/euer/datev', konten, T)).status).toBe(200);
+  expect((await call('admin/euer/datev', { ...konten, bank: '120' }, T)).status).toBe(400); // zu kurz
+  // Bankkonto zugleich Erlös- oder Kostenkonto: abgelehnt, auch wenn es so noch von früher gespeichert ist
+  for (const x of [{ income: { ...konten.income, '19': konten.bank } }, { costs: { ...konten.costs, [Object.keys(konten.costs)[0]]: konten.bank } }]) { const f = await call('admin/euer/datev', { ...konten, ...x }, T); expect([f.status, String(f.data.error).slice(0, 13)]).toEqual([400, 'Das Bankkonto']); }
+  expect((await call('admin/euer/datev', konten, T)).status).toBe(200);
   const roh = async (p: string) => { const r = await (exports as any).default.fetch('https://example.com/api/' + p, { headers: { authorization: 'Bearer ' + admin } }); return { status: r.status, text: new TextDecoder('windows-1252').decode(await r.arrayBuffer()) }; };
+  { // so gespeichert, wie es vor 0.98.9 noch ging: Der Export bricht ab
+    const gut = (await DB().prepare("SELECT value FROM settings WHERE key = 'datev'").first()).value; await DB().prepare("UPDATE settings SET value = json_set(value, '$.bank', '8400') WHERE key = 'datev'").run();
+    const f = await roh('admin/euer/datev?von=2026-01-01&bis=2026-12-31'); expect(f.status).toBe(409); expect(f.text).toContain('Bankkonto ist auch'); await DB().prepare("UPDATE settings SET value = ? WHERE key = 'datev'").bind(gut).run();
+  }
   const summe = (a: { cents: number }[]) => a.reduce((x, y) => x + y.cents, 0), J = Number(day(0).slice(0, 4));
   let geprueft = 0;
   const pruefe = async (von: string, bis: string, datev = true) => {

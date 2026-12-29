@@ -2,6 +2,27 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.9 – 29. Dezember 2026
+
+### Neu
+
+- Rechnungen in Deutschland: Steht eine Rechtsform wie „GmbH“ oder „e. V.“ im Namen statt bei „Firma“, kommt der Hinweis zur E-Rechnung trotzdem.
+
+### Behoben
+
+- Eine Rückzahlung oder zurückgenommene Rate verschiebt den Zahlungstag der übrigen Zahlung nicht mehr.
+- Spätere Zahlungen und die Schlussrechnung ändern die Steuer einer Anzahlungsrechnung nicht mehr.
+- Pflichtangaben auf Rechnungen müssen sichtbar sein. Unsichtbare Zeichen oder Emojis allein genügen nicht.
+- Das Bankkonto lässt sich für DATEV nicht mehr zugleich als Erlös- oder Kostenkonto eintragen.
+- Die Steuer stimmt auch bei seltenen Sätzen mit Nachkommastellen auf den Cent.
+- Wer den Zahlungstag leert, bekommt eine Meldung am Feld. Bisher galt der heutige Tag.
+
+### Sonstiges
+
+- Der Kontoabgleich mit Kontoauszug-Datei ist entfernt. Zahlungen trägst du bei der Anmeldung ein.
+
+<br>
+
 ## 0.98.8 – 29. Dezember 2026
 
 ### Neu

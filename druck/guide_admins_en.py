@@ -259,7 +259,7 @@ def build():
     y = bullets(y, [
         'If a box above the list reports registrations with the <b>amount 0</b>, no price had been entered when people registered. Enter it under “Meals &amp; prices” and tap <b>“Recalculate with current prices”</b>. Without an amount there is no invoice.',
         'In the registration there is a switch <b>“Helper, free”</b> for each person. That person pays nothing, the others pay as usual. Access goes to everyone together once nothing is outstanding.',
-        'Admins only: in the registrations choose <b>“Match bank statement”</b>, then the CSV file from your bank. The app matches payments by number, name and amount. Only what you have checked and confirmed is recorded. Lines it is unsure about are not ticked. What it leaves out, such as outgoing payments and reversals, is listed under “Show lines not taken into account”. The statement stays on your device, and importing it twice records nothing twice.',
+        'You enter <b>payments</b> on the registration. Under <b>“Record a payment amount”</b> you give the total received and the day it arrived. Instalments and refunds work too.',
         'Deleted registrations stay for 30 days under “More filters” › <b>“Bin”</b>. <b>“Restore”</b> brings them back with payment, room and link. Anyone who deletes their own registration is gone immediately.',
         'The cancellation policy (Registration › “Free cancellation until”, plus “After that”) is shown on the registration page, in the acceptance, the payment confirmation and when cancelling. '
         'If someone cancels after paying, the registration shows <b>“Refund due”</b> (before the deadline) or “after the deadline”; you transfer the money yourself, then '

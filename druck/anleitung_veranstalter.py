@@ -210,7 +210,7 @@ def build():
         'der Liste gewählt.',
         'Alle geben Vor- und Nachnamen ein, auf der Pinnwand steht „Anna Al.“ (bei Gleichstand „Anna Alb.“), Nickname '
         'freiwillig in Klammern. Oder unter <b>Personen &amp; PINs</b> „nur Nicknamen“. Dann ist der Nickname der Name.',
-        '<b>Zahlungen</b> hakst du einzeln ab oder gleichst sie unter <b>Teilnehmende › Anmeldungen</b> mit dem <b>Kontoauszug</b> (CSV) ab. Versehentlich gelöschte Anmeldungen liegen 30 Tage im <b>Papierkorb</b>.',
+        '<b>Zahlungen</b> trägst du unter <b>Teilnehmende › Anmeldungen</b> bei der Anmeldung ein, mit Betrag und Tag des Eingangs. Teilzahlungen und Rückzahlungen gehen auch. Versehentlich gelöschte Anmeldungen liegen 30 Tage im <b>Papierkorb</b>.',
         '<b>Helfer ohne Kosten</b> je Person anhaken (auch beim Einladen); <b>Ankunft</b> abhaken.',
         'Hat der Admin das Modul <b>Rechnungen</b> eingeschaltet, trägt unter <b>Anmeldung › Rechnungen</b> ein Admin den Aussteller (Verein/Firma, Steuernummer, Konto) und die Steuerart ein. Danach Anmeldung wählen, den Entwurf mit „Rechnungsvorschau (PDF)“ prüfen und dann <b>„Rechnung erstellen“</b> wählen. Du kannst sie ansehen, drucken oder per Mail mit PDF verschicken. Auf Wunsch bereitet die App Rechnungen bei Zusage oder Zahlung vor, und du gibst sie frei. Für eine Anzahlungsrechnung zuerst den bisher erhaltenen Gesamtbetrag bei der Anmeldung erfassen. Die Schlussrechnung zieht die Anzahlung ab.',
         'Für die <b>Zimmer</b> geben Übernachtungsgäste ihr Geschlecht an und freiwillig, ob sie rauchen. Dabei geht es um den Schutz von Nichtrauchern, denn auch die Kleidung riecht im Zimmer („divers“ bietest du unter '

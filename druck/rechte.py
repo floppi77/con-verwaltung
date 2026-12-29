@@ -58,7 +58,7 @@ ROWS = [
     ('Teilnehmende betreuen', 'Looking after participants', ''),
     ('Anmeldeliste, „bezahlt“ vermerken, stornieren, löschen, Export &amp; Druck', 'Registration list, mark as paid, cancel, delete, export &amp; print', '00111'),
     ('Ankunft, Zimmerplan, Rundmail', 'Arrival, room plan, group email', '00111'),
-    ('Zusage und Warteliste, Buchungen ändern, Kontoabgleich', 'Acceptance and waiting list, change bookings, match bank statement', '00011'),
+    ('Zusage und Warteliste, Buchungen ändern', 'Acceptance and waiting list, change bookings', '00011'),
     ('Einladungen verschicken', 'Send invitations', '00011'),
     ('Con planen', 'Planning the con', ''),
     ('Zeitraum, Aussehen, Module, Anmeldung, Zimmerarten, Texte, Preise, Tarife', 'Dates, appearance, modules, registration, room types, texts, prices, rates', '00011'),

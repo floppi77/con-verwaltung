@@ -145,5 +145,15 @@ it('Text ergänzen: neue Angaben kommen genau einmal hinzu, von Hand Ausgefüllt
   // @ts-expect-error – alter Stand der Vorlage
   const alt = (await import('./datenschutz-vorlage-0.64.js')).DATENSCHUTZ_VORLAGE.replace('[z. B. bis zu 10 Jahre nach § 147 AO – nur falls für euch zutreffend]', '(8 Jahre nach § 147 AO)') as string;
   const neu = um(alt); expect(um(neu)).toBe(neu);
-  for (const x of ['• Papierkorb:', '• Sicherungen:', '• Stürzt die Seite ab', 'Zahlungseingänge gleicht die Orga', '(8 Jahre nach § 147 AO)', 'Anmelde-Links', 'Dass du sie angefordert hast']) expect(neu.split(x).length - 1, x).toBe(1);
+  for (const x of ['• Papierkorb:', '• Sicherungen:', '• Stürzt die Seite ab', '(8 Jahre nach § 147 AO)', 'Anmelde-Links', 'Dass du sie angefordert hast']) expect(neu.split(x).length - 1, x).toBe(1);
+});
+
+it('Abgleich mit dem Kontoauszug: der Satz wird zum Entfernen vorgeschlagen, der Rest der Zeile bleibt', async () => {
+  // @ts-expect-error – Browser-Dateien ohne Typen
+  const { UMSTELLUNG } = await import('../public/datenschutz-umstellung.js');
+  const rules = (UMSTELLUNG as [string, RegExp, string][]).filter(([k]) => k === '-'), um = (t: string) => rules.reduce((v, [, re, r]) => v.replace(re, r), t);
+  const de = ' Zahlungseingänge gleicht die Orga auf ihrem eigenen Gerät mit dem Kontoauszug ab; der Auszug selbst wird nicht in der App gespeichert, nur Betrag, Tag und ein Prüfwert der Zeile.';
+  const en = ' The organisers match incoming payments with their bank statement on their own device; the statement itself is not stored in the app, only the amount, the day and a check value of the line.';
+  for (const s of [de, en]) expect(um('• Zeile (8 Jahre).' + s + '\n• weiter')).toBe('• Zeile (8 Jahre).\n• weiter');
+  for (const t of [DATENSCHUTZ_VORLAGE, DATENSCHUTZ_VORLAGE_EN]) expect(rules.filter(([, re]) => re.test(t))).toEqual([]);
 });

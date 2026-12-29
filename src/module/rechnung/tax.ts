@@ -1,4 +1,7 @@
+// @ts-ignore – reines JavaScript, auch im Browser benutzt
+import { netIn } from '../../../public/steuer.js';
 import { ApiError } from '../../http';
+import { shows } from '../../pdf';
 import { multiline } from '../../rules';
 import { type InvLine, type Snapshot, dateText } from './layout';
 
@@ -28,7 +31,7 @@ export function taxOptions(b: Record<string, unknown>): TaxOptions {
   const rateDate = invoiceDate(b.rateDate), rateSource = multiline(b.rateSource, 100);
   if (gbpRate !== undefined && (!(gbpRate > 0 && gbpRate <= 1000) || !rateDate || !rateSource))
     throw new ApiError(400, 'Bitte einen positiven GBP-Kurs mit Datum und Quelle angeben.');
-  if (basis === 'charity' && b.taxMode !== 'rate' && !String(b.taxNote ?? '').trim())
+  if (basis === 'charity' && b.taxMode !== 'rate' && !shows(String(b.taxNote ?? '')))
     throw new ApiError(400, 'Bitte die konkrete Rechtsgrundlage der Steuerbefreiung eintragen.');
   return { basis, nightRate: optionalRate(b.nightRate), dayRate: optionalRate(b.dayRate),
     jurisdiction: multiline(b.jurisdiction, 90), gbpRate, rateDate, rateSource };
@@ -40,7 +43,7 @@ export function totals(lines: InvLine[]): Group[] {
     const rate = l.rate ?? null;
     const g = groups.get(rate) ?? { rate, gross: 0, tax: 0, net: 0 };
     g.gross += l.total;
-    const next = Math.round(g.gross * 100 / (100 + (rate ?? 0)));
+    const next = netIn(g.gross, rate);
     l.net = next - g.net;
     l.tax = l.total - l.net;
     g.net = next;
@@ -63,7 +66,7 @@ export function manualLines(raw: unknown, amount: number, taxable: boolean, trav
   const lines = raw.map(x => {
     const whole = (v: unknown) => typeof v === 'number' || (typeof v === 'string' && /^\d+$/.test(v)) ? Number(v) : NaN; // kein true, kein „1e4“
     const desc = multiline(x?.desc, 150), qty = whole(x?.qty), unit = whole(x?.unit), rate = optionalRate(x?.rate);
-    if (!desc || !Number.isInteger(qty) || qty < 1 || qty > 10000 || !Number.isSafeInteger(unit) || unit < 1 || unit > 100000000 || (taxable && !travel && rate === undefined))
+    if (!shows(desc) || !Number.isInteger(qty) || qty < 1 || qty > 10000 || !Number.isSafeInteger(unit) || unit < 1 || unit > 100000000 || (taxable && !travel && rate === undefined))
       throw new ApiError(400,'Ungültige Rechnungspositionen.');
     return { desc, qty, unit, total: qty * unit, rate: taxable ? rate ?? null : null }; // travel: ohne Satz = Reiseleistung
   });
