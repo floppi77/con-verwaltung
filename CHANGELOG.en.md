@@ -2,6 +2,27 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.10 – 29 December 2026
+
+### New
+
+- When you save a payment, the message states the amount and day that were saved.
+- If you enter less than before, the app tells you first that it reduces the payments entered last.
+
+### Fixed
+
+- After a correction or return, invoices state the right payment day.
+- With several instalments, the invoice lists each payment with amount and day.
+- If you confirm a registration again after a partial refund, the tax of both years stays the same.
+- When you enter payments, the day shown always counts, in the time zone of the con.
+- “Profit & loss” no longer reports payments with an advance invoice as “without an invoice”.
+
+### Other
+
+- The description of the finance features is more precise, for example on export, record keeping and e-invoices.
+
+<br>
+
 ## 0.98.9 – 29 December 2026
 
 ### New

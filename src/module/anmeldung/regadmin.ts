@@ -330,7 +330,9 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     }
     // „Eingegangen am“: Tag dieser einen Zahlung. paid_ms bleibt der Tag der ersten.
     const received = b.paid === true && b.paidOn !== undefined && b.paidOn !== '' ? receivedMs(b.paidOn, con.time_zone, now) : null;
-    const details = JSON.stringify({ method: multiline(b.paymentMethod, 60), reference: multiline(b.paymentRef, 120), ...(received ? { received } : {}) });
+    // Weniger als bisher ist eine Berichtigung, kein Eingang: Ein mitgeschickter Tag gehört dann zu keiner Zahlung
+    const lower = received !== null && !!cur.paid_ms && b.paidAmount !== undefined && b.paidAmount !== null && b.paidAmount !== '' && centsSum(b.paidAmount, 'Bezahlter Betrag') < paidSoFar(cur);
+    const details = JSON.stringify({ method: multiline(b.paymentMethod, 60), reference: multiline(b.paymentRef, 120), ...(received && !lower ? { received } : {}) });
     if (b.paid !== undefined || b.refunded !== undefined)
       stmts.push(env.DB.prepare('UPDATE registrations SET booking_details=? WHERE id=?').bind(details,reg.id));
     // Eine vermerkte Rückzahlung bleibt nur stehen, solange mindestens so viel eingegangen ist – sonst zöge Gewinn & Verlust Geld ab, das nie da war

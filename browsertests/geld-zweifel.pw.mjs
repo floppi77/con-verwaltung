@@ -93,3 +93,26 @@ test('DATEV: Bankkonto auch als Erlös- oder Kostenkonto, Meldung am Feld', asyn
   for (const id of ['#dv-save', '#dv-file']) { await p.locator(id).click(); await expect(p.locator('.f-err')).toHaveText('Das ist dein Bankkonto. Hier gehört ein anderes Konto hin.'); await expect(other).toBeFocused(); await expect(p.locator(id)).toBeEnabled(); }
   await clean(p); await shot(p, info, 'datev'); expect(sent).toEqual([]);
 });
+
+// Ein Browser, in dem gerade ein anderer Tag ist als in Berlin: vormittags weit im Westen, sonst weit im Osten
+const FERN = Number(new Date().toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', hourCycle: 'h23' }).slice(0, 2)) < 11 ? 'Pacific/Pago_Pago' : 'Pacific/Kiritimati';
+test('Zahlungstag: Gespeichert wird immer der angezeigte Tag, in der Zeitzone der Con', async ({ open }, info) => {
+  const { slug, c, regs } = await setup([['Testa', 'Erfunden']]), [a] = await regs(), url = c + 'orga/anmeldung/reg/' + a.id, tag = async () => new Date((await regs())[0].paidMs).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen', { view: { timezoneId: FERN } }), sent = []; expect(await p.evaluate(() => new Date().toLocaleDateString('sv-SE'))).not.toBe(TAG(0));
+  p.on('request', r => { if (r.method() === 'POST' && r.url().endsWith(a.id)) sent.push(r.postDataJSON()); });
+  const row = p.locator('.reg-row[data-id="' + a.id + '"]'), day = row.getByLabel('Eingegangen am'), sum = row.getByLabel('Insgesamt erhalten'), save = row.getByRole('button', { name: 'Zahlung speichern' });
+  const auf = async () => { const d = row.locator('summary', { hasText: 'Zahlung mit Betrag erfassen' }); if (!await d.isVisible()) await row.locator('summary').first().click(); if (!await sum.isVisible()) await d.click(); };
+  // Neue Zahlung: heute in Berlin steht da und kommt so an
+  await auf(); await expect(day).toHaveValue(TAG(0)); await sum.fill('50,00'); await expect(day).toHaveValue(TAG(0)); await save.click(); await expect(p.locator('.toast')).toContainText('Gespeichert: insgesamt 50,00'); expect(sent.at(-1).paidOn).toBe(TAG(0)); expect(await tag()).toBe(TAG(0));
+  // Bestehende Zahlung von früher: Ihr Tag steht im Formular. Nur die Referenz geändert: Der Tag bleibt
+  await api(url, { paid: true, paidAmount: 5000, paidOn: TAG(-40) }, admin()); await p.reload(); await auf(); await expect(day).toHaveValue(TAG(-40));
+  await row.getByLabel('Buchungsreferenz').fill('KZ 7'); await save.click(); await expect.poll(() => sent.length).toBe(2); expect(sent.at(-1).paidOn).toBeUndefined(); expect(await tag()).toBe(TAG(-40));
+  // Ausdrücklich auf heute berichtigt: Heute gilt
+  await p.reload(); await auf(); await day.fill(TAG(0)); await save.click(); await expect.poll(tag).toBe(TAG(0));
+  // Weniger: kein Tag, dafür der Hinweis. Mehr: wieder heute
+  await p.reload(); await auf(); await sum.fill('30,00'); await expect(day).toBeHidden(); await expect(row.locator('.warn', { hasText: 'Weniger als bisher eingetragen (50,00' })).toBeVisible(); await clean(p); await shot(p, info, 'weniger');
+  await sum.fill('80,00'); await expect(day).toBeVisible(); await expect(day).toHaveValue(TAG(0)); await sum.fill('30,00'); await save.click(); await expect.poll(async () => (await regs())[0].paidAmount).toBe(3000); expect(sent.at(-1).paidOn).toBeUndefined();
+  // Rückzahlung: ebenso mit Tag
+  await api(url, { status: 'cancelled', notify: false }, admin()); await p.reload(); await p.locator('#reg-more').click(); await p.locator('#fchip-cancelled').click(); await row.locator('summary').first().click();
+  await expect(row.getByLabel('Überwiesen am')).toHaveValue(TAG(0)); await row.getByRole('switch', { name: 'Zurückgezahlt' }).click(); await expect.poll(() => sent.at(-1).refundedOn).toBe(TAG(0)); await expect.poll(async () => (await regs())[0].refund.state).toBe('done');
+});

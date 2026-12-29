@@ -2,6 +2,27 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.10 – 29. Dezember 2026
+
+### Neu
+
+- Beim Speichern einer Zahlung nennt die Meldung Betrag und Tag, die gespeichert sind.
+- Trägst du weniger ein als bisher, sagt die App vorher, dass sie die zuletzt eingetragenen Zahlungen kürzt.
+
+### Behoben
+
+- Rechnungen nennen nach einer Berichtigung oder Rückgabe den richtigen Zahlungstag.
+- Bei mehreren Raten steht jede Zahlung mit Betrag und Tag auf der Rechnung.
+- Sagst du eine Anmeldung nach einer Teilrückzahlung wieder zu, bleibt die Steuer beider Jahre unverändert.
+- Beim Eintragen von Zahlungen gilt immer der angezeigte Tag, in der Zeitzone der Con.
+- „Gewinn & Verlust“ meldet Zahlungen mit Anzahlungsrechnung nicht mehr als „ohne Rechnung“.
+
+### Sonstiges
+
+- Die Beschreibung der Finanzfunktionen ist genauer, etwa zu Export, Aufbewahrung und E-Rechnung.
+
+<br>
+
 ## 0.98.9 – 29. Dezember 2026
 
 ### Neu

@@ -1,4 +1,4 @@
-import { receivedOf } from '../../geldfluss';
+import { type EventRow, paymentParts } from '../../geldfluss';
 import { addedTotals, totals, taxOptions, invoiceDate, manualLines, deductAdvance, optionalRate, type TaxOptions } from './tax';
 import { currency, money } from '../../currency';
 /**
@@ -372,10 +372,17 @@ async function insertInvoice(env: Env, con: Pick<ConRow, 'id' | 'name'>, o: { re
 type InvoiceInput = { registrationId: string; recipient: Recipient; variant?: Variant; advance?: boolean; ask?: boolean; check?: string; items?: unknown; taxPoint?: unknown; periodFrom?: unknown; periodTo?: unknown };
 type Registration = NonNullable<ReturnType<Awaited<ReturnType<typeof registrationsForInvoice>>['get']>>;
 type InvoiceData = Pick<Registration, 'ref' | 'amount' | 'persons' | 'exact'> & {
-  ways?: Snapshot['ways'];
+  ways?: Snapshot['ways']; parts?: { ms: number; amount: number }[]; // parts: die einzelnen Zahlungen
   reg: Pick<Registration['reg'], 'paid_ms' | 'paid_amount' | 'refund_ms' | 'email'>;
 };
 
+/** Was eingegangen ist, ohne die ersten `skip` Cent (sie stehen schon auf der Anzahlungsrechnung). date: Tag, an dem der Betrag vollständig war; parts: jede Zahlung mit ihrem Tag, wenn es mehrere Tage waren. */
+function paidOf(list: { ms: number; amount: number }[], tz: string, skip = 0): Snapshot['paid'] {
+  const days = new Map<string, number>(); let gone = skip;
+  for (const p of list) { const cut = Math.min(gone, p.amount), day = zonedParts(p.ms, tz).date; gone -= cut; if (p.amount > cut) days.set(day, (days.get(day) || 0) + p.amount - cut); }
+  const parts = [...days].map(([date, amount]) => ({ date, amount })).sort((a, b) => a.date.localeCompare(b.date));
+  return parts.length ? { date: parts.at(-1)!.date, amount: parts.reduce((a, p) => a + p.amount, 0), ...(parts.length > 1 ? { parts } : {}) } : null;
+}
 /**
  * Alle Lesezugriffe für Vorschau, Prüfliste und Ausstellung. Keine Nummernvergabe und keine Archivierung. Für viele Anmeldungen gemeinsam, damit
  * die Prüfliste wenige Abfragen braucht; eine einzelne Rechnung geht denselben Weg, Prüfung und Rechnung rechnen also immer gleich.
@@ -387,24 +394,21 @@ async function prepareInvoices(env: Env, con: ConRow, list: InvoiceInput[]): Pro
   const [regs, made, events, form, kept] = await Promise.all([registrationsForInvoice(env, con, list.map(o => o.registrationId)),
     env.DB.prepare(`SELECT number, registration_id, advance_for, CASE WHEN advance_for IS NOT NULL THEN data END AS data FROM invoices WHERE kind = 'invoice' AND cancelled_by IS NULL AND (registration_id IN ${IN} OR advance_for IN ${IN})`)
       .bind(ids, ids).all<{ number: string; registration_id: string | null; advance_for: string | null; data: string | null }>(),
-    env.DB.prepare(`SELECT registration_id, recorded_ms, details, source, paid FROM payment_events WHERE registration_id IN ${IN} ORDER BY seq`).bind(ids)
-      .all<{ registration_id: string; recorded_ms: number; details: string | null; source: string; paid: number }>(), loadForm(env),
+    env.DB.prepare(`SELECT registration_id, paid, paid_ms, recorded_ms, details FROM payment_events WHERE registration_id IN ${IN} ORDER BY seq`).bind(ids)
+      .all<EventRow>(), loadForm(env),
     env.DB.prepare(`SELECT id FROM payment_tax_fixed WHERE id IN ${IN}`).bind(ids).all<{ id: string }>()]);
   const drafts = list.map(o => {
     try {
       const variant = o.variant && VARIANTS.includes(o.variant) ? o.variant : cfg.variant, regId = o.registrationId, found = regs.get(regId);
       if (!found) throw new ApiError(404, 'Diese Anmeldung gibt es nicht (mehr).');
-      const d = { ...found, reg: { ...found.reg } };
+      const d: Registration & Pick<InvoiceData, 'parts'> = { ...found, reg: { ...found.reg } };
       if (d.reg.status !== 'confirmed') throw new ApiError(409, 'Eine Rechnung gibt es erst nach der Zusage.');
       needIssuerNo(variant, cfg, issuer, d.amount); if (!isDemo(env)) noForbiddenTax(cfg, form?.steuer); // Demo: Land & Recht steht fest, Rechnungen mit Steuer darf jeder ausprobieren
       if (d.amount <= 0) throw new ApiError(409, 'Diese Anmeldung kostet nichts, eine Rechnung ist nicht nötig.');
       const dup = made.results.find(i => i.registration_id === regId);
       if (dup) throw new ApiError(409, 'Es gibt schon die Rechnung ' + dup.number + ' für diese Anmeldung. Für eine neue erst diese stornieren.');
-      if (d.reg.paid_ms) {
-        // paid_ms bleibt bei Nachzahlungen das Datum der ersten Zahlung: maßgeblich ist die letzte Buchung nach der ersten mit genau diesem Stand
-        const last = events.results.filter(e => e.registration_id === regId).slice(1).filter(e => e.source === 'change' && e.paid === (d.reg.paid_amount ?? d.amount)).at(-1);
-        if (last) d.reg.paid_ms = receivedOf(last.details) ?? last.recorded_ms;
-      }
+      // Dieselben Zahlungen wie in Zahlungsliste und Auswertung: Eine Berichtigung ist kein neuer Eingang, und jede Rate behält ihren Tag
+      if (d.reg.paid_ms) d.parts = paymentParts(d.reg.paid_amount ?? d.amount, d.reg.paid_ms, events.results.filter(e => e.registration_id === regId));
       const row = made.results.find(i => i.advance_for === regId), prior: Snapshot | null = row?.data ? JSON.parse(row.data) : null;
       const draft = invoiceDraft(con, o, d, cfg, issuer, prior, isDemo(env), form?.steuer); needReason(cfg, draft.snap);
       return { ...draft, exact: d.exact, fixed: d.reg.amount_override !== null, prior };
@@ -498,7 +502,8 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     : shares.length ? shares.map(x => ({ desc: flat, qty: 1, unit: x.gross, total: x.gross, rate: rateOf(x.rate) }))
     : [{ desc: flat, qty: 1, unit: d.amount, total: d.amount, rate: baseRate }]);
   const issueDate = zonedParts(Date.now(), con.time_zone).date;
-  let paid = d.reg.paid_ms ? { date: zonedParts(d.reg.paid_ms, con.time_zone).date, amount: d.reg.paid_amount ?? d.amount } : null;
+  const received = d.reg.paid_ms ? d.parts ?? [{ ms: d.reg.paid_ms, amount: d.reg.paid_amount ?? d.amount }] : [];
+  let paid = paidOf(received, con.time_zone);
   const de = variant === 'de';
   const addedSum = all.reduce((n, l) => n + (l.tax ? l.sum : 0), 0);
   let groups = addOn ? addedTotals(lines, addedSum, d.amount) : totals(lines);
@@ -528,10 +533,10 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
       const g = groups.find(x => x.rate === a.rate)!;
       g.gross -= a.gross; g.tax -= a.tax; g.net -= a.net;
     }
-    paid = paid.amount > prior.gross ? { ...paid, amount: paid.amount - prior.gross } : null;
+    paid = paidOf(received, con.time_zone, prior.gross);
   }
   const gross = groups.reduce((n,g) => n+g.gross,0), tax = groups.reduce((n,g) => n+g.tax,0);
-  const taxPoint = invoiceDate(o.taxPoint) || (o.advance ? paid!.date : ukVat(variant) ? [periodTo, issueDate, paid?.date || issueDate].sort()[0] : '');
+  const taxPoint = invoiceDate(o.taxPoint) || (o.advance ? (paid!.parts ? '' : paid!.date) : ukVat(variant) ? [periodTo, issueDate, paid?.date || issueDate].sort()[0] : '');
   const snap: Omit<Snapshot, 'number'> = { v: 1, currency: currency(), variant, kind: 'invoice', issueDate, conName: con.name, ref: d.ref, periodFrom, periodTo, dueDate: datePlus(issueDate, cfg.dueDays),
     phase: o.advance ? 'advance' : prior ? 'final' : 'regular', advanceNumber: prior?.number, taxPoint, groups,
     jurisdiction: variant === 'en-US' ? cfg.jurisdiction : undefined,

@@ -7,7 +7,7 @@ it('Neue Steuer: bisherige Zahlungen behalten ihre, neue rechnen neu; „alle“
   const { T, cfg, neu, tun, euer } = await start(), a = await neu('a@example.org'), b = await neu('b@example.org');
   // A zahlt im Vorjahr die Hälfte, B noch nichts
   expect((await tun(a, { paid: true, paidAmount: 5950, paidOn: alt + '-11-03' })).status).toBe(200);
-  expect(satz(await euer(alt))).toEqual([[19, 5000, 950, 5950]]); expect((await euer(alt)).unbilled).toEqual({ count: 1, sum: 5950 });
+  expect(satz(await euer(alt))).toEqual([[19, 5000, 950, 5950]]); expect((await euer(alt)).unbilled).toEqual({ count: 1, sum: 5950, final: 0 });
   // Ohne Angabe wird nichts gespeichert, die Rückfrage nennt Zahl und Summe
   const frage = await cfg({ taxMode: 'rate', taxRate: '7' }); expect(frage.status).toBe(409); expect(frage.data.taxFor).toEqual({ count: 1, sum: 5950, years: [[String(alt), 389 - 950]] });
   expect(satz(await euer(alt))).toEqual([[19, 5000, 950, 5950]]);
@@ -28,5 +28,5 @@ it('Neue Steuer: bisherige Zahlungen behalten ihre, neue rechnen neu; „alle“
   const f2 = await cfg({ taxMode: 'none', basis: 'other', taxNote: 'Test' }); expect(f2.status).toBe(409);
   expect((await cfg({ taxMode: 'none', basis: 'other', taxNote: 'Test', taxFor: 'all' })).status).toBe(200);
   expect(satz(await euer(alt))).toEqual([[null, 5950, 0, 5950]]); expect((await euer(Y)).vatIn).toBe(0); expect((await DB().prepare('SELECT COUNT(*) AS n FROM payment_tax_fixed').first()).n).toBe(0);
-  expect((await euer(alt)).unbilled).toEqual({ count: 0, sum: 0 });
+  expect((await euer(alt)).unbilled).toEqual({ count: 0, sum: 0, final: 0 });
 }, 60_000);

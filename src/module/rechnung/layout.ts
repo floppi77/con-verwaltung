@@ -29,7 +29,8 @@ export interface Snapshot {
   issuer: Issuer; recipient: Recipient; lines: InvLine[];
   taxMode: 'none' | 'rate'; taxRate: number; taxNote: string; zeroNote?: string; // zeroNote: Grund für Leistungen mit 0 %
   gross: number; net: number; tax: number;                 // Cent; bei Stornorechnung negativ
-  paid: { date: string; amount: number } | null;           // schon bezahlt zur Zeit der Rechnung
+  paid: { date: string; amount: number; parts?: { date: string; amount: number }[] } | null; // parts: mehrere Zahlungen mit ihrem Tag
+           // schon bezahlt zur Zeit der Rechnung
   intro: string; outro: string; payInfo: string;           // Texte der Orga (Klartext)
   cancels?: { number: string; date: string };              // Stornorechnung: zu welcher Rechnung
   ways?: { names: string; only: boolean };                 // weitere Zahlungswege (PayPal, Wero …); only: keine Überweisung angeboten
@@ -234,7 +235,11 @@ export function invoicePdf(s: Snapshot, ext?: VerifyExt): Pdf {
   if (!credit) {
     y += 8;
     const paidFull = !!s.paid && s.paid.amount >= s.gross;
-    if (paidFull) body(fill(t.paidOn, { d: dateText(s.paid!.date, v) }));
+    if (paidFull && s.paid!.parts) {
+      const all = s.paid!.parts.map(p => dateText(p.date, v) + ' (' + money(p.amount, v) + ')').join(', ');
+      body(v === 'de' ? 'Der Betrag wurde in mehreren Zahlungen bezahlt: ' + all + '. Vielen Dank!' : 'Paid in several payments: ' + all + '. Thank you!');
+      if (s.phase === 'advance' && !s.taxPoint) body(v === 'de' ? 'Steuerzeitpunkt ist für jede Zahlung ihr Eingangstag.' : 'The tax point of each payment is the date it was received.');
+    } else if (paidFull) body(fill(t.paidOn, { d: dateText(s.paid!.date, v) }));
     else {
       const is = s.issuer, hasAcct = hasAccount(is);
       const only = !!s.ways?.only; // ohne Überweisung nennt die Rechnung kein Konto als Zahlungsweg
