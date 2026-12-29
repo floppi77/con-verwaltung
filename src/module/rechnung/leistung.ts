@@ -69,6 +69,17 @@ export function scaled(c: Rates, bills: Bill[], amount: number): { rate: LineRat
   const m = [...byRate(c, bills)].filter(([, n]) => n > 0); if (!m.length) return [];
   const got = shareOut(amount, m.map(([, n]) => n)) as number[]; return m.map(([rate], i) => ({ rate, gross: got[i] })).filter(x => x.gross);
 }
+/**
+ * Wie scaled, auch wenn für die Personen gerade kein Preis herauskommt (kostenlos gerechnet, aber von Hand ein Betrag festgelegt): dann zählt der normale Preis,
+ * sonst der Satz der Teilnahmeart. Leer heißt: Der Satz lässt sich nicht sicher bestimmen – dann darf keine Rechnung mit geratenem Satz entstehen.
+ */
+export function sharesFor(c: Rates, bills: Bill[], amount: number): { rate: LineRate; gross: number }[] {
+  if (amount <= 0) return [];
+  if (!bills.length) { const all = ratesIn(c); return all.length === 1 ? [{ rate: all[0], gross: amount }] : []; }
+  for (const list of [bills, bills.map(b => ({ ...b, lines: b.base, kept: false }))]) { const got = scaled(c, list, amount); if (got.length) return got; }
+  const main = new Set(bills.map(b => mainRate(c, b.stay)));
+  return main.size === 1 && !bills.some(b => splitHas(splitFor(c, b.stay))) ? [{ rate: [...main][0], gross: amount }] : [];
+}
 
 /* ---------- Margenbesteuerung ---------- */
 /** Geplante Einkaufskosten einer Person. */

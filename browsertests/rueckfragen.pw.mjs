@@ -49,7 +49,9 @@ for (const [kind, zeile, nein] of [['mit', 'Deine Antwort zählt für die Küche
     await expect(card).toContainText(zeile); await expect(card.getByRole('button', { name: new RegExp('^' + nein) })).toBeVisible(); await clean(p);
     await card.getByRole('button', { name: new RegExp('^' + nein) }).click();
     // Ohne Anmeldung zählt ein Nein bei „Wer isst mit?“ erst mit Name und PIN: Das Formular geht auf, die Karte bleibt
-    if (kind === 'mit') { await expect(card).toContainText('Sonst rechnet die Küche weiter mit dir.'); await expect(card.getByRole('button', { name: 'Ich esse nicht mit' })).toBeVisible(); await clean(p); }
+    if (kind === 'mit') { await expect(card).toContainText('Sonst rechnet die Küche weiter mit dir.'); await expect(card.getByRole('button', { name: 'Ich esse nicht mit' })).toBeVisible(); await clean(p);
+      await p.addStyleTag({ content: '.lunch *{letter-spacing:.5em!important}' }); await clean(p); // breite oder groß gestellte Schrift: nichts ragt über den Rand, kein Knopf wird abgeschnitten
+      expect(await card.locator('.row2 button').evaluateAll(l => l.filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.textContent))).toEqual([]); }
     else await expect(card).toHaveCount(0);
   });
 }

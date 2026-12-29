@@ -43,9 +43,12 @@ export const SECURITY_HEADERS: Record<string, string> = {
   'referrer-policy': 'same-origin',
   'permissions-policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
 };
-function secured(res: Response): Response {
+/** Unverschlüsselt bei Cloudflare angekommen (eigene Domain ohne „Always Use HTTPS“)? cf-ray setzt nur Cloudflare selbst, lokal fehlt es. */
+const plainAtCloudflare = (req: Request, url: URL) => url.protocol === 'http:' && req.headers.has('cf-ray');
+function secured(res: Response, https = false): Response {
   if (res.status === 101 || res.webSocket) return res; // Live-Verbindung unverändert durchreichen
   const out = new Response(res.body, res);
+  if (https) out.headers.set('strict-transport-security', 'max-age=2592000'); // Browser merken sich 30 Tage lang: nur noch verschlüsselt
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) if (!out.headers.has(k)) out.headers.set(k, v);
   return out;
 }
@@ -161,7 +164,13 @@ export default {
   async fetch(req: Request, raw: Env, ctx: ExecutionContext): Promise<Response> {
     const env = counted(raw); // selbst gehostet: Verbrauch mitzählen
     if (env !== raw && new URL(req.url).hostname !== 'intern.invalid') tally({ requests: 1 }); // nicht die Selbstprüfung des Containers
-    return secured(await handle(req, env, ctx));
+    if (env.SELF_HOSTED) return secured(await handle(req, env, ctx)); // dort regelt der Vermittler https
+    const url = new URL(req.url);
+    if (plainAtCloudflare(req, url)) { // Passwörter und Allergien nie lesbar übertragen
+      url.protocol = 'https:';
+      return secured(url.pathname.startsWith('/api/') ? json({ error: t('Bitte öffne die Seite über die Adresse mit https://.', await langOf(req, env)) }, 403) : new Response(null, { status: 308, headers: { location: url.href } }));
+    }
+    return secured(await handle(req, env, ctx), url.protocol === 'https:');
   },
   /** Zwischenläufe nur für den Mailversand, nicht für Löschung, Archivierung oder sonstige Wartung. */
   async scheduled(ev: ScheduledController, raw: Env, ctx: ExecutionContext) {

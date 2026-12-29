@@ -317,7 +317,7 @@
     /* Mittagessen-Abfrage: oben angepinnt am letzten Con-Tag */
     .card.lunch{margin-top:12px;padding:10px 14px;flex-flow:row wrap;align-items:center;gap:8px 14px;border-color:color-mix(in srgb,var(--gold) 45%,var(--border));background:color-mix(in srgb,var(--gold-soft) 35%,var(--surface))}
     .card.lunch.mine{border-color:color-mix(in srgb,var(--mark) 55%,var(--border))}
-    .card.lunch.open{flex-flow:column;align-items:stretch}.card.lunch.open .lunch-ic{display:none}.card.lunch.open .lunch-t{flex:none}
+    .card.lunch.open{flex-flow:column;align-items:stretch}.card.lunch.open .lunch-ic{display:none}.card.lunch.open .lunch-t{flex:none}.card.lunch.open>*{max-width:100%}
     .lunch-ic{flex:none;width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--gold-soft);color:var(--gold)}
     .lunch-t{flex:1 1 260px;min-width:0;display:grid;gap:2px}
     .lunch-t .game{font-size:16px}
@@ -566,9 +566,10 @@
     .bubble b{display:block;font-size:12.5px;color:var(--brand-ink);margin-bottom:2px}
     .bubble.host{border:1px solid color-mix(in srgb,var(--gold) 50%,transparent)}
     .chat-n{background:var(--live);color:var(--surface);border-radius:99px;font-size:11px;padding:0 6px;font-weight:800;margin-left:2px}
-    .gm-add{border:1px dashed var(--border-strong);border-radius:14px;padding:12px 14px;display:grid;gap:10px}
+    .gm-add{border:1px dashed var(--border-strong);border-radius:14px;padding:12px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
     .gm-add.closed{border:0;padding:0;justify-items:start}.wish-hint:empty{display:none}.gm-add>.help{margin:0}#wish-add{margin-bottom:12px}.gm-add>.row2:first-child{align-items:center}
     .gm-add .row2{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end}
+    .lunch .gm-add .row2{display:flex;flex-wrap:wrap}.lunch .gm-add .row2>.btn{flex:1 1 auto;white-space:normal} /* große Schrift: Knöpfe rutschen untereinander */
     .gm-check{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.4}
     .gm-check input{width:20px;height:20px;margin-top:1px;accent-color:var(--mark);flex:none}
     /* Hintergrund nicht mitscrollen, solange ein Dialog/Bottom-Sheet offen ist. */

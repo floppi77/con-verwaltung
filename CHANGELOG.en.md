@@ -2,6 +2,33 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.4 – 29 December 2026
+
+### New
+
+- If a service appears on the invoice at 0%, you enter the reason under “Tax”.
+- If you change the amount of a registration, the overview marks invoices that no longer match.
+- Invoices of a deleted con can be viewed and cancelled under “Data for the tax office”.
+- From 2027 on, the app points out that invoices to businesses in Germany may have to be electronic invoices.
+
+### Fixed
+
+- With an amount set by hand, the invoice used the general tax rate instead of the one for overnight stays or day guests.
+- Amounts paid in excess now appear on the invoice as “Overpaid”.
+- The app warns if “Country & law” and the tax on the invoice contradict each other.
+- If an automatic invoice fails, this now appears under “Problems”.
+- Long footers no longer overlap on the invoice.
+- If the database was overloaded right after saving, registration reported an error although it had been saved.
+- Buttons on the meal card of the board were cut off with large text.
+
+### Security fixes
+
+- The server now stops very large requests at once. Before, it read them into memory completely.
+- With your own domain, the app redirects unencrypted visits to https and no longer accepts data over them.
+- Downloadable tables are better protected against injected formulas.
+
+<br>
+
 ## 0.98.3 – 29 December 2026
 
 ### New

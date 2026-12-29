@@ -89,6 +89,32 @@ export function finanzamtSection(k) {
           el('p', { class: 'help', text: T('Die Frist gilt auch für bezahlte und stornierte Ausgaben mit Belegen, frühestens ab Jahresende der letzten Erfassung. Offene Ausgaben bleiben erhalten. Bei laufenden Verfahren die Löschsperre nutzen.') })),
         due ? el('p', { class: 'help', style: 'margin:0;font-weight:600', text: due }) : null);
   }
+  /** Rechnungen einer gelöschten Con: ansehen und stornieren (bei bestehenden Cons geht das in deren Verwaltung). */
+  function goneInvoices(g) {
+    const day = iso => iso ? new Date(iso + 'T12:00:00').toLocaleDateString(window.CV?.locale || 'de-DE', { day: 'numeric', month: 'numeric', year: 'numeric' }) : '';
+    const box = el('div', { style: 'display:grid;gap:8px' }, el('p', { class: 'help', text: T('Lädt …') })), showPdf = async (b, inv) => {
+      b.disabled = true;
+      try { const x = await rootApi('admin/finanzamt/rechnung', { id: inv.id }); save(new Blob([fromBase64(x.pdf)], { type: 'application/pdf' }), x.name); }
+      catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
+    };
+    const fill = async () => {
+      try {
+        const list = (await rootApi('admin/finanzamt/rechnungen', { conId: g.conId })).invoices;
+        box.replaceChildren(el('p', { class: 'help', text: T('Die Con ist gelöscht. Ihre Rechnungen kannst du hier noch ansehen und stornieren, aber keine neuen ausstellen.') }),
+          ...list.map(inv => el('div', { class: 'fa-inv', style: 'display:flex;gap:8px;flex-wrap:wrap;align-items:center' },
+            el('div', { style: 'flex:1 1 200px' }, el('b', { translate: 'no', text: inv.number }), el('div', { class: 'help', text: [day(inv.date), inv.recipient, euro(inv.total), inv.kind === 'cancellation' ? T('Stornorechnung') : inv.cancelled ? T('storniert') : ''].filter(Boolean).join(' · ') })),
+            el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: e => showPdf(e.currentTarget, inv) }, 'PDF'), // i18n-ok: Dateiart
+            inv.kind === 'invoice' && !inv.cancelled ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: async e => {
+              const b = e.currentTarget;
+              if (!confirm(tf('Rechnung {*} stornieren? Es entsteht eine Stornorechnung, die Rechnung bleibt erhalten.', inv.number))) return;
+              b.disabled = true;
+              try { const x = await rootApi('admin/finanzamt/stornieren', { id: inv.id }); toast(tf('Storniert. Stornorechnung {*} ist angelegt.', x.number), 6000); await fill(); }
+              catch (err) { toast(err.message, 6000); b.disabled = false; }
+            } }, T('Rechnung stornieren')) : null)));
+      } catch (e) { box.replaceChildren(el('div', { class: 'err', role: 'alert', text: e.message })); }
+    };
+    return el('details', { class: 'more', style: 'flex-basis:100%', ontoggle: e => { if (e.target.open && !e.target.dataset.da) { e.target.dataset.da = '1'; fill(); } } }, el('summary', { text: T('Rechnungen ansehen oder stornieren') }), box);
+  }
   function render() {
     if (groups === null) { load(); return el('div', { class: 'card' }, el('p', { class: 'help', text: T('Lädt …') })); }
     return el('div', { class: 'card', style: 'display:grid;gap:12px' },
@@ -105,6 +131,7 @@ export function finanzamtSection(k) {
           catch (e) { toast(e.message, 6000); }
         } }, g.held ? T('Löschsperre aufheben') : T('Löschen sperren')),
         el('button', { class: 'btn btn-soft btn-sm', type: 'button', disabled: !!working, onclick: e => download(g, e.currentTarget) }, T('ZIP herunterladen')),
+        g.invoices && !g.exists ? goneInvoices(g) : null,
         g.expenses && !g.held && !g.sample ? el('details',{style:'flex-basis:100%'},el('summary',{text:T('Ausgabenarchiv verwalten')}),
           el('p',{class:'help',text:T('Erst nach Ablauf aller Pflichten löschen. Ausgaben und Belegkopien verschwinden auch aus der Kostenübersicht. Zahlungen und Rechnungen bleiben erhalten.')}),
           el('button',{class:'btn btn-ghost btn-sm',type:'button',onclick:async()=>{

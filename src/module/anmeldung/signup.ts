@@ -11,7 +11,7 @@ import { identifyCore, sessionFor } from '../pinnwand/people';
 import { boardNameOf, nameModeOf } from '../../names';
 import { NICK_MAX, isDeleteWord, line, multiline } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
-import { guarded } from '../../folge';
+import { guarded, persistent, savedOrThrow } from '../../folge';
 import { attempt, checkLock, clientIp, recordFail, takeTry } from '../../lock';
 import { EMAIL, mailBudget, mailCfg, needMail, sendMail, sendWithImage } from '../../mail';
 import { PAY_IMAGE_NOTE, accountOf, payCard, payImage } from '../../girocode';
@@ -550,29 +550,30 @@ export async function signup(req: Request, env: Env, con: ConRow) {
       if (waitlistFull(s, use, 1) && allFull(s, [...types.values()], use, range(con).days.map(d => d.date))) fail(409, OVERBOOKED_MSG, { overbooked: true });
       fail(409, noFitMsg(f.persons.length));
     }
-    const id = crypto.randomUUID(), token = randomToken(), now = Date.now(), pids = f.persons.map(() => crypto.randomUUID());
+    const id = crypto.randomUUID(), token = randomToken(), hash = await sha256Hex(token), now = Date.now(), pids = f.persons.map(() => crypto.randomUUID());
     const way = wayIn(body.payWay, s, invite?.helper && f.persons.length === 1 ? '' : undefined); f.persons.forEach(p => { p.payWay = way; });
     // Über eine Helfer-Einladung angemeldet: Die eingeladene Person (steht im Formular zuerst) ist kostenlos dabei, Begleitpersonen zahlen normal.
     // Gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung.
     f.persons.forEach((p, i) => { p.helper = i === 0 && !!invite?.helper; });
     const { total: amount, waived } = costOf(s, types, f.persons), helper = allHelpers(f.persons);
-    await env.DB.batch([
+    await savedOrThrow(() => env.DB.batch([
       ...guard,
       env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, waived, invite_id, billing)
                       SELECT ?1, ?2, MAX(COALESCE(MAX(ref_no), 0), (SELECT last_ref FROM cons WHERE id = ?2)) + 1, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?9, ?9, ?9, ?10, ?11, ?12, ?13 FROM registrations WHERE con_id = ?2`)
-        .bind(id, con.id, f.email, await sha256Hex(token), status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, waived, invite?.id ?? null, f.billing ?? ''),
+        .bind(id, con.id, f.email, hash, status, f.note, amount, f.inviteOk ? 1 : 0, now, helper ? 1 : 0, waived, invite?.id ?? null, f.billing ?? ''),
       ...f.persons.map((p, i) => insertPerson(env, con, id, i, p, { id: pids[i] })),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
       ...(f.persons.some(p => p.cookSet?.length) ? [bump(env, con.id)] : []), // wer was kocht, steht auf der Pinnwand
-    ]);
-    const row = (await env.DB.prepare('SELECT ref_no FROM registrations WHERE id = ?').bind(id).first<{ ref_no: number }>())!;
+    ]), () => env.DB.prepare('SELECT 1 AS x FROM registrations WHERE id = ?').bind(id).first());
+    const row = (await persistent(() => env.DB.prepare('SELECT ref_no FROM registrations WHERE id = ?').bind(id).first<{ ref_no: number }>()))!;
     return { id, token, status, amount, helper, ref: refText(s, row.ref_no) };
   });
-  const reg = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>())!;
-  const mailReady = !!(await mailCfg(env));
-  later(env, confirmMail(env, con, reg, token, new URL(req.url).origin, 'neu', await langOf(req, env)));
-  if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, new URL(req.url).origin); // kostenlos: Zugang gleich
-  if (status === 'confirmed') await fireAuto(env, con, id, 'confirm', new URL(req.url).origin); // automatische Rechnung (nur mit Rechnungsadresse)
+  // Ab hier steht die Anmeldung: Eine kurz überlastete Datenbank darf nicht mehr „bitte noch einmal“ melden, sonst hieße es beim zweiten Mal „gibt es schon“
+  const reg = (await persistent(() => env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(id).first<RegRow>()))!;
+  const mailReady = !!(await persistent(() => mailCfg(env))), L = await langOf(req, env), origin = new URL(req.url).origin;
+  later(env, persistent(() => confirmMail(env, con, reg, token, origin, 'neu', L), [500, 1500, 4000, 8000]));
+  if (status === 'confirmed' && (amount === 0 || helper)) await kickAccess(env, origin); // kostenlos: Zugang gleich
+  if (status === 'confirmed') await fireAuto(env, con, id, 'confirm', origin); // automatische Rechnung (nur mit Rechnungsadresse)
   return json({ ok: true, token, status, ref, mailReady }, 201);
 }
 /** Wunsch-Benutzernamen: noch frei? (Vergeben wird erst beim Anlegen des Kontos – ist er bis dahin weg, gibt es den Vorschlag.) */
@@ -693,7 +694,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
   await followNames(env, con, before, names, reg.email);
   const moved = await followMails(env, con.id, reg.id, reg.email, mails); // eigene E-Mail-Adresse ergänzt oder berichtigt: Zugang geht (neu) dorthin
   if ((added || moved) && reg.status === 'confirmed') kickAccess(env, new URL(req.url).origin); // Zugang der neuen Person gleich schicken
-  const fresh = (await env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>())!;
+  const fresh = (await persistent(() => env.DB.prepare('SELECT * FROM registrations WHERE id = ?').bind(reg.id).first<RegRow>()))!;
   // Bestätigung mit dem neuen Stand – höchstens eine je Stunde und Anmeldung, damit mehrmaliges Speichern das Postfach nicht füllt
   const once = !changes.length ? null : await env.DB.prepare('INSERT INTO lockouts (key, fails, locked_until, last_ms) VALUES (?1, 1, 0, ?2) ON CONFLICT(key) DO UPDATE SET last_ms = ?2 WHERE last_ms < ?2 - 3600000').bind('reg-changed:' + reg.id, Date.now()).run().catch(() => null);
   if (once?.meta.changes) later(env, confirmMail(env, con, fresh, req.headers.get('x-reg') || '', new URL(req.url).origin, 'geaendert', await langOf(req, env), changes));

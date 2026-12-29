@@ -5,7 +5,7 @@
  */
 import type { Env } from './env';
 import { sha256Hex } from './crypto';
-import { ApiError } from './http';
+import { ApiError, dbBusy } from './http';
 
 /** run liest den Stand, prüft und speichert in einem Batch mit den guard-Anweisungen; bei einem Zusammenstoß läuft es erneut.
  *  busy = Meldung, falls es auch nach vielen Versuchen nicht klappt. */
@@ -22,6 +22,20 @@ export async function guarded<T>(env: Env, key: string, busy: string, run: (guar
       await new Promise(r => setTimeout(r, Math.random() * Math.min(200, 15 * round)));
     }
   }
+}
+
+/** Lesen oder Nacharbeit, wenn schon gespeichert ist: Ist die Datenbank kurz überlastet, gleich noch einmal, statt „überlastet“ zu melden. Nur für Schritte, die sich wiederholen lassen. */
+export async function persistent<T>(run: () => Promise<T>, waits = [250, 600, 1400, 3000]): Promise<T> {
+  for (let i = 0; ; i++) {
+    try { return await run(); }
+    catch (e) { if (!dbBusy(e) || i >= waits.length) throw e; }
+    await new Promise(r => setTimeout(r, waits[i] * (.7 + Math.random() * .6)));
+  }
+}
+/** Speichern in einem Batch, dessen Ausgang bei Überlast unklar sein kann (gespeichert, aber die Antwort ging verloren): Dann nachsehen. */
+export async function savedOrThrow(save: () => Promise<unknown>, there: () => Promise<unknown>): Promise<void> {
+  try { await save(); }
+  catch (e) { if (!dbBusy(e) || !(await persistent(there).catch(() => false))) throw e; }
 }
 
 /** Kennung eines neuen Eintrags: mit Vorgangsschlüssel des Browsers (once) immer dieselbe je Con und Person – ein wiederholtes Absenden legt nichts doppelt an.

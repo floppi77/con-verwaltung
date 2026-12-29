@@ -13,7 +13,7 @@ import { modulesOf } from './modulkatalog';
 import { A4, Pdf, type Page, wrap } from './pdf';
 import { type MarginReport, marginReport } from './marge';
 import { zonedParts } from './tz';
-import { type InvRow, cfgOf, archivedPdf, pdfName } from './module/rechnung/rechnung';
+import { type InvRow, archivedPdf, cancelInvoice, cfgOf, pdfName } from './module/rechnung/rechnung';
 import type { Snapshot, Variant } from './module/rechnung/layout';
 
 
@@ -246,7 +246,7 @@ const TX: Record<Variant, Tx> = { de: TX_DE, 'en-GB': TX_EN, 'en-US': TX_US };
 /* ---------- CSV (Excel: Deutsch mit Semikolon und Dezimalkomma, Englisch mit Komma und Dezimalpunkt; UTF-8 mit BOM) ---------- */
 const money = (x: Tx, c: number | null) => c === null || c === undefined ? '' : (c / 100).toFixed(2).replace('.', x.dec);
 const csv = (x: Tx, rows: unknown[][]) => {
-  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return new RegExp('[' + x.sep + '"\\n\\r]').test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t) && !/^-?\d+([.,]\d+)?$/.test(t)) t = "'" + t; return new RegExp('[' + x.sep + '"\\n\\r]').test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   return '﻿' + rows.map(r => r.map(esc).join(x.sep)).join('\r\n') + '\r\n';
 };
 const conCell = (r: Report) => (r.con.sample ? TX[r.variant].sample + ' – ' : '') + r.con.name;
@@ -414,5 +414,20 @@ export async function financeInvoicePdf(env: Env, id: unknown, origin: string) {
   if (!row) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
   const file = await archivedPdf(env,row,origin);
   return json({ name: pdfName(row), pdf: b64(file.pdf), sha256:file.sha256, archivedMs:file.archived_ms, reconstructed: !JSON.parse(row.data).phase });
+}
+/** Rechnungen einer gelöschten Con: Die Verwaltung der Con gibt es nicht mehr, ansehen und berichtigen muss trotzdem gehen. */
+export async function financeInvoices(env: Env, conId: unknown) {
+  const rows = await all<{ id: string; number: string; kind: string; total: number; recipient: string; issued_ms: number; cancelled_by: string | null; date: string; currency: string | null }>(env,
+    "SELECT id, number, kind, total, recipient, issued_ms, cancelled_by, json_extract(data, '$.issueDate') AS date, json_extract(data, '$.currency') AS currency FROM invoices WHERE con_id = ? ORDER BY issued_ms DESC, seq DESC", String(conId ?? ''));
+  return json({ invoices: rows.map(r => ({ id: r.id, number: r.number, kind: r.kind, total: r.total, recipient: r.recipient, date: r.date, cancelled: !!r.cancelled_by })) });
+}
+/** Stornorechnung zu einer Rechnung, deren Con schon gelöscht ist (sonst geht das in der Verwaltung der Con). */
+export async function financeCancel(env: Env, id: unknown) {
+  const row = await env.DB.prepare('SELECT con_id, con_name FROM invoices WHERE id = ?').bind(String(id ?? '')).first<{ con_id: string; con_name: string }>();
+  if (!row) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
+  if (await env.DB.prepare('SELECT 1 AS x FROM cons WHERE id = ?').bind(row.con_id).first()) throw new ApiError(409, 'Diese Con gibt es noch. Bitte storniere die Rechnung in ihrer Verwaltung.');
+  const tz = await env.DB.prepare('SELECT tz FROM payment_events WHERE con_id = ? ORDER BY seq DESC LIMIT 1').bind(row.con_id).first<string>('tz');
+  const r = await cancelInvoice(env, { id: row.con_id, name: row.con_name, time_zone: tz || 'Europe/Berlin' }, String(id));
+  return json({ ok: true, id: r.id, number: r.number }, 201);
 }
 export const fileBase = (r: Report) => (r.con.sample ? TX[r.variant].sample + '-' : '') + TX[r.variant].fileBase + '-' + (r.con.name.toLowerCase().replace(/[^a-z0-9äöüß]+/g, '-').replace(/^-+|-+$/g, '') || 'con');

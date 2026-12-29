@@ -4,7 +4,7 @@
 import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
-import { rateText } from './steuer.js';
+import { hasZeroRate, rateText } from './steuer.js';
 import { marginBox, marginDraft, marginLand, marginOut, showProblems, splitBox, splitDraft, splitOut } from './verwaltung-steuer.js';
 import { margeCard } from './verwaltung-marge.js';
 export function rechnungSection(k) {
@@ -171,6 +171,9 @@ export function rechnungSection(k) {
     const box = taxed ? splitBox(c.parts, { el, field, help, money: v => money(v), prices: st.prices || { night: [], day: [] }, offers: st.offers, code: code(), rates: () => ({ main: c.taxRate, night: c.nightRate, day: c.dayRate }) }) : null;
     const taxRate = input(c.taxRate, v => { c.taxRate = v; box?.draw(); }), taxNote = input(c.taxNote, v => { c.taxNote = v; }, { multi: true, rows: 2, max: 400 });
     taxRate.dataset.split = 'cfg.taxRate';
+    // Grund für 0 %: nur sichtbar, wenn eine Leistung mit 0 % vorkommt (oder schon etwas eingetragen ist)
+    const zeroField = field(T('Grund für 0 %'), input(c.zeroNote, v => { c.zeroNote = v; }, { max: 200, ph: T('z. B. Kurtaxe: durchlaufender Posten') }), T('Steht auf jeder Rechnung mit einer Leistung zu 0 %. Den richtigen Grund nennt dir die Steuerberatung.'));
+    const syncZero = () => { zeroField.hidden = !(taxed || margin) || code() === 'US' || !(c.zeroNote || hasZeroRate(cfgBody().body)); };
     const taxSel = select([['none', !code() || code() === 'DE' || code() === 'AT' ? T('Ohne Umsatzsteuer (Kleinunternehmer, gemeinnützig, steuerfrei)') : T('Ohne Steuer')], ['rate', code() === 'CH' ? T('Mit Mehrwertsteuer') : T('Mit Umsatzsteuer / VAT / Sales Tax')], ...(marginLand(code()) || c.taxMode === 'margin' ? [['margin', T('Nur die Marge (Reiseleistungen)')]] : [])], c.taxMode, v => { c.taxMode = v; k.render(); });
     const due = input(c.dueDays, v => { c.dueDays = v; }); due.dataset.split = 'cfg.dueDays'; due.inputMode = 'numeric';
     const autoText = el('p', { class: 'help' }), autoNeed = el('div', { class: 'vw-sec' });
@@ -188,7 +191,7 @@ export function rechnungSection(k) {
         cols(field(T('Steuersatz in %'), taxRate),
           prices.night.length || c.nightRate ? field(T('Übernachtungsgäste in %'), input(c.nightRate, v => { c.nightRate = v; box?.draw(); }, { ph: T('allgemeiner Satz') })) : null,
           prices.day.length || c.dayRate ? field(T('Tagesgäste in %'), input(c.dayRate, v => { c.dayRate = v; box?.draw(); }, { ph: T('allgemeiner Satz') })) : null),
-        more('rate', T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.'), T('Leer übernimmt den allgemeinen Satz. Legst du bei einer Anmeldung einen eigenen Gesamtbetrag fest, gilt ohne Aufteilung der allgemeine Satz.'),
+        more('rate', T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.'), T('Leer übernimmt den allgemeinen Satz. Weicht der Betrag einer Anmeldung von den Preisen ab, etwa weil du ihn selbst festgelegt hast, verteilt ihn die Rechnung im selben Verhältnis auf die Steuersätze.'),
           ...(marginLand(code()) && prices.night.length ? [T('Kaufst du Unterkunft oder Essen ein und verkaufst sie im eigenen Namen weiter? Dann gilt womöglich „Nur die Marge“, siehe Auswahl oben. Bitte vorher steuerlich klären.')] : [])), box.node,
         !code() || code() === 'US' ? field(T('USA · Steuergebiet'), input(c.jurisdiction, v => { c.jurisdiction = v; }, { max: 90 })) : null,
         code() && code() !== 'GB' ? null : el('details', { open: c.variant === 'en-GB' && window.CV.currency !== 'GBP' ? true : null },
@@ -201,12 +204,12 @@ export function rechnungSection(k) {
           field(T('Hinweis zur Steuer auf der Rechnung'), taxNote, L().tax.smallNote ? T('Bei Kleinunternehmern wird der Hinweis automatisch gesetzt. Bei Gemeinnützigkeit die konkrete Rechtsgrundlage eintragen.') : code() === 'CH' ? T('Wer nicht im Register der Steuerpflichtigen steht, darf auf der Rechnung nicht auf die Mehrwertsteuer hinweisen. Bitte leer lassen.') : T('Nur ausfüllen, wenn ein Hinweis nötig ist.'))];
     const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'),
       more('erechnung', !code() || code() === 'DE' ? T('Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.') : T('Dieses Modul erzeugt PDF-Rechnungen, keine elektronischen Rechnungen in strukturierter Form.')));
-    return watch(foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { id: 'inv-cfg', cls: 'rf', open: false },
+    const node = watch(foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { id: 'inv-cfg', cls: 'rf', open: false },
       sec('palette', T('Aussehen und Sprache'),
         long('variant', T('Ausführung'), select(VARIANTS, c.variant, v => { c.variant = v; }), T('Die Ausführung bestimmt Sprache, Datums- und Zahlenschreibweise, das Papierformat (USA: Letter) und die Begriffe (VAT/Tax). Die Ausführung kannst du je Rechnung ändern. Die Währung gilt für die gesamte Instanz.'))),
       sec('amt', T('Steuer'),
         st.salesTax ? null : field(code() ? T(L().tax.name) : T('Umsatzsteuer'), taxSel, code() && c.taxMode === 'rate' ? tf('Übliche Sätze: {*}. Welcher gilt, bitte steuerlich klären.', T(L().tax.rates)) : undefined),
-        ...vatSec),
+        ...vatSec, zeroField),
       sec('text', T('Zahlungsfrist und Texte'),
         cols(field(T('Zahlungsfrist in Tagen'), due)),
         field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
@@ -216,6 +219,8 @@ export function rechnungSection(k) {
         autoText, autoNeed),
       el('div', { class: 'actions' }, save, st.canEdit ? el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-sample', onclick: sample }, T('Beispielrechnung ansehen')) : null),
       note), 'cfg');
+    syncZero(); node.addEventListener('input', syncZero); node.addEventListener('change', syncZero); node.addEventListener('click', () => queueMicrotask(syncZero));
+    return node;
   }
 
   /* ----- Warum keine Anmeldung zur Auswahl? ----- */
@@ -391,7 +396,9 @@ export function rechnungSection(k) {
         x.sentMs ? el('span', { class: 'badge active', title: x.sentTo || '', text: T('verschickt') }) : null)),
       el('b', { class: 'inv-sum', text: money(x.total, x.variant, x.currency) }),
       el('div', { class: 'inv-acts' }, btn(T('Ansehen'), () => pdf(x, false), 'btn-soft'), direct ? send() : null,
-        toggle), box);
+        toggle),
+      x.regCancelled || x.regAmount !== undefined ? el('p', { class: 'inv-diff' }, ico('achtung'), el('span', { text: x.regCancelled ? T('Die Anmeldung ist storniert.') : tf('Die Anmeldung kostet jetzt {*}.', money(x.regAmount, x.variant, x.currency)) })) : null,
+      box);
     box.append(...[btn(T('Herunterladen'), () => pdf(x, true)),
         direct ? null : send(),
         x.kind === 'invoice' && !x.cancelledBy ? btn(T('Stornieren'), () => {
@@ -401,10 +408,11 @@ export function rechnungSection(k) {
     return row;
   }
   function listCard() {
-    const rows = st.invoices;
+    const rows = st.invoices, off = rows.filter(x => x.regCancelled || x.regAmount !== undefined).length;
     return el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: T('Ausgestellte Rechnungen') }),
       making || bulk ? null : el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-new', onclick: () => { making = true; k.render(); } }, ico('plus'), ' ', T('Neue Rechnung')),
         el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-many', onclick: () => { bulk = { sel: new Set(st.candidates.filter(c => c.billing).map(c => c.id)), mail: false, job: null, results: null }; k.render(); } }, T('Mehrere erstellen')))),
+      off ? el('div', { class: 'warn', role: 'status', id: 'inv-off' }, el('b', { text: off === 1 ? T('Eine Rechnung passt nicht mehr zur Anmeldung.') : tf('{*} Rechnungen passen nicht mehr zur Anmeldung.', off) }), ' ', T('Storniere sie unter „Mehr“. Kostet die Anmeldung noch etwas, stell danach eine neue aus.')) : null,
       rows.length ? el('ul', { class: 'invs' }, rows.map(invoiceRow)) : help(T('Noch keine Rechnung ausgestellt.')));
   }
 

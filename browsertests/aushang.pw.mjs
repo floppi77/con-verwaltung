@@ -55,6 +55,7 @@ test('Aushang ohne QR-Code: viele Programmpunkte enden mit einem Hinweis, auch a
   for (const [lang, more] of [['de', 'Weitere Programmpunkte stehen auf der Pinnwand unter „Infos“.'], ['en', 'More programme items are on the board under “Info”.']]) {
     const w = await aushang(open, slug, false, { lang });
     await expect(w.locator('.prog .more')).toHaveText(more); await expect(w.locator('.prog .more')).toBeVisible();
-    const n = await w.locator('.prog .row').count(); expect(n).toBeGreaterThan(3); expect(n).toBeLessThan(60); await onePage(w);
+    const n = await w.locator('.prog .row').count(); expect(n).toBeGreaterThan(1); expect(n).toBeLessThan(60); // wie viele passen, hängt von der Schrift des Rechners ab
+    await onePage(w);
   }
 });

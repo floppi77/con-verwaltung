@@ -1,6 +1,6 @@
 import type { Env } from '../../env';
 import { type ConRow, bump, runBump, requireOrga } from '../../con';
-import { ApiError, json, readBody } from '../../http';
+import { ApiError, json, readBody, readBytes } from '../../http';
 
 /**
  * Raumplan (für Fortgeschrittene): je Raum ein Bild, darauf die Tische des Raums platziert (x/y als Anteil 0–1).
@@ -31,9 +31,7 @@ export async function uploadPlan(req: Request, env: Env, con: ConRow, url: URL) 
   const room = await roomOf(env, con, url.searchParams.get('raum'));
   const w = Math.round(Number(url.searchParams.get('w'))), h = Math.round(Number(url.searchParams.get('h')));
   if (!(w >= 50 && w <= 4000 && h >= 50 && h <= 4000)) fail(400, 'Ungültige Bildgröße.');
-  if (Number(req.headers.get('content-length') || 0) > PLAN_MAX_BYTES) fail(413, 'Das Bild ist zu groß (höchstens 1,5 MB).');
-  const buf = new Uint8Array(await req.arrayBuffer());
-  if (buf.length > PLAN_MAX_BYTES) fail(413, 'Das Bild ist zu groß (höchstens 1,5 MB).');
+  const buf = await readBytes(req, PLAN_MAX_BYTES, 'Das Bild ist zu groß (höchstens 1,5 MB).');
   const type = sniffImage(buf) || fail(400, 'Bitte ein Bild als JPEG, PNG oder WebP hochladen.');
   await env.DB.batch([
     env.DB.prepare(`INSERT INTO room_plans (con_id, room_id, image, type, w, h, rev) VALUES (?, ?, ?, ?, ?, ?, ?)

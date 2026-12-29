@@ -17,9 +17,11 @@ export async function autoInvoice(env: Env, con: ConRow, regId: string, trigger:
   const reg = await env.DB.prepare('SELECT email, billing, status, paid_amount < COALESCE(amount_override,amount) AS partial FROM registrations WHERE id = ? AND con_id = ?').bind(regId, con.id).first<{ email: string; billing: string; status: string; partial: number | null }>();
   const recipient = billingOf(reg?.billing);
   if (!reg || reg.status !== 'confirmed' || !recipient) return;
+  // Schon eine gültige Rechnung, oder eine weitere Teilzahlung nach der Anzahlungsrechnung: nichts zu tun, die Schlussrechnung folgt mit dem Rest
+  if (await env.DB.prepare("SELECT 1 FROM invoices WHERE kind = 'invoice' AND cancelled_by IS NULL AND (registration_id = ?1 OR (?2 AND advance_for = ?1))").bind(regId, trigger === 'paid' && reg.partial ? 1 : 0).first()) return;
   let made: { id: string };
   try { made = await createInvoice(env, con, { registrationId: regId, recipient, advance: trigger === 'paid' && !!reg.partial }); }
-  catch (e) { if (e instanceof ApiError) { console.error('rechnung-auto: keine Rechnung –', e.message); return; } throw e; }
+  catch (e) { if (e instanceof ApiError) { await taskFailed(env, 'Automatische Rechnung erstellen', e); return; } throw e; }
   const row = await env.DB.prepare('SELECT * FROM invoices WHERE id = ?').bind(made.id).first<InvRow>();
   if (!row) return;
   try { await sendInvoice(env, row, reg.email, origin); }

@@ -33,7 +33,7 @@ export async function paymentCsv(env: Env, conId: unknown) {
     .all<{ zone: string; currency: string; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>();
   if (!results.length) throw new ApiError(404, 'Für diese Con gibt es keine Zahlungsunterlagen (mehr).');
   const money = (c: number | null) => c === null ? '' : (c / 100).toFixed(2).replace('.', ',');
-  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const rows = [['Con', 'Verwendungszweck', 'Name', 'Betrag (' + results[0].currency + ')', 'Bezahlt am', 'Zurückgezahlt am', 'Zurückgezahlt (' + results[0].currency + ')'],
     ...results.map(r => [r.con_name, r.ref, r.name, money(r.amount), whenText(r.paid_ms, r.zone),
       r.refund_ms ? whenText(r.refund_ms, r.zone) : '', r.refund_ms ? money(r.refund_amount ?? r.amount) : ''])];

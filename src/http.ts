@@ -38,10 +38,25 @@ export const errorResponse = (e: unknown, lang: Lang = 'de', req?: Request): Res
   return json({ error: t('Interner Fehler. Bitte später noch einmal versuchen.', lang) }, 500);
 };
 
+/** Inhalt einer Anfrage, höchstens max Bytes. Bricht beim Überschreiten sofort ab: Ohne Längenangabe landete sonst erst alles im Arbeitsspeicher. */
+export async function readBytes(req: Request, max: number, tooBig = 'Die Anfrage ist zu groß.'): Promise<Uint8Array> {
+  if (Number(req.headers.get('content-length')) > max) throw new ApiError(413, tooBig);
+  if (!req.body) return new Uint8Array();
+  const parts: Uint8Array[] = [], reader = req.body.getReader(); let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) { await reader.cancel().catch(() => {}); throw new ApiError(413, tooBig); }
+    parts.push(value);
+  }
+  if (parts.length === 1 && parts[0].byteLength === parts[0].buffer.byteLength) return parts[0];
+  const all = new Uint8Array(size); let at = 0; for (const p of parts) { all.set(p, at); at += p.byteLength; }
+  return all;
+}
 /** JSON-Körper lesen; standardmäßig max. 64 KB. */
 export async function readBody(req: Request, limit = 65536): Promise<Record<string, unknown>> {
-  if (Number(req.headers.get('content-length')) > limit * 4) throw new ApiError(413, 'Die Anfrage ist zu groß.');
-  const text = await req.text();
+  const text = new TextDecoder().decode(await readBytes(req, limit * 4));
   if (text.length > limit) throw new ApiError(413, 'Die Anfrage ist zu groß.');
   if (!text) return {};
   try {

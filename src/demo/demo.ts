@@ -37,7 +37,7 @@ export const DEMO_API_ALLOWED = new Set([
   'POST /api/stoerung', 'GET /api/sprache.js', 'GET /api/i18n-en.js', // eigene Sprache wählt jeder per Cookie
   'GET /api/admin/vorlagen', 'POST /api/admin/vorlagen/loeschen', 'POST /api/admin/vorlagen/vergleich', // Con-Vorlagen: der Demo-Reset räumt sie auf
   'GET /api/admin/statistik', 'GET /api/admin/kennzahlen', 'POST /api/admin/kennzahlen/loeschen', // Kennzahlen: der Demo-Reset legt sie neu an
-  'GET /api/admin/guv', 'GET /api/admin/euer', 'GET /api/admin/euer/buchungsliste', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
+  'GET /api/admin/guv', 'GET /api/admin/euer', 'GET /api/admin/euer/buchungsliste', 'GET /api/admin/finanzamt', 'POST /api/admin/finanzamt', 'POST /api/admin/finanzamt/rechnung', 'POST /api/admin/finanzamt/rechnungen', // Daten fürs Finanzamt: in der Demo nur Muster (Demo-Daten, ausdrücklich gekennzeichnet)
   'POST /api/admin/finanzamt/beleg',
   'GET /api/admin/verbrauch', // ohne Schlüssel Beispielwerte, mit Schlüssel der echte Verbrauch der Demo-Instanz (verbrauch.ts)
 ]);
@@ -46,7 +46,7 @@ export const DEMO_API_BLOCKED = new Set([
   'GET /api/admin/auskunft', 'POST /api/admin/auskunft', 'POST /api/admin/auskunft/vorschau', 'POST /api/admin/auskunft/senden', 'POST /api/admin/auskunft/erledigt',
   // Sicherungen enthalten die Daten aller; in der Demo setzt ohnehin die Nacht zurück
   'GET /api/admin/sicherung', 'POST /api/admin/sicherung', 'GET /api/admin/sicherung/vergleich', 'GET /api/admin/sicherung/datei', 'POST /api/admin/sicherung/hochladen', 'POST /api/admin/sicherung/loeschen', 'POST /api/admin/sicherung/zurueck', 'POST /api/admin/sicherung/monatlich',
-  'POST /api/admin/finanzamt/ausgaben-loeschen', 'GET /api/admin/euer/datev', 'POST /api/admin/euer/datev',
+  'POST /api/admin/finanzamt/ausgaben-loeschen', 'POST /api/admin/finanzamt/stornieren', 'GET /api/admin/euer/datev', 'POST /api/admin/euer/datev',
   'GET /api/admin/leistung', 'POST /api/admin/leistung', 'POST /api/admin/verbrauch',
   'POST /api/admin/update-ausblenden', 'POST /api/admin/github', 'POST /api/admin/name',
   'POST /api/admin/password', 'POST /api/admin/username',

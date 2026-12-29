@@ -35,7 +35,7 @@ export async function demoInvoices(env: Env, con: ConRow) {
     .bind(JSON.stringify(RECIPIENTS[i]), g.id)));
 
   // Nur die Schnappschüsse variieren. Die Einstellungen der Demo bleiben beim deutschen Standard.
-  const english = { ...cfg, taxMode: 'rate' as const, intro: 'SAMPLE – fictional registration. Please do not pay.', outro: '' };
+  const english = { ...cfg, taxMode: 'rate' as const, nightRate: undefined, dayRate: undefined, split: undefined, intro: 'SAMPLE – fictional registration. Please do not pay.', outro: '' };
   const draft = (i: number, config: InvoiceCfg, options: { items?: unknown; advance?: boolean; prior?: Snapshot } = {}, seller = issuer) => {
     const g = results[i];
     const { prior, ...input } = options;

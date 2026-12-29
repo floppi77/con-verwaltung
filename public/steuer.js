@@ -35,6 +35,13 @@ export function servicesOf(price, p, fed, mainRate) {
   add('program', take(p?.program), p?.program?.rate); othersOf(p).forEach((x, i) => add('other', take(x), x.rate, x.name, i));
   return rest > 0 ? [{ key: 'main', cents: rest, rate: mainRate }, ...out] : out;
 }
+/** Kann eine Rechnung mit diesen Einstellungen eine Leistung mit 0 % enthalten? Dann gehört der Grund dazu. */
+export function hasZeroRate({ taxMode, taxRate, nightRate, dayRate, split, margin }) {
+  const blank = v => v == null || String(v).trim() === '', zero = v => !blank(v) && Number(String(v).replace(',', '.')) === 0, or = v => blank(v) ? taxRate : v;
+  const legs = p => p ? [p.meals?.amount > 0 && p.meals.rate, p.meals?.amount > 0 && p.meals.drinks > 0 && p.meals.drinksRate, p.program?.amount > 0 && p.program.rate, ...othersOf(p).map(x => x.rate)].filter(x => x !== false && x !== undefined) : [];
+  if (taxMode === 'margin') return [or(dayRate), ...legs(margin?.own)].some(zero);
+  return taxMode === 'rate' && [or(nightRate), or(dayRate), ...legs(split?.night), ...legs(split?.day)].some(zero);
+}
 /** Betrag im Verhältnis der Gewichte verteilen: ganze Cent, Summe stimmt genau. Ist er höchstens so groß wie alle Gewichte zusammen, bekommt keins mehr als sein Gewicht. */
 export function shareOut(cents, weights) {
   const all = weights.reduce((a, w) => a + w, 0); let run = 0, done = 0;

@@ -24,9 +24,11 @@ import { billingOf } from './billing';
 import { invoiceMail } from './mailtext';
 import { cleanAccountNo, cleanRouting, cleanSortCode, isQrIban } from '../../girocode';
 import { land, landChosen, rules } from '../../land';
+import { loadForm } from '../../rechtsform';
 import { addedTax, basePersonCost, mealRule, personCost } from '../anmeldung/registration';
-import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, coverOf, hasSplit, marginIn, ratedLines, scaled, splitIn, spread, travelOf } from './leistung';
+import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, coverOf, marginIn, ratedLines, ratesIn, sharesFor, splitIn, spread, travelOf } from './leistung';
 import { slipOf } from './zahlteil';
+import { eInvoiceHint } from './erechnung';
 import { isDemo } from '../../demo/demo-basis';
 import { marginCsv, marginFile } from '../../finanzamt';
 import { marginView } from '../../marge';
@@ -36,12 +38,12 @@ import { EMAIL, mailBudget, mailCfg, sendMail } from '../../mail';
 const ISSUER_KEY = 'rechnung_aussteller';
 export interface IssuerCfg extends Issuer { numberPrefix: string }
 const EMPTY_ISSUER: IssuerCfg = { name: '', address: '', email: '', phone: '', website: '', taxNo: '', vatId: '', bank: '', iban: '', bic: '', footer: '', sortCode: '', accountNo: '', routing: '', numberPrefix: 'RE-{JJJJ}-' };
-export interface InvoiceCfg extends TaxOptions { variant: Variant; taxMode: 'none' | 'rate' | 'margin'; taxRate: number; taxNote: string; dueDays: number; intro: string; outro: string; auto: 'off' | 'confirm' | 'paid'; split?: TaxSplit; margin?: MarginCfg }
+export interface InvoiceCfg extends TaxOptions { variant: Variant; taxMode: 'none' | 'rate' | 'margin'; taxRate: number; taxNote: string; zeroNote?: string; dueDays: number; intro: string; outro: string; auto: 'off' | 'confirm' | 'paid'; split?: TaxSplit; margin?: MarginCfg }
 const DEFAULT_CFG: InvoiceCfg = { variant: 'de', taxMode: 'none', taxRate: 19, taxNote: '', dueDays: 14, intro: '', outro: '', auto: 'off' };
 /** Vorgaben, solange nichts gespeichert ist: Ausführung und Steuersatz passend zum Land des Veranstalters. */
 const defaultCfg = (): InvoiceCfg => ({ ...DEFAULT_CFG, variant: land() === 'GB' ? 'en-GB' : land() === 'US' ? 'en-US' : 'de', taxRate: rules().tax.rate || DEFAULT_CFG.taxRate });
 const INTRO: Record<Variant, string> = {
-  de: 'vielen Dank für Ihre Anmeldung. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:',
+  de: 'Vielen Dank für Ihre Anmeldung. Wir stellen Ihnen die Teilnahme wie folgt in Rechnung:',
   'en-GB': 'Thank you for registering. We are invoicing your participation as follows:',
   'en-US': 'Thank you for registering. We are invoicing your participation as follows:' };
 
@@ -83,9 +85,15 @@ function needIssuerNo(variant: Variant, cfg: InvoiceCfg, i: IssuerCfg, amount: n
   if (c === 'CH' && rate && !vat) throw new ApiError(400, 'Mehrwertsteuer darf nur ausweisen, wer im Register der Steuerpflichtigen eingetragen ist. Bitte die MWST-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
   if (c === 'GB' && landChosen() && rate && !vat) throw new ApiError(400, 'VAT darf nur ausweisen, wer dafür registriert ist. Bitte die VAT-Nummer beim Aussteller eintragen oder „Ohne Steuer“ wählen.');
 }
+/** Steht irgendwo 0 %? Dann gehört der Grund auf die Rechnung (§ 14 Abs. 4 Nr. 8 UStG, § 11 Abs. 1 UStG 1994, Art. 226 Nr. 11 MwStSystRL). In den USA steht die Steuer nicht im Preis. */
+const needsZeroNote = (c: InvoiceCfg) => land() !== 'US' && (c.taxMode === 'rate' || isMargin(c)) && ratesIn(ratesFor(c)).includes(0);
 /** Hinweise ohne Sperre, z. B. eine britische Rechnung mit VAT ohne VAT-Nummer des Ausstellers. */
-export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: IssuerCfg): string[] {
+export function invoiceWarnings(variant: Variant, cfg: InvoiceCfg, issuer: IssuerCfg, status = ''): string[] {
   const w: string[] = [];
+  // Widerspruch zu „Land & Recht“: Unberechtigt oder zu hoch ausgewiesene Umsatzsteuer schuldet der Aussteller (§ 14c UStG, § 11 Abs. 12 und 14 UStG 1994, Art. 27 MWSTG)
+  if ((status === 'klein' || status === 'frei') && cfg.taxMode !== 'none') w.push('Unter „Land & Recht“ steht, dass du keine Umsatzsteuer ausweist, hier ist aber eine Steuer eingestellt. Wer sie zu Unrecht auf eine Rechnung schreibt, schuldet sie dem Finanzamt trotzdem. Bitte klär das vor der nächsten Rechnung.');
+  if (status === 'regel' && cfg.taxMode === 'none') w.push('Unter „Land & Recht“ steht, dass du Umsatzsteuer ausweist, hier ist aber „Ohne Umsatzsteuer“ eingestellt. Bitte klär das vor der nächsten Rechnung.');
+  if (needsZeroNote(cfg) && !cfg.zeroNote?.trim()) w.push('Eine Leistung steht mit 0 % auf der Rechnung. Dann gehört der Grund dazu, zum Beispiel die Steuerbefreiung oder „durchlaufender Posten“. Bitte trag ihn unter „Steuer“ ein.');
   if (land() === 'DE' && variant === 'de' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben. Bei Kleinunternehmern auf § 19 UStG hinweisen. Gemeinnützigkeit allein genügt nicht.');
   if (land() === 'AT' && cfg.taxMode === 'none' && cfg.basis !== 'small' && !cfg.taxNote.trim()) w.push('Bitte den Grund für die Steuerbefreiung angeben, in Österreich gehört er auf die Rechnung (§ 11 UStG).');
   if (isMargin(cfg) && !cfg.margin!.stay && !Object.values(cfg.margin!.types || {}).some(Boolean)) w.push('Es fehlen die Einkaufskosten für die Übernachtung. Ohne sie zählt der ganze Preis als Marge.');
@@ -140,7 +148,14 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
       AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.registration_id = r.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL)
     ORDER BY r.ref_no LIMIT 2000`).bind(con.id).all<{ id: string; ref_no: number; partial: number | null; email: string; amount: number; name: string; billing: string }>();
   const regs = await loadRegSettings(env, con);
-  const warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer)]));
+  const status = (await loadForm(env))?.steuer || '', warnings = Object.fromEntries(VARIANTS.map(v => [v, invoiceWarnings(v, cfg, issuer, status)]));
+  // Rechnungen, die nicht mehr zur Anmeldung passen (Betrag geändert, storniert): Anzahlung und Schlussrechnung zählen zusammen
+  const amounts = new Map((await env.DB.prepare(`SELECT id, status, COALESCE(amount_override, amount) AS amount FROM registrations WHERE con_id = ?1 AND id IN (SELECT COALESCE(registration_id, advance_for) FROM invoices WHERE con_id = ?1)`)
+    .bind(con.id).all<{ id: string; status: string; amount: number }>()).results.map(x => [x.id, x]));
+  const billed = new Map<string, { sum: number; whole: boolean }>();
+  for (const i of results) if (i.kind === 'invoice' && !i.cancelled_by) { const id = i.registration_id ?? i.advance_for ?? '', b = billed.get(id) || { sum: 0, whole: false }; b.sum += i.total; b.whole ||= !!i.registration_id; billed.set(id, b); }
+  const mismatch = (i: InvRow) => { const id = i.registration_id ?? i.advance_for ?? '', reg = amounts.get(id), b = billed.get(id); if (i.kind !== 'invoice' || i.cancelled_by || !reg || !b || regs.payment === false) return {};
+    return reg.status === 'cancelled' || reg.status === 'purged' ? (reg.status === 'cancelled' ? { regCancelled: true } : {}) : b.whole ? (i.registration_id && b.sum !== reg.amount ? { regAmount: reg.amount } : {}) : b.sum > reg.amount ? { regAmount: reg.amount } : {}; };
   const prices = await priceList(env, con, regs);
   // Warum gibt es (vielleicht) keine Anmeldung zur Auswahl? Helfer und erlassene Beträge zählen nicht als „0 €“
   const why = await env.DB.prepare(`SELECT
@@ -148,7 +163,7 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
       COALESCE(SUM(status = 'confirmed' AND EXISTS (SELECT 1 FROM invoices i WHERE i.registration_id = r.id AND i.kind = 'invoice' AND i.cancelled_by IS NULL)), 0) AS invoiced,
       COALESCE(SUM(status IN ('pending', 'waitlist', 'ghost')), 0) AS open
     FROM registrations r WHERE con_id = ?`).bind(con.id).first<{ zero: number; invoiced: number; open: number }>();
-  return json({ canEdit: who.admin, issuer, cfg: who.admin ? cfg : { ...cfg, margin: undefined }, prices, offers: offersOf(regs, prices), why: { ...why, payOff: regs.payment === false }, land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(summary), mailReady: !!(await mailCfg(env)),
+  return json({ canEdit: who.admin, issuer, cfg: who.admin ? cfg : { ...cfg, margin: undefined }, prices, offers: offersOf(regs, prices), why: { ...why, payOff: regs.payment === false }, land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, invoices: results.map(i => ({ ...summary(i), ...mismatch(i) })), mailReady: !!(await mailCfg(env)),
     fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing) })) });
 }
@@ -202,7 +217,7 @@ async function cfgFrom(env: Env, con: ConRow, b: Record<string, unknown>): Promi
   const margin = b.taxMode === 'margin';
   if (margin && !marginLand()) throw new ApiError(400, 'Die Margenbesteuerung für Reiseleistungen gibt es hier nur für Deutschland und Österreich.');
   const added = addedTax(await loadRegSettings(env, con)); // USA: Der Satz kommt aus „Preise“, damit Anmeldung und Rechnung dasselbe rechnen
-  const next: InvoiceCfg = { ...taxOptions(added ? { ...b, taxMode: 'rate', dayRate: '', nightRate: '' } : taxed ? { ...b, taxMode: 'rate' } : b), variant, taxMode: added ? 'rate' : margin ? 'margin' : taxed ? 'rate' : 'none', taxRate: added || (taxed ? rate! : defaultCfg().taxRate), taxNote: multiline(b.taxNote, 400), dueDays,
+  const next: InvoiceCfg = { ...taxOptions(added ? { ...b, taxMode: 'rate', dayRate: '', nightRate: '' } : taxed ? { ...b, taxMode: 'rate' } : b), variant, taxMode: added ? 'rate' : margin ? 'margin' : taxed ? 'rate' : 'none', taxRate: added || (taxed ? rate! : defaultCfg().taxRate), taxNote: multiline(b.taxNote, 400), zeroNote: multiline(b.zeroNote, 200), dueDays,
     intro: multiline(b.intro, 600), outro: multiline(b.outro, 600), auto: b.auto === 'confirm' || b.auto === 'paid' ? b.auto : 'off',
     // Aufteilung nach Leistung: ohne Umsatzsteuer ruht sie, bleibt aber für später stehen; fehlt sie in der Anfrage, ebenso
     split: added ? undefined : taxed && b.split !== undefined ? splitIn(b.split) : cfgOf(con).split || undefined,
@@ -229,7 +244,7 @@ const cleanRecipient = (b: Record<string, unknown>): Recipient => {
 const sign = (n: number) => -n;
 
 /** Neue Rechnung (oder Stornorechnung) anlegen: Nummer vergeben und Schnappschuss speichern – in einem Schritt. */
-async function insertInvoice(env: Env, con: ConRow, o: { registrationId: string | null; snap: Omit<Snapshot, 'number'>; kind: 'invoice' | 'cancellation'; cancels?: InvRow; prefix: string; recipient: string }) {
+async function insertInvoice(env: Env, con: Pick<ConRow, 'id' | 'name'>, o: { registrationId: string | null; snap: Omit<Snapshot, 'number'>; kind: 'invoice' | 'cancellation'; cancels?: InvRow; prefix: string; recipient: string }) {
   const id = crypto.randomUUID(), now = Date.now(), year = Number(o.snap.issueDate.slice(0, 4));
   const prefix = o.prefix.replace(/\{(JJJJ|YYYY)\}/g, String(year));
   const stmts = [
@@ -288,11 +303,11 @@ async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput) {
   }
   const row = await env.DB.prepare("SELECT data FROM invoices WHERE advance_for=? AND cancelled_by IS NULL AND kind='invoice'").bind(regId).first<{data:string}>();
   const prior: Snapshot | null = row ? JSON.parse(row.data) : null;
-  return invoiceDraft(con, o, d, cfg, issuer, prior, isDemo(env));
+  return invoiceDraft(con, o, d, cfg, issuer, prior, isDemo(env), (await loadForm(env))?.steuer);
 }
 
 /** Die Demo benutzt dieselbe Berechnung mit Beispieldaten und eigenen Steuersätzen je Beleg. */
-export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: InvoiceCfg, issuer: IssuerCfg, prior: Snapshot | null, sample: boolean) {
+export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: InvoiceCfg, issuer: IssuerCfg, prior: Snapshot | null, sample: boolean, status = '') {
   const variant = o.variant && VARIANTS.includes(o.variant) ? o.variant : cfg.variant;
   const recipient = cleanRecipient(o.recipient as unknown as Record<string, unknown>);
   // Positionen wie auf der Anmeldeseite; weicht der Betrag ab (von Hand geändert), eine Pauschalzeile über den Betrag
@@ -312,8 +327,9 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   const own = manualLines(o.items, d.amount, taxable, margin), all = d.persons.flatMap(p => p.lines), added = d.exact && all.some(l => l.tax);
   const addOn = added && taxable && !own && !o.advance && !prior;
   const flat = variant === 'de' ? 'Teilnahme an „' + con.name + '“' : 'Participation in “' + con.name + '”';
-  // Nach Leistungen aufgeteilt: Ein abweichender Betrag verteilt sich im selben Verhältnis auf die Steuersätze
-  const shares = !own && taxable && !added && !d.exact && hasSplit(rates) ? scaled(rates, d.persons, d.amount) : [];
+  // Ein abweichender Betrag (von Hand festgelegt, Preise inzwischen anders) verteilt sich im selben Verhältnis auf die Steuersätze
+  const other = !own && taxable && !added && !d.exact, shares = other ? sharesFor(rates, d.persons, d.amount) : [];
+  if (other && !shares.length) throw new ApiError(409, 'Für den festgelegten Betrag lässt sich der Steuersatz nicht sicher bestimmen. Bitte erstell die Rechnung einzeln und trag die Positionen selbst ein.');
   const rateOf = (x: number | string | null) => x === TRAVEL ? null : x as number | null; // Reiseleistung: keine Steuer ausweisen
   let lines: InvLine[] = own ?? (d.exact && (!added || addOn)
     ? d.persons.flatMap(p => (taxable ? ratedLines(rates, p) : p.lines.filter(l => !l.tax).map(l => ({ ...l, rate: null }))).map(l => ({
@@ -360,8 +376,8 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     gbp: ukVat(variant) && taxable && currency() !== 'GBP' && cfg.gbpRate ? { rate: cfg.gbpRate, source: cfg.rateSource!, date: cfg.rateDate!, amount: Math.round(tax*cfg.gbpRate) } : undefined,
     issuer: pickIssuer(issuer), recipient, lines, taxMode: taxable && (!travel || groups.some(g => g.rate !== null)) ? 'rate' : 'none', taxRate: cfg.taxRate, ...(travel ? { margin: { rate: cfg.margin!.rate, cover } } : {}),
     taxNote: travel ? marginNote(variant, groups.some(g => g.rate !== null)) : taxable ? '' : cfg.basis === 'small' ? (de ? rules().tax.smallNote : rules().tax.smallNoteEn) : cfg.taxNote,
-    gross, net: gross-tax, tax, paid, intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}), ...(d.ways ? { ways: d.ways } : {}) };
-  return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, warnings: invoiceWarnings(variant, cfg, issuer) };
+    gross, net: gross-tax, tax, paid, ...(groups.some(g => g.rate === 0) && cfg.zeroNote?.trim() && land() !== 'US' ? { zeroNote: cfg.zeroNote.trim() } : {}), intro: cfg.intro || INTRO[variant], outro: cfg.outro, payInfo: '', ...(sample ? { sample: true } : {}), ...(d.ways ? { ways: d.ways } : {}) };
+  return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, warnings: [...invoiceWarnings(variant, cfg, issuer, status), eInvoiceHint(snap as unknown as Snapshot)].filter(Boolean) };
 }
 
 export async function issueDraft(env: Env, con: ConRow, draft: ReturnType<typeof invoiceDraft>) {
@@ -431,7 +447,7 @@ export async function rechnungCreate(req: Request, env: Env, con: ConRow) {
 const pickIssuer = (i: IssuerCfg): Issuer => { const { numberPrefix: _p, ...rest } = i; void _p; return rest; };
 
 /** Stornorechnung zu einer Rechnung anlegen (Verwaltung und Demo-Daten). */
-export async function cancelInvoice(env: Env, con: ConRow, id: string) {
+export async function cancelInvoice(env: Env, con: Pick<ConRow, 'id' | 'name' | 'time_zone'>, id: string) {
   const orig = await env.DB.prepare('SELECT * FROM invoices WHERE id = ? AND con_id = ?').bind(id, con.id).first<InvRow>();
   if (!orig) throw new ApiError(404, 'Diese Rechnung gibt es nicht (mehr).');
   if (orig.kind !== 'invoice') throw new ApiError(409, 'Eine Stornorechnung lässt sich nicht stornieren.');

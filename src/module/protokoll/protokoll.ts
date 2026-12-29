@@ -223,6 +223,7 @@ const API_RULES: Rule[] = [
   { re: /^\/api\/admin\/github$/, area: 'Admin', action: 'GitHub-Verknüpfung (Update holen) geändert' },
   { re: /^\/api\/admin\/update-ausblenden$/, area: 'Admin', action: c => c.b.version ? 'Update-Hinweis für Version ' + c.b.version + ' ausgeblendet' : 'Update-Hinweis wieder eingeblendet' },
   { re: /^\/api\/admin\/verbrauch$/, area: 'Admin', action: c => c.b.limits ? 'Grenzen für die Verbrauchsanzeige geändert' : c.b.off === true ? 'Schlüssel für die Verbrauchsanzeige entfernt' : 'Schlüssel für die Verbrauchsanzeige hinterlegt' },
+  { re: /^\/api\/admin\/finanzamt\/stornieren$/, area: 'Rechnungen', action: 'Rechnung storniert' },
   { re: /^\/api\/admin\/sicherung\/monatlich$/, area: 'Admin', action: c => 'Zusätzlich je eine Sicherung pro Monat: ' + (c.b.on === true ? 'an' : 'aus') },
   { re: /^\/api\/admin\/archiv-loeschen$/, area: 'Admin', action: c => 'Archivierte Cons automatisch löschen: ' + (c.b.months ? 'nach ' + c.b.months + ' Monaten' : 'aus') },
   { re: /^\/api\/admin\/protokoll\/einstellungen$/, area: 'Protokoll', action: c => 'Protokoll aufbewahren: ' + (c.b.days ? Math.round(Number(c.b.days) / 30) + ' Monate' : '') },

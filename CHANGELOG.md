@@ -2,6 +2,33 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.4 – 29. Dezember 2026
+
+### Neu
+
+- Steht eine Leistung mit 0 % auf der Rechnung, gibst du unter „Steuer“ den Grund dafür an.
+- Änderst du den Betrag einer Anmeldung, kennzeichnet die Übersicht Rechnungen, die nicht mehr passen.
+- Rechnungen einer gelöschten Con lassen sich unter „Daten fürs Finanzamt“ ansehen und stornieren.
+- Ab 2027 weist die App bei Rechnungen an Unternehmen in Deutschland auf die mögliche Pflicht zur E-Rechnung hin.
+
+### Behoben
+
+- Bei einem von Hand festgelegten Betrag nahm die Rechnung den allgemeinen Steuersatz statt den für Übernachtung oder Tagesgast.
+- Zu viel gezahlte Beträge stehen auf der Rechnung jetzt als „Zu viel bezahlt“.
+- Passen „Land & Recht“ und die Steuer auf der Rechnung nicht zusammen, warnt die App.
+- Scheitert eine automatische Rechnung, steht das jetzt unter „Störungen“.
+- Lange Fußzeilen überlappen auf der Rechnung nicht mehr.
+- War die Datenbank direkt nach dem Speichern überlastet, meldete die Anmeldung einen Fehler, obwohl sie gespeichert war.
+- Auf der Essenskarte der Pinnwand waren Knöpfe bei großer Schrift abgeschnitten.
+
+### Geschlossene Sicherheitslücken
+
+- Sehr große Anfragen bricht der Server jetzt sofort ab. Bisher las er sie erst ganz in den Speicher.
+- Mit eigener Domain leitet die App unverschlüsselte Aufrufe auf https um und nimmt darüber keine Daten mehr an.
+- Tabellen zum Herunterladen sind besser gegen eingeschleuste Formeln geschützt.
+
+<br>
+
 ## 0.98.3 – 29. Dezember 2026
 
 ### Neu

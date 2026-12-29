@@ -17,7 +17,7 @@ import { rememberMargin } from './marge';
 import { type Lang, t } from './i18n/i18n';
 import { categories } from './module/ausgaben/records';
 import { type PersonRow, billOf, costOf, toIn, typesOf } from './module/anmeldung/signup';
-import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, byRate, coverOf, hasSplit, ratesIn, scaled, travelOf } from './module/rechnung/leistung';
+import { type MarginCfg, type Rates, type TaxSplit, TRAVEL, byRate, coverOf, hasSplit, ratesIn, sharesFor, travelOf } from './module/rechnung/leistung';
 import { loadRegSettings } from './module/anmeldung/registration';
 
 /**
@@ -102,9 +102,9 @@ async function taxGroups(env: Env, flows: Flow[], cons: ConInfo[], past: ConInfo
         else of.set(r.id, [...x.byRate].flatMap(([rate, gross]) => rate === TRAVEL ? margeParts(c.margin!.rate, price, coverOf(x.trips)) : [{ rate: rate as Rate, gross }])); // Reihenfolge wie auf der Rechnung
         continue;
       }
-      const exact = r.amount_override === null && cost.total === r.amount && cost.total > 0; // Betrag von Hand geändert oder Preise seither anders: nicht sicher
+      const exact = r.amount_override === null && cost.total === r.amount && cost.total > 0;
       const lost = hasSplit(c) && bills.some(b => b.kept && b.lines.length && !b.base.length); // Preis nicht mehr bekannt: Anteile unklar
-      const share = !exact && hasSplit(c) ? scaled(c, bills, r.amount_override ?? r.amount) : []; // mit Aufteilung gilt ihr Verhältnis, auch auf der Rechnung
+      const share = exact ? [] : sharesFor(c, bills, r.amount_override ?? r.amount); // Betrag von Hand geändert oder Preise seither anders: im selben Verhältnis, wie auf der Rechnung
       of.set(r.id, lost ? [{ rate: 'offen', gross: 0 }] : sums.size === 1 ? [{ rate: [...sums.keys()][0], gross: 0 }] : exact ? [...sums].map(([rate, gross]) => ({ rate, gross })) : share.length ? share : [{ rate: 'offen', gross: 0 }]);
     }
   }

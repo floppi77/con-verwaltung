@@ -291,7 +291,11 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     if (b.billing !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET billing = ?, updated_ms = ? WHERE id = ?').bind(cleanBilling(b.billing) ?? '', now, reg.id));
     if (b.orgaNote !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET orga_note = ? WHERE id = ?').bind(multiline(b.orgaNote, 2000), reg.id));
     if (b.helper !== undefined) { const c = await helperChange(env, con, reg, await langOf(req, env), () => !!b.helper); stmts.push(...c.stmts); warnings.push(...c.warnings); } // alle Personen auf einmal; einzeln: personHelper
-    else if (b.amountOverride !== undefined) stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
+    else if (b.amountOverride !== undefined) {
+      const before = reg.amount_override ?? reg.amount, after = b.amountOverride === null || b.amountOverride === '' ? reg.amount : cents(b.amountOverride, 'Betrag'), inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
+      if (inv) warnings.push(tf('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', lang, inv));
+      stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : cents(b.amountOverride, 'Betrag'), reg.id));
+    }
     // „Eingegangen am“: Tag dieser einen Zahlung. paid_ms bleibt der Tag der ersten.
     const received = b.paid === true && b.paidOn !== undefined && b.paidOn !== '' ? receivedMs(b.paidOn, con.time_zone, now) : null;
     const details = JSON.stringify({ method: multiline(b.paymentMethod, 60), reference: multiline(b.paymentRef, 120), ...(received ? { received } : {}) });
@@ -1031,7 +1035,7 @@ export async function regCsv(req: Request, env: Env, con: ConRow) {
   const ST: Record<string, string> = { pending: 'zu entscheiden', confirmed: 'Platz zugesagt', waitlist: 'Warteliste', ghost: 'geghostet', cancelled: 'storniert' };
   const qSlots = (await signupPolls(env, con, false)).flatMap(q => q.slots.map(x => ({ id: x.id, label: q.title + ': ' + x.label })));
   const DI: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
-  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const esc = (v: unknown) => { let t = String(v ?? ''); if (/^[=+\-@\t\r]/.test(t)) t = "'" + t; return /[;"\n\r]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
   const ways = d.pers.some(p => p.pay_way);
   const rows = [['Nummer', 'Status', 'Angemeldet am', 'Vorname', 'Nachname', 'Nickname', 'E-Mail', 'Art', 'Tage/Nächte', 'Zimmerart', 'Zimmer', 'Essen', 'Ernährung', 'Allergien',
     'Zimmerwunsch', 'Zimmeraufteilung', 'Geschlecht', 'Rauchen', ...(s.tariffs?.length || d.pers.some(p => p.tariff_id) ? ['Tarif'] : []), ...(ways ? ['Zahlungsart'] : []), ...qSlots.map(x => x.label), 'Unter 18', 'Aufsichtsperson', 'Helfer (ohne Kosten)', 'Betrag Anmeldung (' + currency() + ')', 'Bezahlt', 'Bemerkung', 'Orga-Bemerkung', 'Einladungen ok']];

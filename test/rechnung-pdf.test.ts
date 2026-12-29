@@ -36,3 +36,13 @@ it('Signaturangabe im PDF: Umlaute im Namen des Ausstellers bleiben lesbar', asy
   const hex = (key: string) => (new RegExp('/' + key + ' <FEFF([0-9a-fA-F]+)>').exec(b)?.[1].match(/.{4}/g) || []).map(h => String.fromCharCode(parseInt(h, 16))).join('');
   expect([hex('Name'), hex('Reason')]).toEqual([issuer.name, 'Rechnung RE-1']);
 });
+it('Zu viel bezahlt: Die Rechnung nennt den Betrag, statt „Noch zu zahlen 0,00 €“', () => {
+  const t = (paid: number, variant: 'de' | 'en-GB' = 'de') => texts({ ...base, variant, paid: { date: '2026-12-20', amount: paid } }).map(x => x.t).join(' | ');
+  expect(t(8000)).toContain('Zu viel bezahlt | 30,00 €'); expect(t(8000)).not.toContain('Noch zu zahlen'); expect(t(8000, 'en-GB')).toContain('Overpaid | €30.00');
+  expect(t(5000)).toContain('Noch zu zahlen | 0,00 €'); expect(t(2000)).toContain('Noch zu zahlen | 30,00 €');
+});
+it('Leistung mit 0 %: Grund steht auf der Rechnung, deutsch mit Leerzeichen vor dem Prozentzeichen', () => {
+  const zero = { ...base, groups: [...base.groups!, { rate: 0, net: 100, tax: 0, gross: 100 }], gross: 5100, net: 4751, zeroNote: 'durchlaufender Posten' };
+  expect(texts(zero).map(x => x.t).join(' | ')).toContain('Leistungen mit 0 %: durchlaufender Posten'); expect(texts(zero).map(x => x.t)).toContain('Nettobetrag (7,5 %)');
+  expect(texts({ ...zero, variant: 'en-GB' }).map(x => x.t).join(' | ')).toContain('Items at 0%: durchlaufender Posten');
+});

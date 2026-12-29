@@ -30,7 +30,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.98.3';
+export const DEMO_DATA_VERSION = '0.98.4';
 
 /** Beleg als Base64 mit Prüfsumme, wie beim Hochladen */
 async function receiptFile(r: DemoReceipt) {

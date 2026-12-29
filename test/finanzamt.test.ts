@@ -93,6 +93,16 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   expect(y.con.exists).toBe(false);
   expect(y.invoices).toHaveLength(3);
   expect((await call('admin/finanzamt/rechnung', { id: y.invoices[1].id }, T)).status).toBe(200);
+  // Rechnung einer gelöschten Con: auflisten und stornieren geht weiter, je Rechnung genau einmal
+  const gone = async () => (await call('admin/finanzamt/rechnungen', { conId }, T)).data.invoices as { id: string; number: string; kind: string; total: number; cancelled: boolean }[];
+  const list = await gone(), open = list.find(i => i.kind === 'invoice' && !i.cancelled)!; expect(list).toHaveLength(3);
+  expect((await call('admin/finanzamt/stornieren', { id: open.id })).status).toBe(401);
+  const st = await call('admin/finanzamt/stornieren', { id: open.id }, T); expect(st.status, JSON.stringify(st.data)).toBe(201);
+  expect((await call('admin/finanzamt/stornieren', { id: open.id }, T)).status).toBe(409);
+  const after = await gone(); expect(after).toHaveLength(4); expect(after.reduce((a, i) => a + i.total, 0)).toBe(0);
+  expect(after.find(i => i.number === st.data.number)).toMatchObject({ kind: 'cancellation', total: -open.total });
+  expect((await call('admin/finanzamt/rechnung', { id: st.data.id }, T)).status).toBe(200);
+  expect((await call('admin/finanzamt/stornieren', { id: 'gibt-es-nicht' }, T)).status).toBe(404);
   expect((await call('admin/finanzamt', { conId: 'unbekannt' }, T)).status).toBe(404);
 
   // Aufbewahrungsfrist: ohne Eintrag wird nie gelöscht; mit Eintrag erst, wenn das Jahr + Frist vorbei ist (zum Jahresende)
@@ -117,7 +127,7 @@ it('Finanzamt-Export: Zahlen, Rückzahlung, Rechnungen mit Steuer und Storno, nu
   // 2015 + 10 Jahre: erst ab 2026 fällig (Ende 2025 ist die Frist vorbei) – heute (2026 oder später) also weg; das Vorjahr bleibt
   expect(await retentionSweep(env)).toEqual({ invoices: 1, payments: 1 });
   expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });
-  expect((await DB().prepare('SELECT COUNT(*) AS n FROM invoices').first()).n).toBe(2);
+  expect((await DB().prepare('SELECT COUNT(*) AS n FROM invoices').first()).n).toBe(3); // samt der Stornorechnung von oben
   // am Jahresende noch nicht: Frist 1 Jahr, Rechnung aus dem Vorjahr bleibt im laufenden Jahr, geht im nächsten
   await call('admin/finanzamt/aufbewahrung', { years: 1 }, T);
   expect(await retentionSweep(env)).toEqual({ invoices: 0, payments: 0 });

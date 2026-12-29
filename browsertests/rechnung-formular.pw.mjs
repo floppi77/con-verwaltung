@@ -139,7 +139,7 @@ test('Preise nach Leistungen: gleiche Farbe je Leistung in Eingabe und Beispiel,
   for (const l of ['main', 'food', 'drinks', 'program']) { const a = await dot(row(l), '.sp-name'); expect(await dot(ex.locator('.sv-l[data-leg="' + l + '"]'), 'span')).toBe(a); expect(await ex.locator('.sv-bar [data-leg="' + l + '"]').evaluate(e => getComputedStyle(e).backgroundColor)).toBe(a); seen.add(a); }
   expect(seen.size).toBe(4);
   await expect(night.getByRole('group', { name: 'Verpflegung', exact: true }).getByLabel('Anteil am Preis')).toHaveValue('15,00'); await expect(night.getByLabel('Steuersatz Getränke in %')).toHaveValue('19');
-  await night.locator('summary', { hasText: 'Weitere Leistung' }).click(); await night.getByLabel('Name der Leistung').fill('Shuttle'); await night.locator('[data-split="night.other.amount"]').fill('3'); await p.locator('#save').click();
+  await night.locator('summary', { hasText: 'Weitere Leistung' }).click(); await night.locator('[data-split="night.other.name"]').fill('Shuttle'); await night.locator('[data-split="night.other.amount"]').fill('3'); await p.locator('#save').click();
   await expect(night.locator('[data-split="night.other.rate"]')).toBeFocused(); await expect(night.locator('.f-err')).toHaveText(['Bitte einen Steuersatz eintragen, z. B. 7.']);
   const top = k => night.locator('[data-split="night.other.' + k + '"]').evaluate(e => Math.round(e.getBoundingClientRect().top)); expect(Math.abs(await top('rate') - await top('amount'))).toBeLessThanOrEqual(1); // die Meldung verschiebt das Feld nicht
   await clean(p); await narrow(p); await shot(p, info, 'gliederung', night);
@@ -181,4 +181,21 @@ test('Weitere Leistungen: unter jeder aufgeklappten steht gleich die nächste, s
   // höchstens fünf
   for (let i = 1; i < 5; i++) { await sum(i).click(); await at('other' + (i + 1) + '.name').fill('L' + i); } await expect(legs).toHaveCount(5);
   await save.click(); await expect(night.locator('.f-err').first()).toHaveText('Bitte einen Anteil eintragen oder die Leistung entfernen.');
+});
+
+test('Grund für 0 %: Feld nur, wenn eine Leistung 0 % hat; Übersicht kennzeichnet Rechnungen, die nicht mehr zur Anmeldung passen', async ({ open }, info) => {
+  const { slug, c } = await setup(['Ada', 'Bea', 'Cem'], [true, true, true]); await aussteller(c);
+  const regs = (await api(c + 'orga/anmeldung/liste', undefined, admin())).registrations, by = n => regs.find(r => r.email.startsWith(n));
+  for (const n of ['ada', 'bea', 'cem']) await api(c + 'orga/rechnungen/erstellen', { registrationId: by(n).id, recipient: { name: n, address: 'Weg 1\n12345 Ort' } }, admin());
+  await api(c + 'orga/anmeldung/reg/' + by('ada').id, { amountOverride: 990 }, admin()); await api(c + 'orga/anmeldung/reg/' + by('bea').id, { status: 'cancelled', notify: false }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), card = p.locator('#inv-cfg'), list = p.locator('.invs');
+  await expect(p.locator('#inv-off')).toContainText('2 Rechnungen passen nicht mehr zur Anmeldung.'); await expect(list.locator('.inv-diff')).toHaveCount(2);
+  await expect(list.locator('.inv', { hasText: 'ada' }).locator('.inv-diff')).toHaveText(/Die Anmeldung kostet jetzt 9,90\s€\./); await expect(list.locator('.inv', { hasText: 'bea' }).locator('.inv-diff')).toHaveText('Die Anmeldung ist storniert.');
+  await clean(p); await narrow(p); await shot(p, info, 'passt-nicht', p.locator('.card', { has: list }));
+  await card.locator('summary').first().click(); await expect(card.getByLabel('Ausführung')).toBeVisible(); await p.waitForTimeout(100); const zero = card.getByLabel('Grund für 0 %'); await expect(zero).toBeHidden();
+  await card.getByLabel('Umsatzsteuer', { exact: true }).selectOption('rate'); await expect(zero).toBeHidden();
+  await card.getByLabel('Tagesgäste in %').fill('0'); await expect(zero).toBeVisible(); await card.getByLabel('Tagesgäste in %').fill('7'); await expect(zero).toBeHidden(); await card.getByLabel('Tagesgäste in %').fill('0');
+  await p.locator('#save').click(); await expect(p.locator('.toast').last()).toContainText('Gespeichert.'); await expect(p.locator('main .warn', { hasText: 'mit 0 % auf der Rechnung' })).toBeVisible();
+  await zero.fill('Kurtaxe: durchlaufender Posten'); await clean(p); await narrow(p); await shot(p, info, 'null-prozent', card); await p.locator('#save').click();
+  await expect(p.locator('main .warn', { hasText: 'mit 0 %' })).toHaveCount(0); expect((await api(c + 'orga/rechnungen', undefined, admin())).cfg.zeroNote).toBe('Kurtaxe: durchlaufender Posten');
 });

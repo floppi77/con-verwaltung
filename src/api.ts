@@ -23,7 +23,7 @@ import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import { profitAndLoss } from './guv';
 import { consWithoutTax, loadForm, newConDefaults, saveForm } from './rechtsform';
 import { datevFile, euer, journal, saveDatev } from './euer';
-import { financeExport, financeInvoicePdf, financeOverview, financeHold, financeRetention } from './finanzamt';
+import { financeCancel, financeExport, financeInvoicePdf, financeInvoices, financeOverview, financeHold, financeRetention } from './finanzamt';
 import { expenseFile, deleteExpenseArchive } from './module/ausgaben/records';
 import EN from './i18n/en.json';
 /** Prüfsumme des Wörterbuchs: neue Adresse, sobald sich eine Übersetzung ändert (Datei ist sonst ein Jahr im Browser gespeichert). */
@@ -658,6 +658,8 @@ const routes: Record<string, Handler> = {
   'POST /api/admin/finanzamt': async (req, env) => { await requireAdmin(req, env); return financeExport(env, (await readBody(req)).conId); },
   'POST /api/admin/finanzamt/sperre': async (req,env) => { await requireAdmin(req,env); return financeHold(env,await readBody(req)); },
   'POST /api/admin/finanzamt/aufbewahrung': async (req, env) => { await requireAdmin(req, env); { const b = await readBody(req); return financeRetention(env, b.years, b.check === true); } },
+  'POST /api/admin/finanzamt/rechnungen': async (req, env) => { await requireAdmin(req, env); return financeInvoices(env, (await readBody(req)).conId); },
+  'POST /api/admin/finanzamt/stornieren': async (req, env) => { await requireAdmin(req, env); return financeCancel(env, (await readBody(req)).id); },
   'POST /api/admin/finanzamt/rechnung': async (req, env) => { await requireAdmin(req, env); return financeInvoicePdf(env, (await readBody(req)).id, new URL(req.url).origin); },
   'GET /api/admin/konten': async (req, env) => { await requireAdmin(req, env); return adminAccounts(env); },
   'POST /api/admin/konten/loeschfrist': async (req, env) => { await requireAdmin(req, env); return adminAccountPurge(env, (await readBody(req)).years); },
