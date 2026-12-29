@@ -41,7 +41,9 @@ jobs:
         include:
           - { name: Chrome, engine: chromium, projects: --project=chrome-pc }
           - { name: Safari-Technik PC, engine: webkit, projects: --project=safari-pc }
-          - { name: Safari-Technik iPhone, engine: webkit, projects: --project=safari-iphone }
+          # Am langsamsten, deshalb in zwei Hälften: Zusammen lief es an die Zeitgrenze
+          - { name: Safari-Technik iPhone 1, engine: webkit, projects: --project=safari-iphone --shard=1/2 }
+          - { name: Safari-Technik iPhone 2, engine: webkit, projects: --project=safari-iphone --shard=2/2 }
           - { name: Safari-Technik iPhone quer, engine: webkit, projects: --project=safari-iphone-quer }
     name: Browser (${{ matrix.name }})
     steps:

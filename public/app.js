@@ -6,7 +6,7 @@ import { tfaSetup } from './zwei-faktor.js';
 import { loadChecks, showChecks } from './pruefung.js';
 import { askTemplate, templateFor, templateMark, templateNote } from './vorlagen-hinweis.js';
 import { landOf } from './laender.js';
-import { draftNote, landFacts, landRechtSection, landSelect } from './land-recht.js';
+import { draftNote, financeNote, landFacts, landRechtSection, landSelect } from './land-recht.js';
 import { rechtsformCard } from './rechtsform-karte.js';
 import { leaveGuard } from './ungespeichert.js';
 import { vorlageFuer } from './rechtsform.js';
@@ -643,7 +643,7 @@ function landCard() {
         if (cur && cur !== status.currency && !status.currencyLocked) await api('admin/currency', { currency: cur });
         location.reload(); // Land und Währung stecken in allen Texten der Seite
       } catch (err) { toast(err.message, 6000); e.target.disabled = false; }
-    }), ...(chosen ? [landFacts(el, code)] : []), draftNote(el), // ohne Wahl nichts: replaceChildren schriebe sonst „null“ hin
+    }), ...(chosen ? [landFacts(el, code)] : []), draftNote(el), financeNote(el), // ohne Wahl nichts: replaceChildren schriebe sonst „null“ hin
     el('p', { class: 'help', text: 'Die Währung stellt sich passend um, solange noch keine Zahlung gebucht ist. Mehr dazu steht unter Einstellungen › Land & Recht.' }));
   const all = el('div', { style: 'display:grid;gap:16px' }, box);
   draw(false); api('admin/land').then(r => { draw(r.chosen); if (r.chosen) all.append(viewOnly(rechtsformCard({ el, api, toast }, r))); }).catch(() => {});

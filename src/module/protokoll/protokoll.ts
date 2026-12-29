@@ -145,7 +145,7 @@ const CON_RULES: Rule[] = [
     action: c => (c as any).t + ': ' + ({ zimmer: 'Zimmer zugewiesen', checkin: 'Ankunft', pinnwand: 'Pinnwand verknüpft', angaben: 'Angaben geändert', essen: 'Essen geändert', helfer: 'Helfer geändert' } as Record<string, string>)[c.m[2]] },
   // Rechnungen (Einzelheiten mit Nummer kommen aus rechnung.ts)
   { re: /^orga\/rechnungen\/(aussteller|einstellungen)$/, area: 'Rechnungen', action: c => c.m[1] === 'aussteller' ? 'Rechnungsaussteller geändert' : 'Rechnungs-Einstellungen geändert' },
-  { re: /^orga\/rechnungen\/hinweis$/, area: 'Rechnungen', action: 'Hinweis zu Rechnungen und Steuern bestätigt' },
+  { re: /^orga\/rechnungen\/hinweis$/, area: 'Rechnungen', action: 'Hinweis zu den Finanzfunktionen bestätigt' },
   { re: /^orga\/rechnungen\/erstellen$/, area: 'Rechnungen', action: 'Rechnung erstellt' },
   { re: /^orga\/rechnungen\/[0-9a-f-]{36}\/(stornieren|senden)$/, area: 'Rechnungen', action: c => c.m[1] === 'senden' ? 'Rechnung per Mail verschickt' : 'Rechnung storniert' },
   { re: /^orga\/anmeldung\/zimmer-zuweisen$/, area: 'Übernachtung & Zimmer', action: 'Zimmer zugeordnet (Zimmerplan)' },
@@ -224,6 +224,7 @@ const API_RULES: Rule[] = [
   { re: /^\/api\/admin\/github$/, area: 'Admin', action: 'GitHub-Verknüpfung (Update holen) geändert' },
   { re: /^\/api\/admin\/update-ausblenden$/, area: 'Admin', action: c => c.b.version ? 'Update-Hinweis für Version ' + c.b.version + ' ausgeblendet' : 'Update-Hinweis wieder eingeblendet' },
   { re: /^\/api\/admin\/verbrauch$/, area: 'Admin', action: c => c.b.limits ? 'Grenzen für die Verbrauchsanzeige geändert' : c.b.off === true ? 'Schlüssel für die Verbrauchsanzeige entfernt' : 'Schlüssel für die Verbrauchsanzeige hinterlegt' },
+  { re: /^\/api\/admin\/finanzhinweis$/, area: 'Rechnungen', action: 'Hinweis zu den Finanzfunktionen bestätigt' },
   { re: /^\/api\/admin\/finanzamt\/stornieren$/, area: 'Rechnungen', action: 'Rechnung storniert' },
   { re: /^\/api\/admin\/sicherung\/monatlich$/, area: 'Admin', action: c => 'Zusätzlich je eine Sicherung pro Monat: ' + (c.b.on === true ? 'an' : 'aus') },
   { re: /^\/api\/admin\/archiv-loeschen$/, area: 'Admin', action: c => 'Archivierte Cons automatisch löschen: ' + (c.b.months ? 'nach ' + c.b.months + ' Monaten' : 'aus') },

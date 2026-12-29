@@ -19,7 +19,7 @@ Organisiere deine Brettspiel-Con von der Anmeldung bis zur Abrechnung. Auf der L
 - Wer noch Leute sucht, lädt passende Mitspieler ein. Regeln erklären geht auch, ohne selbst mitzuspielen.
 - „Mein Plan“ sammelt Partien, Mahlzeiten und Programm. Den Plan kannst du im eigenen Kalender abonnieren.
 - Teilnehmende kündigen mitgebrachte Spiele an, wünschen sich welche und verkaufen gebrauchte auf dem Flohmarkt.
-- Zahlungen erfasst du von Hand oder gleichst sie mit dem Kontoauszug ab. Bezahlt wird per Überweisung mit QR-Code, PayPal, Wero, Karte über einen Zahlungslink oder auf eigenen Wegen. Die App erstellt und verschickt PDF-Rechnungen, stellt Einnahmen und Ausgaben zusammen und exportiert sie für die Steuer. Was die Finanzfunktionen nicht können, steht unter [Finanzfunktionen](docs/Finanzfunktionen.md).
+- Zahlungen erfasst du von Hand oder gleichst sie mit dem Kontoauszug ab. Bezahlt wird per Überweisung mit QR-Code, PayPal, Wero, Karte über einen Zahlungslink oder auf eigenen Wegen. Die App erstellt und verschickt PDF-Rechnungen, stellt Einnahmen und Ausgaben zusammen und exportiert sie für die Steuer. Steuersätze, Rechnungen und Auswertungen prüfst du selbst. Was die Finanzfunktionen nicht können und welche Fehler frühere Versionen hatten, steht unter [Finanzfunktionen](docs/Finanzfunktionen.md).
 - [Ausgaben](docs/Ausgaben.md) und Belege verwaltest du nach Kategorien, auch privat ohne Anmeldung oder Rechnungen. Das Modul schaltest du je Con ein. Gewinn und Verlust siehst du je Con und je Kalender- oder Geschäftsjahr, auch als Einnahmenüberschussrechnung mit Buchungsliste und DATEV-Datei.
 - Die Datenbank wird jede Nacht gesichert. Sicherungen kannst du herunterladen und zurückspielen. Gelöschte Anmeldungen bleiben 30 Tage im Papierkorb.
 - Nach der Con wertest du Statistiken aus und legst die nächste aus einer Vorlage an.
@@ -77,7 +77,7 @@ Run your board game convention from registration to final accounts. Guests can f
 - Invite players who are looking for a game, or teach the rules without taking a seat.
 - “My plan” collects games, meals and events. You can subscribe to it in your own calendar.
 - Participants list the games they are bringing, share a wish list and sell used games at the flea market.
-- Record payments by hand or match them with your bank statement. People pay by bank transfer with QR code, PayPal, Wero, card via a payment link or your own methods. The app creates and sends PDF invoices, compiles income and expenses and exports them for tax purposes. What the finance features cannot do is listed under [Finance features](docs/Finance-Features.md).
+- Record payments by hand or match them with your bank statement. People pay by bank transfer with QR code, PayPal, Wero, card via a payment link or your own methods. The app creates and sends PDF invoices, compiles income and expenses and exports them for tax purposes. You check tax rates, invoices and reports yourself. [Finance features](docs/Finance-Features.md) lists what the app cannot do and known errors of earlier versions.
 - Track costs and receipts by category, even for private events without registration or invoicing. You switch this on for each convention. See profit and loss per convention and per calendar or financial year, also as a German cash-basis statement (EÜR) with a list of transactions and a DATEV file.
 - The database is backed up every night. You can download and restore backups. Deleted registrations stay in the trash for 30 days.
 - After the event, review the statistics and start the next convention from a template.

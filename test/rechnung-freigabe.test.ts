@@ -100,13 +100,14 @@ it('Cons von vor 0.98.5 schicken weiter wie bisher, bis jemand neu speichert', a
 
 it('Prüfliste: Auffälliges, Fehler und fremde Anmeldungen; seit der Prüfung geändert heißt noch einmal ansehen', async () => {
   const { add } = await start(); const other = await add('fremd@example.org', [gast('Fremd')]), old = C;
-  await start({ taxRate: '0', nightRate: '7' });
+  await start({ taxRate: '0', nightRate: '7', zeroNote: 'Durchlaufender Posten' });
   const { add: put } = { add: async (mail: string, bill: object = {}) => { const x = await call(C + 'anmeldung', { email: mail, inviteOk: false, persons: [gast('Anna')], billing: { ...billing, ...bill } }); expect(x.status).toBe(201);
     const id = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.find((y: any) => y.email === mail).id; await reg(id, { status: 'confirmed', notify: false }); return id as string; } };
   const a = await put('a@example.org', { company: 'Muster GmbH' }), b = await put('b@example.org'); await prices(2500);
+  expect((await check([{ registrationId: a }]))[0].flags).toEqual(['zero', 'company']); // andere Preisliste: Die vereinbarten Preise stehen fest, nichts zu fragen
+  await DB().prepare('UPDATE registrations SET amount = 1900, agreed = NULL WHERE id = ?').bind(a).run(); // Stand von vor 0.98.7: nur der Betrag ist bekannt
   const list = await check([{ registrationId: a }, { registrationId: other }, { registrationId: b }]);
-  expect(list[0]).toMatchObject({ gross: 2000, flags: ['prices', 'zero', 'company'], look: true, recipient: 'Muster GmbH, Anna Test' }); expect(list[1].error).toContain('gibt es nicht'); expect(list[0].warnings).toEqual([]); // „0 %“ gilt für alle und steht bei den Einstellungen
-  expect((await over()).warnings.de.join()).toContain('0 %');
+  expect(list[0]).toMatchObject({ gross: 1900, flags: ['prices', 'zero', 'company'], look: true, recipient: 'Muster GmbH, Anna Test' }); expect(list[1].error).toContain('gibt es nicht'); expect(list[0].warnings).toEqual([]); // „0 %“ gilt für alle und steht bei den Einstellungen
   // Betrag ändert sich nach der Prüfung: Die Rechnung entsteht nicht
   const make = (c: string) => call(C + 'orga/rechnungen/erstellen', { registrationId: b, recipient: billing, check: c }, T);
   await reg(b, { amountOverride: 1800 }); const no = await make(list[2].check); expect(no.status).toBe(409); expect(no.data.error).toContain('noch einmal an'); expect((await over()).invoices).toEqual([]);

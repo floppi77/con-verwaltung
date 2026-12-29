@@ -35,7 +35,7 @@ const rows = [E({}), E({ day: '2027-01-11', rate: 7, gross: 10700, net: 10000, t
 
 it('Aufstellung: netto, Umsatzsteuer und Überschuss', () => {
   expect(euerOf(rows)).toEqual({ income: [{ rate: 19, net: 0, tax: 0, gross: 0 }, { rate: 7, net: 10000, tax: 700, gross: 10700 }, { rate: null, net: 5000, tax: 0, gross: 5000 }], incomeNet: 15000, vatIn: 700, incomeSum: 15700,
-    costs: [{ category: 'venue', net: 20000 }], costNet: 20000, vatPaid: 3800, vatOffice: 700, costSum: 24500, surplus: -8800, open: 0, untaxed: ['Verein'] });
+    costs: [{ category: 'venue', net: 20000 }], costNet: 20000, vatPaid: 3800, vatOffice: 700, costSum: 24500, surplus: -8800, open: 0, untaxed: ['Verein'], taxed: ['Test-Con'] });
   expect(rows.reduce((a, r) => a + r.gross, 0)).toBe(-8800); // Überschuss = einfach alles Geld zusammengezählt
 });
 

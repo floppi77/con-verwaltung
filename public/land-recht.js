@@ -3,6 +3,7 @@
 import { LAND, LAENDER, landCode } from './laender.js';
 import { punkteFuer } from './rechtspunkte.js';
 import { rechtsformCard } from './rechtsform-karte.js';
+import { limitsLink } from './finanz-hinweis.js';
 import { T, tf } from './verwaltung-i18n.js';
 
 /** Auswahlliste der Länder; note: Text der ersten Zeile, solange noch nichts gewählt ist. */
@@ -23,6 +24,8 @@ export function landFacts(el, code) {
 }
 /** Gilt für jedes Land, auch für Deutschland: Keine Vorlage ist anwaltlich geprüft. */
 export const draftNote = el => el('p', { class: 'note', text: T('⚖️ Alle Vorlagen und Hinweise der App sind Entwürfe, auch die für Deutschland. Sie sind nachgeschlagen, aber nicht rechtlich geprüft.') });
+/** Rechnungen und Auswertungen: Was die Finanzfunktionen leisten, steht schon hier, damit es jeder vor der ersten Nutzung lesen kann. */
+export const financeNote = el => el('p', { class: 'note' }, T('Rechnungen und Auswertungen rechnet die App mit euren Angaben. Ob sie steuerlich stimmen, prüft ihr selbst.'), ' ', limitsLink(el));
 export function landRechtSection(kit) {
   const { el, rootApi, toast, help, field, render } = kit;
   let data = null, err = '', draft = '', addr = '', formBox = null; // formBox: bleibt beim Neuzeichnen stehen, sonst ginge die Auswahl verloren
@@ -43,7 +46,7 @@ export function landRechtSection(kit) {
       data.chosen ? null : el('p', { class: 'note', text: T('Noch nicht gewählt. Bis dahin gilt Deutschland.') }),
       field(T('Land'), landSelect(el, draft, !!draft || data.chosen, e => { draft = e.target.value; render(); })),
       draft ? landFacts(el, draft) : null,
-      draftNote(el),
+      draftNote(el), financeNote(el),
       draft && draft !== data.land ? after() : null,
       el('div', { class: 'actions', style: 'justify-content:flex-start' }, save));
   }

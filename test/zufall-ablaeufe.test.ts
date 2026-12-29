@@ -61,7 +61,7 @@ async function run(no: number) {
     meals: { offered: true, overnight: 'optional', dayGuests: 'optional', veg: true }, prices: PRICE, tariffs: TARIFFS };
   await must(orga('orga/anmeldung/einstellungen', settings));
   for (const t of TYPES) await must(orga('orga/anmeldung/zimmerarten', t));
-  await must(orga('orga/rechnungen/einstellungen', no % 3 === 1 ? { variant: 'de', taxMode: 'rate', taxRate: 19, nightRate: 7, dayRate: 19 } : { variant: 'de', taxMode: 'none' }));
+  await must(orga('orga/rechnungen/einstellungen', no % 3 === 1 ? { variant: 'de', taxMode: 'rate', taxRate: 19, nightRate: 7, dayRate: 19 } : { variant: 'de', taxMode: 'none', basis: 'small' }));
   const first = await must(orga('orga/anmeldung/liste'));
   const conId = (await DB().prepare('SELECT id FROM cons WHERE slug = ?').bind(slug).first()).id as string;
   const types = new Map<string, Obj>(first.lodgingTypes.map((t: Obj) => [t.id, { ...TYPES.find(x => x.name === t.name)!, rooms: t.rooms }]));

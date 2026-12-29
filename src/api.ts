@@ -23,6 +23,7 @@ import { paymentCsv, paymentDelete, paymentGroups } from './zahlungen';
 import { profitAndLoss } from './guv';
 import { consWithoutTax, loadForm, newConDefaults, saveForm } from './rechtsform';
 import { datevFile, euer, journal, saveDatev } from './euer';
+import { confirmNotice, noticeState } from './finanz-hinweis';
 import { financeCancel, financeExport, financeInvoicePdf, financeInvoices, financeOverview, financeHold, financeRetention } from './finanzamt';
 import { expenseFile, deleteExpenseArchive } from './module/ausgaben/records';
 import EN from './i18n/en.json';
@@ -640,6 +641,8 @@ const routes: Record<string, Handler> = {
     return json({ ok: true, before });
   },
 
+  'GET /api/admin/finanzhinweis': async (req, env) => { await requireAdmin(req, env); return json({ notice: await noticeState(env) }); },
+  'POST /api/admin/finanzhinweis': async (req, env) => { await requireAdmin(req, env); return confirmNotice(req, env, await readBody(req)); },
   'GET /api/admin/guv': async (req, env, url) => { await requireAdmin(req, env); return profitAndLoss(env, url); },
   'GET /api/admin/euer': async (req, env, url) => { await requireAdmin(req, env); return euer(env, url); },
   'GET /api/admin/euer/buchungsliste': async (req, env, url) => { await requireAdmin(req, env); return journal(env, url, await langOf(req, env)); },

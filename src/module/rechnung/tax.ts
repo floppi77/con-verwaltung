@@ -7,10 +7,12 @@ export type TaxOptions = {
   basis?: 'small' | 'charity' | 'other'; nightRate?: number; dayRate?: number;
   jurisdiction?: string; gbpRate?: number; rateDate?: string; rateSource?: string;
 };
+/** Höher als 27 % (Ungarn) liegt kein Umsatzsteuersatz in Europa: Alles über 30 % ist ein Tippfehler. */
 export function optionalRate(raw: unknown) {
   if (raw == null || raw === '') return undefined;
   const s = String(raw).trim().replace(',', '.');
   if (!/^\d{1,2}(\.\d{1,4})?$/.test(s)) throw new ApiError(400, 'Ungültiger Steuersatz.');
+  if (Number(s) > 30) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 30 % eintragen.');
   return Number(s);
 }
 export function invoiceDate(raw: unknown) {

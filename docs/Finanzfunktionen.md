@@ -1,6 +1,6 @@
 # Finanzfunktionen: Umfang, Grenzen und bekannte Fehler
 
-[English version](Finance-Features.md) · Stand: Version 0.98.6, 29. Dezember 2026
+[English version](Finance-Features.md) · Stand: Version 0.98.7, 29. Dezember 2026
 
 Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfunktionen. Sie rechnet mit den Angaben, die du einträgst.
 
@@ -23,7 +23,10 @@ Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfu
 - Sie ist keine Kasse und hat keine technische Sicherheitseinrichtung (TSE). Für Bargeld brauchst du eigene Aufzeichnungen außerhalb der App oder eine zugelassene Kasse. In Deutschland regelt das [§ 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html), in Österreich [§ 131b BAO](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10003940&Paragraf=131b).
 - Sie erstellt und liest keine E-Rechnungen (XRechnung, ZUGFeRD). Sie weist darauf hin, wenn eine nötig sein könnte.
 - Sie führt keine doppelte Buchführung, erstellt keine Bilanz und keine Umsatzsteuer-Voranmeldung und übermittelt nichts an Behörden.
-- Sie prüft nicht, ob dein Steuersatz, deine Befreiung oder die Einstufung als Kleinunternehmer stimmt.
+- Sie prüft nicht, ob dein Steuersatz, deine Befreiung oder die Einstufung als Kleinunternehmer stimmt. Sie hält nur offene Widersprüche an, etwa eine Rechnung mit Steuer, obwohl du laut „Land & Recht“ keine ausweist.
+- Sie prüft auch nicht, ob du deinen Gewinn als Einnahmenüberschuss ermitteln darfst, ob eine Ausgabe steuerlich abziehbar ist oder ob deine Con eine Pauschalreise ist. Eine Kategorie oder ein Beleg in der App entscheidet das nicht.
+- „Gewinn & Verlust“ kennt nur Teilnahmebeiträge und die erfassten Ausgaben. Zuschüsse, Getränkekasse und Erstattungen vom Finanzamt fehlen. Es zählt der Tag der Zahlung. Regelmäßige Zahlungen kurz vor oder nach dem Jahreswechsel, für die in Deutschland [§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html) eine Ausnahme vorsieht, ordnest du selbst zu.
+- Sie sorgt nicht dafür, dass du Unterlagen lange genug aufbewahrst. Rechnungen musst du als Unternehmen in Deutschland acht Jahre aufheben ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)), für andere Unterlagen gelten teils andere Fristen ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). Sicher sie auch außerhalb der App.
 - Sie kennt keine Rechnungen, bei denen der Empfänger die Steuer schuldet, und keine Umsatzsteuer anderer Länder im selben Betrieb. Jede Installation rechnet in einer Währung.
 - Bei der Margenbesteuerung fehlen Unterkünfte teils innerhalb, teils außerhalb der EU und einbehaltene Stornogebühren. Die britische Regelung (TOMS) fehlt ganz.
 - Sie sperrt abgeschlossene Jahre nicht. Lade nach jeder Meldung den Export herunter und heb ihn auf.
@@ -36,7 +39,9 @@ Bei Raten mit mehreren Steuersätzen kann in einem Jahr ein Cent zwischen den S�
 
 Die App erbringt keine Steuer-, Rechts- oder Wirtschaftsberatung. Wie ein Geschäft steuerlich einzuordnen ist, welcher Satz gilt und ob eine Befreiung greift, entscheidest du als Veranstalter. Prüf deine Einstellungen, Rechnungen und Auswertungen auf Vollständigkeit und Richtigkeit, bevor du sie verwendest, verschickst oder an eine Behörde gibst. Frag im Zweifel eine Steuerberatung.
 
-Gesetzliche Rechte bei Mängeln und zwingende Haftungsregeln bleiben davon unberührt.
+Vor der Nutzung bestätigt ein Admin in der App, dass er das selbst prüft. Dieser Hinweis klärt auf. Er ist kein Vertrag und nimmt niemandem gesetzliche Rechte.
+
+Für die kostenlose Nutzung gilt die [Lizenz](../LICENSE.md) mit ihren Regeln zur Haftung. Gesetzliche Rechte bei Mängeln und zwingende Haftungsregeln bleiben unberührt.
 
 Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Rechtsraeume.md).
 
@@ -47,9 +52,9 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 1. Trag unter **Einstellungen › Land & Recht** Land, Rechtsform und Steuerstatus ein. Die App macht dazu Vorschläge.
 2. Leg unter **Verpflegung & Preise** die Preise fest und unter **Zahlung** die Zahlungswege.
 3. Schalte unter **Con › Module** die **Rechnungen** ein. Ab Werk sind sie aus.
-4. Öffne **Rechnungen**. Ein Admin liest den Hinweis und bestätigt ihn. Gespeichert werden Name, Zeitpunkt und Version.
+4. Lies den Hinweis, der dabei erscheint, und bestätige ihn als Admin. Gespeichert werden Name, Zeitpunkt und Version. Er gilt für alle Cons und auch für „Gewinn & Verlust“ und „Daten für die Steuer“. Ohne Bestätigung entsteht keine Rechnung, Auswertungen und Export bleiben offen.
 5. Trag den **Rechnungsaussteller** ein. In Deutschland gehört eine Steuernummer oder USt-IdNr. dazu.
-6. Wähl unter **Einstellungen für diese Con** die Steuer. Übernachtung, Speisen, Getränke und Programm können eigene Sätze haben (**Preise nach Leistungen aufteilen**).
+6. Wähl unter **Einstellungen für diese Con** die Steuer. Übernachtung, Speisen, Getränke und Programm können eigene Sätze haben (**Preise nach Leistungen aufteilen**). Ein Satz darf höchstens 30 % betragen. In Deutschland und Österreich verlangt die App einen Grund, wenn eine Rechnung keine Umsatzsteuer enthält oder eine Position mit 0 % darauf steht.
 7. Sieh dir mit **Beispielrechnung ansehen** das Ergebnis als PDF an und geh es Punkt für Punkt durch.
 
 ### Zahlungen und Rechnungen
@@ -58,6 +63,12 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 2. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag, Steuer und eine Vorschau.
 3. Lass automatische Rechnungen auf deine Freigabe warten. Das ist die empfohlene Einstellung.
 4. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht.
+
+### Preise nachträglich ändern
+
+1. Neue Preise gelten für neue Anmeldungen. Wer schon angemeldet ist, behält seinen Preis, auch auf der Rechnung.
+2. Ändert jemand später Aufenthalt, Zimmer, Essen, Tarif oder Zahlungsart, gelten für die ganze Anmeldung die heutigen Preise. Eine Korrektur am Namen ändert nichts.
+3. Zahlungen aus früheren Monaten behalten in „Gewinn & Verlust“ ihre bisherige Steuer.
 
 ### Steuer nachträglich ändern
 
@@ -88,6 +99,13 @@ Ein Update behebt den Fehler für die Zukunft. Bereits gespeicherte Angaben änd
 
 | Betroffen | Fehler | Was du prüfen solltest |
 | - | - | - |
+| bis 0.98.6 | Änderte ein Admin die Preisliste, eine Zimmerart oder einen Tarif, verteilte die App schon gebuchte Zahlungen neu auf die Steuersätze, auch in Vorjahren. Der Betrag der Anmeldung blieb gleich. Betroffen sind nur Cons mit mehreren Steuersätzen. | Umsatzsteuer früherer Zeiträume mit deinen Meldungen vergleichen, wenn du Preise nach den ersten Zahlungen geändert hast. Welche Preise damals galten, weiß die App bei diesen Anmeldungen nicht mehr |
+| bis 0.98.6 | Eine Anzahlungsrechnung mit eigenen Positionen konnte eine andere Steuer ausweisen als „Gewinn & Verlust“ für dieselbe Zahlung. | Steuer auf Anzahlungsrechnungen mit eigenen Positionen mit der Auswertung vergleichen |
+| bis 0.98.6 | Der Kontoabgleich wertete nur eine Statusspalte aus. Hatte die Datei mehrere, konnten zurückgebuchte oder vorgemerkte Umsätze als passend angehakt sein. Eine fremde Währung direkt am Betrag fiel nicht auf. | Abgeglichene Zahlungen mit dem Konto vergleichen |
+| bis 0.98.6 | Die App erstellte Rechnungen ohne Umsatzsteuer oder mit 0 %, auch wenn der Grund fehlte, und nahm Steuersätze bis 100 % an. | Rechnungen ohne Steuer aus Deutschland und Österreich, ungewöhnliche Sätze |
+| bis 0.98.6 | Stand unter „Land & Recht“ eine Steuerbefreiung, in der Con aber eine Steuer, warnte die App nur. „Gewinn & Verlust“ zeigte den Widerspruch nicht. | Steuerstatus unter „Land & Recht“ mit den Rechnungseinstellungen jeder Con vergleichen |
+| bis 0.98.6 | Änderte ein Gast nach einer Preiserhöhung nur seinen Namen oder die Ernährung, bekam er den neuen Preis. | Beträge von Anmeldungen, die nach einer Preisänderung bearbeitet wurden |
+| 0.98.6 | Den Hinweis vor der ersten Rechnung prüfte nur die Oberfläche. Automatische Rechnungen konnten ohne Bestätigung entstehen. | Rechnungen, die vor der Bestätigung entstanden sind |
 | bis 0.98.5 | Änderte ein Admin die Steuer einer Con, rechnete „Gewinn & Verlust“ auch frühere Zahlungen ohne Rechnung neu, selbst in Vorjahren. | Umsatzsteuer der Vorjahre mit deinen Meldungen vergleichen |
 | bis 0.98.5 | Dasselbe geschah nach dem Storno einer Rechnung. Eine neue Rechnung konnte die Steuer eines Vorjahrs ohne Hinweis ändern. | Zahlungen aus Vorjahren, deren Rechnung storniert oder erst später ausgestellt wurde |
 | bis 0.98.5 | Wurde eine Anmeldung storniert und wieder zugesagt, zählten alle Raten am Tag der ersten. Einnahmen konnten ins falsche Jahr geraten. | Wieder zugesagte Anmeldungen mit Raten |

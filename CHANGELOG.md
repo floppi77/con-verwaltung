@@ -2,6 +2,31 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.7 – 29. Dezember 2026
+
+### Neu
+
+- Ein gemeinsamer Hinweis für Rechnungen, „Gewinn & Verlust“ und „Daten für die Steuer“, einmal zu bestätigen. Er erscheint schon beim Einschalten der Rechnungen.
+- Grenzen und bekannte Fehler der Finanzfunktionen lassen sich direkt in der App lesen.
+- Wer angemeldet ist, behält bei neuen Preisen seinen Preis, bis sich die Buchung ändert. Das Formular und die Rechnung zeigen ihn auch so.
+- „Gewinn & Verlust“ warnt, wenn der Steuerstatus unter „Land & Recht“ nicht zu den Einstellungen einer Con passt.
+
+### Behoben
+
+- Neue Preise, Zimmerarten oder Tarife ändern die Steuer schon gebuchter Zahlungen nicht mehr.
+- Eine Anzahlungsrechnung mit eigenen Positionen und die Auswertung nennen jetzt dieselbe Steuer.
+- Kontoauszug: Die App beachtet alle Statusspalten und eine fremde Währung am Betrag. Zurückgebuchtes und Vorgemerktes ist nicht mehr angehakt.
+- Ohne bestätigten Hinweis erstellt auch der Server keine Rechnung. Bisher prüfte das nur die Oberfläche.
+- Ändert ein Gast nach einer Preiserhöhung nur Namen oder Ernährung, bleibt sein Betrag gleich.
+
+### Sonstiges
+
+- Deutschland und Österreich: Fehlt der Grund für eine Rechnung ohne Umsatzsteuer oder mit 0 %, entsteht keine Rechnung.
+- Steuersätze sind auf höchstens 30 % begrenzt.
+- Die [Finanzfunktionen](docs/Finanzfunktionen.md) nennen die behobenen Fehler und was du nachprüfen solltest.
+
+<br>
+
 ## 0.98.6 – 29. Dezember 2026
 
 ### Neu

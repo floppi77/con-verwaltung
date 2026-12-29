@@ -3,7 +3,7 @@ import type { Env } from './env';
 import { ApiError, json, readBody } from './http';
 import { type ConRow, bump, orgaOf, range, settingsOf } from './con';
 import { loadRegSettings } from './module/anmeldung/registration';
-import { type PersonRow, costOf, toIn, typesOf } from './module/anmeldung/signup';
+import { type PersonRow, agreedStmts, agreedWithout, pricedOf, toIn, typesOf } from './module/anmeldung/signup';
 import { qrSvg } from './qr';
 import { isDemo } from './demo/demo-basis';
 import { logSystem } from './module/protokoll/protokoll';
@@ -127,7 +127,7 @@ async function doRegistrations(env: Env, con: ConRow) {
     env.DB.prepare('DELETE FROM access_mails WHERE registration_id IN (SELECT id FROM registrations WHERE con_id = ?)').bind(con.id),
     env.DB.prepare(`UPDATE registrants SET nickname = '', email = NULL, days = '[]', lodging_type_id = NULL, lodging_id = NULL, meals = 0, diet = 'normal',
       allergies = '', roommate_wish = '', room_group = 0, person_id = NULL, account_id = NULL, checked_in_ms = NULL, minor = 0, guardian = '', gender = '', smoker = '', meal_answers = '{}', meal_answers_at = '{}', tariff_id = '', pay_way = '', cost_kept = NULL, username_wish = '', helper = 0 WHERE con_id = ?`).bind(con.id),
-    env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, waived = 0, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
+    env.DB.prepare(`UPDATE registrations SET token_hash = 'geloescht:' || id, mail_token_hash = NULL, note = '', orga_note = '', billing = '', amount = 0, waived = 0, agreed = NULL, amount_override = NULL, paid_ms = NULL, paid_amount = NULL,
       access_sent_ms = 2, status = 'purged' WHERE con_id = ?`).bind(con.id), // nur noch Quelle für Einladungen: zählt nirgends als angemeldet
     env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE con_id = ?').bind(con.id), // Zahlungsart und Beleg (eigene Anweisung: der Zahlungsverlauf hält oben noch den alten Stand fest)
     env.DB.prepare('UPDATE reg_settings SET data = ?, updated_ms = ? WHERE con_id = ?').bind(JSON.stringify({ ...s, enabled: false, purgedMs: Date.now() }), Date.now(), con.id),
@@ -175,14 +175,17 @@ export async function purgeSensitive(req: Request, env: Env, con: ConRow) {
 }
 /** Mit dem Tarif verschwindet die Ermäßigung: den Beitrag je Person als Zahl behalten, wenn er zum Betrag der Anmeldung passt. */
 async function keepCosts(env: Env, con: ConRow) {
-  const { results } = await env.DB.prepare(`SELECT p.*, g.amount + g.waived AS reg_sum FROM registrants p JOIN registrations g ON g.id = p.registration_id
-    WHERE p.con_id = ? AND p.registration_id IN (SELECT registration_id FROM registrants WHERE con_id = ? AND tariff_id != '')`).bind(con.id, con.id).all<PersonRow & { registration_id: string; reg_sum: number }>();
+  const { results } = await env.DB.prepare(`SELECT p.*, g.amount + g.waived AS reg_sum, g.agreed AS reg_agreed FROM registrants p JOIN registrations g ON g.id = p.registration_id
+    WHERE p.con_id = ? AND p.registration_id IN (SELECT registration_id FROM registrants WHERE con_id = ? AND tariff_id != '')`).bind(con.id, con.id).all<PersonRow & { registration_id: string; reg_sum: number; reg_agreed: string | null }>();
   if (!results.length) return [];
   const [s, types] = await Promise.all([loadRegSettings(env, con), typesOf(env, con)]), tmap = new Map(types.map(t => [t.id, t])), regs = new Map<string, typeof results>();
   for (const r of results) regs.set(r.registration_id, [...(regs.get(r.registration_id) || []), r]);
   // je Anmeldung zusammen rechnen: Ein fester Rabatt für den Zahlungsweg gilt nur einmal
-  return [...regs.values()].flatMap(ps => { const each = costOf(s, tmap, ps.map(toIn)).each;
-    return each.reduce((a, x) => a + x, 0) !== ps[0].reg_sum ? [] : ps.map((p, k) => env.DB.prepare('UPDATE registrants SET cost_kept = ? WHERE id = ?').bind(each[k], p.id)); });
+  const agreed = new Map<string, string>();
+  const kept = [...regs].flatMap(([id, ps]) => { const persons = ps.map(toIn), reg = { amount: ps[0].reg_sum, agreed: ps[0].reg_agreed }, c = pricedOf(reg, s, tmap, persons), fits = c.each.reduce((a, x) => a + x, 0) === ps[0].reg_sum;
+    if (c.held) agreed.set(id, agreedWithout(reg, persons, c, fits)); // vereinbarte Preise bleiben, der Grund einer Ermäßigung nicht
+    return fits ? ps.map((p, k) => env.DB.prepare('UPDATE registrants SET cost_kept = ? WHERE id = ?').bind(c.each[k], p.id)) : []; });
+  return [...kept, ...agreedStmts(env, agreed)];
 }
 async function doSensitive(env: Env, con: ConRow) {
   await env.DB.batch([

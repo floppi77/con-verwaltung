@@ -14,6 +14,7 @@ import { presentDays, signupPolls } from '../essen/meals';
 import { followMails, followNames, kickAccess, mailMoves, newMails, revokeAccessStmts } from '../konten/accounts';
 import { note } from '../protokoll/protokoll';
 import { type RegSettings, loadRegSettings, mealRule } from './registration';
+import { taxHold } from '../../euer';
 import { type PersonIn, type PersonRow, type RegRow, type TypeRow, MAX_PERSONS, allHelpers, costOf, fits, helperSums, insertPerson, normalizeRoomGroups, openAmount, refText, toIn, typesOf, usage } from './signup';
 import { capacityWarnings, invoiceOf } from './regadmin';
 import { daysText } from '../../tage';
@@ -193,6 +194,9 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     for (const p of next) if (booking && p.tariffId && !(s.tariffs || []).some(t => t.id === p.tariffId)) W('Den Tarif von {*} gibt es nicht mehr. Gerechnet wird mit dem Normalpreis.', nameOf(p));
     // Fürs Zimmer nötig: Teilnehmende müssen es angeben, beim Bearbeiten fällt es sonst niemandem auf
     if (s.askGender !== false) for (const p of next) if (p.stay === 'night' && !p.gender && oldIn.get(p.id)?.stay !== 'night') W('Bei {*} fehlt noch das Geschlecht für die Zimmerverteilung. Bitte trag es in der Anmeldung nach.', nameOf(p));
+    // Schon gemeldete Zeiträume verschieben sich durch eine geänderte Buchung nicht
+    const hold = booking ? await taxHold(env, con, { reg: { id: reg.id, amount: calc, amount_override: fixed, waived: sums.waived, agreed: places || wayNew ? null : reg.agreed ?? null, persons: next } }) : [];
+    if (hold.length) W('Zahlungen aus früheren Monaten behalten in der Auswertung ihre bisherige Steuer. Die nächste Rechnung rechnet die ganze Anmeldung mit der neuen Buchung ab.');
     const inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
     if (inv) W('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', inv);
     // Antworten auf Essensfragen und Koch-/Bestelleinträge an Tagen, an denen die Person nicht mehr da ist, fallen weg
@@ -221,8 +225,9 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
       ...(boards.length ? revokeAccessStmts(env, reg.id, boards) : []),
       env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
       ...next.map((p, i) => { const o = byId.get(p.id!); return insertPerson(env, con, reg.id, i, p, { id: p.id, lodging_id: o && !roomLost.includes(p) ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null, was: o }); }),
-      env.DB.prepare('UPDATE registrations SET email = ?1, amount = ?2, updated_ms = ?3, access_sent_ms = CASE WHEN ?4 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, waived = ?6, helper = ?7, amount_override = ?8 WHERE id = ?5')
-        .bind(email, calc, now, added ? 1 : 0, reg.id, sums.waived, help.now ? 1 : 0, fixed),
+      env.DB.prepare('UPDATE registrations SET email = ?1, amount = ?2, updated_ms = ?3, access_sent_ms = CASE WHEN ?4 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, waived = ?6, helper = ?7, amount_override = ?8, agreed = CASE WHEN ?9 = 1 THEN NULL ELSE agreed END WHERE id = ?5')
+        .bind(email, calc, now, added ? 1 : 0, reg.id, sums.waived, help.now ? 1 : 0, fixed, places || wayNew ? 1 : 0),
+      ...hold,
       ...gone.map(r => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + r.id)),
       ...next.filter(p => byId.has(p.id!)).flatMap(p => [
         env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ? AND day NOT IN (SELECT value FROM json_each(?))').bind(con.id, 'r:' + p.id, JSON.stringify([...presentDays(p)])),

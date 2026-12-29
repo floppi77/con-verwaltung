@@ -20,15 +20,18 @@ const COLS = {
   name: ['beguenstigter zahlungspflichtiger', 'name zahlungsbeteiligter', 'zahlungspflichtige r', 'zahlungspflichtiger', 'auftraggeber empfaenger', 'beguenstigter auftraggeber', 'auftraggeber beguenstigter', 'empfaenger auftraggeber', 'auftraggeber',
     'partner name', 'payer', 'name', 'zahlungsbeteiligter', 'gegenpartei'],
   currency: ['waehrung', 'currency'],
-  status: ['info', 'status', 'umsatzstatus', 'buchungsstatus', 'transaction status', 'state'],
 };
+// Status steht je nach Bank unter „Info“, „Status“, „Buchungsstatus“ …, manchmal in mehreren Spalten: Alle zählen, jede einzelne kann gegen die Buchung sprechen
+const isState = n => /^(info|state|zustand)$/.test(n) || (/status$/.test(n) && !/ad+ress|konto|account|versand|shipping|kunde/.test(n));
+const KNOWN = /^(EUR|EURO|GBP|USD|CHF|SEK|NOK|DKK|PLN|CZK|HUF|RON|BGN|ISK|TRY|JPY|CNY|CAD|AUD|NZD|€|£|\$)$/i; // i18n-ok: Währungen
 function columns(row) {
   const names = row.map(head), out = {};
   for (const [key, list] of Object.entries(COLS)) for (const n of list) { const i = names.indexOf(n); if (i >= 0 && !Object.values(out).includes(i)) { out[key] = i; break; } }
   // „Währung“ steht bei manchen Banken doppelt (Saldo und Betrag): Es zählt die hinter dem Betrag
   if (out.amount !== undefined) { const after = names.findIndex((n, i) => i > out.amount && COLS.currency.includes(n)); if (after >= 0) out.currency = after; }
   const inHead = /\(\s*([A-Z]{3}|€|£|\$)\s*\)|\bin (EUR|GBP|USD|CHF)\b/i.exec(row[out.amount ?? out.credit] || '');
-  if (inHead) out.headCurrency = inHead[1] || inHead[2];
+  if (inHead && (out.currency === undefined || KNOWN.test(inHead[1] || inHead[2]))) out.headCurrency = inHead[1] || inHead[2];
+  const used = Object.values(out); out.states = names.flatMap((n, i) => isState(n) && !used.includes(i) ? [i] : []);
   return out;
 }
 const usable = c => c.day !== undefined && (c.amount !== undefined || c.credit !== undefined) && (c.purpose !== undefined || c.text !== undefined);
@@ -41,7 +44,7 @@ export function decimalSign(values) {
   for (const v of values) { const m = /([.,])(\d{1,2})\D*$/.exec(String(v)); if (m) m[1] === ',' ? comma++ : dot++; const both = /\d([.,])\d{3}([.,])\d{2}\D*$/.exec(String(v)); if (both && both[1] !== both[2]) both[2] === ',' ? comma += 1000 : dot += 1000; }
   return comma && dot ? (comma > 999 && dot < 1000 ? ',' : dot > 999 && comma < 1000 ? '.' : '') : comma ? ',' : dot ? '.' : '';
 }
-const MONEY = 'EURO|EUR|GBP|USD|CHF|US\\$|€|£|\\$', MONEY_START = new RegExp('^(?:' + MONEY + ')', 'i'), MONEY_END = new RegExp('(?:' + MONEY + ')$', 'i'); // i18n-ok: Währungszeichen
+const MONEY = 'EURO|EUR|GBP|USD|CHF|US\\$|€|£|\\$', MONEY_ALL = new RegExp(MONEY, 'gi'), MONEY_START = new RegExp('^(?:' + MONEY + ')', 'i'), MONEY_END = new RegExp('(?:' + MONEY + ')$', 'i'); // i18n-ok: Währungszeichen
 /**
  * Betrag in ganzen Cent (mit Vorzeichen) oder null, wenn er nicht eindeutig zu lesen ist. Banken kennzeichnen Abgänge verschieden, manche doppelt
  * („-119,00 S“, „(-119,00)“): Jedes Zeichen dafür heißt Abgang, zwei heben sich nie auf. Widersprüche („-119,00 H“) sind nicht eindeutig.
@@ -95,9 +98,9 @@ export function dayOf(value, style) {
 // Status der Bank (verglichen wird der vereinfachte Text). Was hier nicht steht, ist zweifelhaft: Die Zeile bleibt sichtbar, wird aber nie vorausgewählt.
 const BOOKED = /^(umsatz |buchung )?(gebucht|verbucht|erledigt|abgeschlossen|ausgefuehrt|erfolgreich|eingegangen|gutgeschrieben)$|^(booked|posted|completed?|settled|cleared|executed|processed|success|successful|succeeded|received|ok)$/;
 const WAITING = /vorgemerkt|vormerk|pending|ausstehend|in bearbeitung|processing|geplant|scheduled|^offen$|^open$|nicht gebucht|not booked/;
-const UNDONE = /storn|cancel|abgelehnt|abgewiesen|abgebrochen|declin|reject|revers|revert|return|retour|rueckgebucht|zurueckgebucht|fehlgeschlagen|failed|failure|expired|abgelaufen|refunded|erstattet|void|widerrufen|chargeback/;
+const UNDONE = /storn|cancel|abgelehnt|abgewiesen|abgebrochen|declin|reject|revers|revert|return|retour|rueckgebucht|rueckgabe|ruecklast|zurueck|recall|fehlgeschlagen|failed|failure|expired|abgelaufen|refunded|erstattet|void|widerrufen|chargeback/;
 // Im Buchungstext oder Verwendungszweck: Geld, das vielleicht nur zurückkommt
-const ODD = /\b(storno\w*|retoure?|ruecku?eberweisung|rueckbuchung|ruecklastschrift|ruecklaeufer|rueckzahlung|erstattung|chargeback|reversal|reversed|returned|refund|korrektur)\b/;
+const ODD = /\b(\w*storn(o|ier)\w*|retouren?|\w*rueck(gabe|ruf|u?eberweisung|buchung|gebucht|lastschrift|laeufer|zahlung|gezahlt)\w*|zurueck\w*|\w*erstatt\w*|chargeback|reversal|reversed|returned|return|recall|refund(ed)?|korrektur)\b/;
 /** Zeilen der Datei → { entries: [{ day, cents, purpose, name, doubt }], skipped: { outgoing, pending, undone, foreign, unclear }, left } oder { error }.
  *  doubt: Wortlaut aus dem Auszug, der gegen einen normalen Eingang spricht. left: Zeilen ohne Abbuchungen, die nicht gezählt wurden, im Wortlaut. */
 export function readStatement(rows, currency = 'EUR') {
@@ -114,20 +117,20 @@ export function readStatement(rows, currency = 'EUR') {
     const raw = amountOf(r), dayRaw = get(r, 'day');
     if (!raw && !dayRaw) continue; // Leer- und Fußzeilen
     if (!raw && col.amount === undefined && get(r, 'debit')) { drop(r, 'outgoing'); continue; }
-    let cents = centsOf(raw, sign); const day = dayOf(dayRaw, style), mark = plain(get(r, 'sign')), state = plain(get(r, 'status')).trim();
+    let cents = centsOf(raw, sign); const day = dayOf(dayRaw, style), mark = plain(get(r, 'sign')), states = col.states.map(i => String(r[i] ?? '').trim()).filter(Boolean);
     if (cents !== null && cents > 0 && /^(s|soll|d|dr|dt|dbit|debit|belastung|lastschrift|ausgang|-)$/.test(mark)) cents = -cents;
     if (cents !== null && cents < 0) { drop(r, 'outgoing'); continue; }
-    if (UNDONE.test(state)) { drop(r, 'undone'); continue; }
-    if (WAITING.test(state)) { drop(r, 'pending'); continue; }
-    // Steht die Währung am Betrag und in einer eigenen Spalte, müssen beide stimmen
-    const curs = [get(r, 'currency'), (/(EURO|EUR|GBP|USD|CHF|US\$|€|£|\$)/i.exec(raw) || [])[1]].filter(Boolean);
-    if ((curs.length ? curs : [col.headCurrency || currency]).some(c => curOf(c) !== currency)) { drop(r, 'foreign'); continue; }
+    if (states.some(x => UNDONE.test(plain(x)))) { drop(r, 'undone'); continue; }
+    if (states.some(x => WAITING.test(plain(x)))) { drop(r, 'pending'); continue; }
+    // Die Währung kann am Betrag, in der Überschrift und in einer eigenen Spalte stehen: Alle Angaben müssen stimmen
+    if ([get(r, 'currency'), col.headCurrency, ...(raw.match(MONEY_ALL) || [])].some(c => c && curOf(c) !== currency)) { drop(r, 'foreign'); continue; }
     if (cents === null || !cents || !day) { drop(r, 'unclear'); continue; }
     // Barclays setzt ein Komma im Text nicht in Anführungszeichen: Der Rest des Verwendungszwecks steht dann in weiteren Spalten
     const more = last && r.length > width ? r.slice(width).map(x => String(x ?? '').trim()) : [];
     const purpose = [get(r, 'purpose'), ...more, col.purpose === undefined ? get(r, 'text') : ''].filter(Boolean).join(' ').replace(/\s+/g, ' ');
     const text = plain(get(r, 'text') + ' ' + purpose), odd = ODD.exec(text);
-    const doubt = state && !BOOKED.test(state) ? get(r, 'status') : mark && !/^(h|haben|c|cr|crdt|credit|gutschrift|eingang|\+)$/.test(mark) ? get(r, 'sign') : odd ? (ODD.test(plain(get(r, 'text'))) ? get(r, 'text') : purpose) : '';
+    const open = states.find(x => !BOOKED.test(plain(x)));
+    const doubt = open ? open : mark && !/^(h|haben|c|cr|crdt|credit|gutschrift|eingang|\+)$/.test(mark) ? get(r, 'sign') : odd ? (ODD.test(plain(get(r, 'text'))) ? get(r, 'text') : purpose) : '';
     entries.push({ day, cents, purpose, name: get(r, 'name').replace(/\s+/g, ' '), doubt: doubt.slice(0, 80) });
   }
   return { entries, skipped, left };

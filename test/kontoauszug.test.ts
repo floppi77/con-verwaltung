@@ -103,6 +103,25 @@ describe('Zuordnen', () => {
     expect([...refsIn('DEMO-0042 und DEMO-0043', 'DEMO', known)].sort()).toEqual([42, 43]); expect([...refsIn('DEMO-0042 2027', 'DEMO', known)]).toEqual([42]);
     expect([...refsIn('SPIELE270042', 'SPIELE27', known)]).toEqual([42]); expect([...refsIn('DEMO-0042', '', known)]).toEqual([]);
   });
+  it('Status in mehreren Spalten, Rückläufer und widersprüchliche Währung: nie vorausgewählt', async () => {
+    const lies = (csv: string, cur = 'EUR') => readStatement(parseCsv(csv), cur), kopf = 'Datum;Betrag;Währung;Verwendungszweck;Status;Info\n';
+    const a = lies(kopf + '22.09.2026;178,50;EUR;DEMO-0001;Reversed;\n23.09.2026;178,50;EUR;DEMO-0002;Pending;\n24.09.2026;178,50;EUR;DEMO-0003;Gebucht;\n');
+    expect(a.entries.map((e: any) => [e.purpose, e.cents, e.doubt])).toEqual([['DEMO-0003', 17850, '']]); expect([a.skipped.undone, a.skipped.pending]).toEqual([1, 1]);
+    expect(a.left.map((l: any) => l.text)).toEqual(['22.09.2026 · 178,50 · EUR · DEMO-0001 · Reversed', '23.09.2026 · 178,50 · EUR · DEMO-0002 · Pending']); // Betrag, Währung und Status bleiben sichtbar
+    expect((await lauf(a.entries, [1, 2, 3].map(n => reg(n, 17850)))).filter((x: any) => x[0] === 'exact')).toEqual([['exact', '', 3]]);
+    // Jede Statusspalte zählt, in jeder Reihenfolge. Unbekanntes ist zweifelhaft, nicht falsch
+    const s = (x: string, y: string) => { const r = lies(kopf + '22.09.2026;178,50;EUR;DEMO-0001;' + x + ';' + y + '\n'); return r.entries.length ? r.entries[0].doubt || 'gut' : Object.entries(r.skipped).find(e => e[1])![0]; };
+    expect([s('Gebucht', 'Umsatz gebucht'), s('', ''), s('Gebucht', 'Umsatz vorgemerkt'), s('Reversed', 'Umsatz gebucht'), s('Gebucht', 'Rückgabe'), s('Gebucht', 'Prüfung läuft')]).toEqual(['gut', 'gut', 'pending', 'undone', 'undone', 'Prüfung läuft']);
+    // Adressstatus (PayPal) sagt nichts über die Zahlung
+    expect(lies('Datum;Brutto;Währung;Betreff;Status;Adressstatus\n22.09.2026;178,50;EUR;DEMO-0001;Abgeschlossen;Nicht bestätigt\n').entries[0].doubt).toBe('');
+    for (const t of ['SEPA-Lastschriftrückgabe', 'Lastschriftrückgabe', 'Rückgabe Lastschrift', 'Rücklastschrift', 'Überweisungsrückruf', 'Storniert', 'Rückerstattung', 'Zurück an Absender'])
+      expect(lies('Datum;Betrag;Währung;Buchungstext;Verwendungszweck\n22.09.2026;178,50;EUR;' + t + ';DEMO-0001\n').entries[0].doubt, t).toBe(t);
+    expect(lies('Datum;Betrag;Währung;Buchungstext;Verwendungszweck\n22.09.2026;178,50;EUR;Gutschrift;DEMO-0001 Erna Rückert\n').entries[0].doubt).toBe('');
+    // Währung an drei Stellen: Alle müssen stimmen
+    const w = (b: string, k: string, v: string) => lies('Datum;' + k + ';Währung;Verwendungszweck\n22.09.2026;' + b + ';' + v + ';DEMO-0001\n').skipped.foreign;
+    expect([w('178,50', 'Betrag (USD)', 'EUR'), w('EUR 178,50 USD', 'Betrag', 'EUR'), w('178,50', 'Betrag (EUR)', 'USD'), w('178,50 $', 'Betrag', 'EUR')]).toEqual([1, 1, 1, 1]);
+    expect([w('178,50', 'Betrag (EUR)', 'EUR'), w('EUR 178,50 €', 'Betrag (€)', 'EUR'), w('178,50', 'Betrag (neu)', 'EUR')]).toEqual([0, 0, 0]);
+  });
   it('vorausgewählt wird nur Nummer + genauer Betrag + noch nichts gezahlt', async () => {
     expect(await lauf([zeile('DEMO-0042', 2500)], [reg(42, 2500)])).toEqual([['exact', '', 42]]);
     expect(await lauf([zeile('DEMO-0042', 2499)], [reg(42, 2500)])).toEqual([['check', 'less', 42]]);

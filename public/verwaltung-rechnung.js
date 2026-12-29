@@ -8,7 +8,7 @@ import { hasZeroRate, rateText } from './steuer.js';
 import { marginBox, marginDraft, marginLand, marginOut, showProblems, splitBox, splitDraft, splitOut } from './verwaltung-steuer.js';
 import { margeCard } from './verwaltung-marge.js';
 import { flag } from './pflichtfelder.js';
-import { limitsLink, noticeCard, noticeSeen } from './rechnung-hinweis.js';
+import { limitsLink, noticeCard, noticeSeen } from './finanz-hinweis.js';
 import { askTaxChange, yearDiff } from './steuer-wechsel.js';
 import { bulkBody, loadBulk, newBulk } from './verwaltung-freigabe.js';
 export function rechnungSection(k) {
@@ -156,7 +156,7 @@ export function rechnungSection(k) {
   function cfgBody() {
     const c = cfgOfDraft(), taxed = c.taxMode === 'rate' && !st.salesTax, margin = c.taxMode === 'margin' && !st.salesTax;
     const m = margin ? marginOut(c.mg, st.cfg, (st.prices?.day.length || 0) > 0) : null, s = taxed ? splitOut(c.parts) : m, due = Number(c.dueDays ?? 14), problems = [];
-    if (taxed && !/^\s*\d{1,2}([.,]\d{1,4})?\s*$/.test(String(c.taxRate ?? ''))) problems.push(['cfg.taxRate', T('Bitte einen Steuersatz zwischen 0 und 100 % eintragen.')]);
+    if (taxed && !(/^\s*\d{1,2}([.,]\d{1,4})?\s*$/.test(String(c.taxRate ?? '')) && Number(String(c.taxRate).replace(',', '.')) <= 30)) problems.push(['cfg.taxRate', T('Bitte einen Steuersatz zwischen 0 und 30 % eintragen.')]);
     problems.push(...(s?.problems || []));
     if (!Number.isInteger(due) || due < 0 || due > 365) problems.push(['cfg.dueDays', T('Die Zahlungsfrist liegt zwischen 0 und 365 Tagen.')]);
     if (mustCheck() && !c.checked) problems.push(['cfg.checked', T('Bitte sieh dir zuerst die Beispielrechnung an und bestätige, dass sie stimmt.')]);
@@ -248,7 +248,7 @@ export function rechnungSection(k) {
           help(T('Den Kurs vor der Ausstellung für den jeweiligen Steuerzeitpunkt prüfen.')))]
         : margin ? [mbox.node] : [field(T('Steuerbefreiung'), select([['other', T('Sonstiger Grund')], ['small', T(L().tax.small)], ['charity', T('Gemeinnütziger Träger')]], c.basis || 'other', v => { c.basis = v; })),
           field(T('Hinweis zur Steuer auf der Rechnung'), taxNote, L().tax.smallNote ? T('Bei Kleinunternehmern wird der Hinweis automatisch gesetzt. Bei Gemeinnützigkeit die konkrete Rechtsgrundlage eintragen.') : code() === 'CH' ? T('Wer nicht im Register der Steuerpflichtigen steht, darf auf der Rechnung nicht auf die Mehrwertsteuer hinweisen. Bitte leer lassen.') : T('Nur ausfüllen, wenn ein Hinweis nötig ist.'))];
-    const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'), ' ', limitsLink(el), st.notice?.seen ? el('div', { class: 'help', text: noticeSeen(st.notice.seen, when) }) : null,
+    const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'), ' ', limitsLink(el), st.notice?.seen ? el('div', { class: 'help', text: noticeSeen(st.notice.seen) }) : null,
       more('erechnung', !code() || code() === 'DE' ? T('Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.') : T('Dieses Modul erzeugt PDF-Rechnungen, keine elektronischen Rechnungen in strukturierter Form.')));
     const node = watch(foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { id: 'inv-cfg', cls: 'rf', open: false },
       sec('palette', T('Aussehen und Sprache'),
@@ -256,7 +256,7 @@ export function rechnungSection(k) {
       sec('amt', T('Steuer'),
         st.salesTax ? null : field(code() ? T(L().tax.name) : T('Umsatzsteuer'), taxSel, code() && c.taxMode === 'rate' ? tf('Übliche Sätze: {*}. Welcher gilt, bitte steuerlich klären.', T(L().tax.rates)) : undefined),
         ...vatSec, zeroField,
-        st.taxKept ? el('div', { class: 'note', id: 'inv-kept' }, el('p', { style: 'margin:0 0 8px', text: st.taxKept === 1 ? T('Zahlungen einer Anmeldung behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, oder ihre Rechnung wurde storniert.') : tf('Zahlungen von {*} Anmeldungen behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, oder ihre Rechnung wurde storniert.', st.taxKept) }),
+        st.taxKept ? el('div', { class: 'note', id: 'inv-kept' }, el('p', { style: 'margin:0 0 8px', text: st.taxKept === 1 ? T('Zahlungen einer Anmeldung behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, ihre Rechnung wurde storniert, oder Preise oder Buchung haben sich geändert.') : tf('Zahlungen von {*} Anmeldungen behalten in der Auswertung ihre frühere Steuer: Das hast du beim Ändern so gewählt, ihre Rechnung wurde storniert, oder Preise oder Buchung haben sich geändert.', st.taxKept) }),
           el('button', { class: 'btn btn-soft btn-sm', type: 'button', id: 'inv-recalc', disabled: st.canEdit ? null : true, onclick: () => {
             if (cfgForm.dirty()) return toast(T('Bitte speichere zuerst deine Änderungen an den Einstellungen.'));
             run(async () => { const { years } = await api('orga/rechnungen/einstellungen', { recalc: true, ask: true });
@@ -469,7 +469,7 @@ export function rechnungSection(k) {
     render() {
       if (!st && !err) { load(); return el('div', { class: 'card vw-sec' }, el('p', { class: 'muted', text: T('Lädt …') })); }
       if (err && !st) return el('div', { class: 'card vw-sec' }, el('p', { class: 'err', text: err }), el('div', { class: 'actions' }, el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => { err = ''; load(); } }, T('Noch einmal versuchen'))));
-      if (st.notice && !st.notice.seen) return el('div', { class: 'vw-sec' }, noticeCard(el, { v: st.notice.v, canEdit: st.canEdit, onOk: async v => { try { await api('orga/rechnungen/hinweis', { ok: true, v }); } catch (e) { toast(e.message, 6000); throw e; } await load(); } }));
+      if (st.notice && !st.notice.seen) return el('div', { class: 'vw-sec' }, noticeCard(el, { v: st.notice.v, canEdit: st.canEdit, send: v => api('orga/rechnungen/hinweis', { ok: true, v }), done: () => load() }));
       if (!st.ready) return el('div', { class: 'vw-sec' }, el('div', { class: 'warn', role: 'note', text: !code() || code() === 'DE' ? T('Trage zuerst den Aussteller ein: Name, Anschrift und Steuernummer oder USt-IdNr. Dann lassen sich Rechnungen erstellen.') : T('Trage zuerst den Aussteller ein (Name und Anschrift), dann lassen sich Rechnungen erstellen.') }), issuerCard(), cfgCard());
       const warn = (st.warnings && st.warnings[st.cfg.variant]) || [];
       return el('div', { class: 'vw-sec' },

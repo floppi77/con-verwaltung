@@ -3,7 +3,8 @@ import { type ConRow, PAST_ADMIN_MSG, bump, endTooSoon, movesIntoPast, requireOr
 import { zonedMs } from '../../tz';
 import { ApiError, json, readBody } from '../../http';
 import { CON_LABELS, restorePlaces } from '../../orga';
-import { REG_LABELS } from '../anmeldung/registration';
+import { REG_LABELS, loadRegSettings, regSettingsFrom } from '../anmeldung/registration';
+import { holdPrices } from '../anmeldung/preisliste';
 import { DEMO_BLOCKED_MSG, DEMO_USER, isDemo } from '../../demo/demo-basis';
 import { type Lang, langOf, t, tf } from '../../i18n/i18n';
 
@@ -73,7 +74,7 @@ export function diffState(kind: UndoKind, a: State, b: State): Undo | null {
 
 /** Teile zurückschreiben (Werte aus „vorher“ bzw. dem jetzigen Stand beim Rückgängig-Rückgängig). */
 async function writeState(env: Env, conId: string, kind: UndoKind, part: State) {
-  const stmts: D1PreparedStatement[] = [];
+  const stmts: D1PreparedStatement[] = [], conRow = () => env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>();
   if (kind === 'con') {
     const r = await env.DB.prepare('SELECT settings FROM cons WHERE id = ?').bind(conId).first<{ settings: string }>();
     const s = parse(r?.settings), cols: string[] = [], vals: unknown[] = [];
@@ -82,14 +83,16 @@ async function writeState(env: Env, conId: string, kind: UndoKind, part: State) 
       else if (k.startsWith('set.')) { if (isAbsent(v)) delete s[k.slice(4)]; else s[k.slice(4)] = v; }
     }
     stmts.push(env.DB.prepare(`UPDATE cons SET ${[...cols, 'settings = ?'].join(', ')} WHERE id = ?`).bind(...vals, JSON.stringify(s), conId));
+    if ('set.modules' in part) { const con = (await conRow())!; stmts.push(...await holdPrices(env, con, { s: regSettingsFrom({ ...con, settings: JSON.stringify(s) }, { data: JSON.stringify(await loadRegSettings(env, con, true)) }) })); }
   } else if (kind === 'reg') {
     const r = await env.DB.prepare('SELECT data FROM reg_settings WHERE con_id = ?').bind(conId).first<{ data: string }>();
     const d = parse(r?.data);
     for (const [k, v] of Object.entries(part)) if (k.startsWith('reg.')) { if (isAbsent(v)) delete d[k.slice(4)]; else d[k.slice(4)] = v; }
     stmts.push(env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?, ?, ?) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms')
       .bind(conId, JSON.stringify(d), Date.now()));
+    const con = (await conRow())!; stmts.push(...await holdPrices(env, con, { s: regSettingsFrom(con, { data: JSON.stringify(d) }) }));
   } else {
-    const con = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(conId).first<ConRow>();
+    const con = await conRow();
     if (!con) return;
     const list = (v: unknown) => (Array.isArray(v) ? v : []) as { id?: string; name: string; hint?: string; room?: string }[];
     if ('rooms' in part) await restorePlaces(env, con, 'rooms', list(part.rooms));

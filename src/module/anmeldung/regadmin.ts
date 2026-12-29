@@ -31,7 +31,7 @@ import { note } from '../protokoll/protokoll';
 import { paidSoFar, receivedMs } from './kontoabgleich';
 import { type EventRow, paymentParts } from '../../geldfluss';
 import { zonedParts } from '../../tz';
-import { rememberSplit, taxSplitOf } from '../../euer';
+import { rememberSplit, taxHold, taxSplitOf } from '../../euer';
 import { dateLocale } from '../../land';
 
 /**
@@ -42,7 +42,7 @@ const fail = (status: number, msg: string, data?: Record<string, unknown>): neve
 const BUSY = 'Die Daten wurden gerade geändert. Bitte versuche es erneut.';
 const STATUS = ['pending', 'confirmed', 'waitlist', 'ghost', 'cancelled'] as const;
 
-interface Reg { id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; billing?: string; amount: number; amount_override: number | null;
+interface Reg { agreed?: string | null; id: string; ref_no: number; email: string; status: string; note: string; orga_note: string; billing?: string; amount: number; amount_override: number | null;
   paid_ms: number | null; paid_amount: number | null; invite_ok: number; created_ms: number; updated_ms: number; status_ms: number; access_sent_ms?: number | null; helper?: number; waived?: number; invite_id?: string | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null; wait_sort?: number | null }
 interface Per { id: string; registration_id: string; sort: number; first_name: string; last_name: string; nickname: string; email: string | null; stay: string; days: string;
   lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; room_group: number; checked_in_ms: number | null; person_id: string | null; minor: number; guardian: string; gender: string; smoker: string; meal_answers: string; tariff_id: string; pay_way: string; helper: number }
@@ -186,6 +186,7 @@ async function helperChange(env: Env, con: ConRow, reg: Reg, lang: Lang, helps: 
   return { before, after, fixed: fixed !== null, warnings, stmts: [
     ...persons.map(p => env.DB.prepare('UPDATE registrants SET helper = ? WHERE id = ?').bind(p.helper ? 1 : 0, p.id)),
     env.DB.prepare('UPDATE registrations SET helper = ?, amount = ?, waived = ?, amount_override = ?, updated_ms = ? WHERE id = ?').bind(all ? 1 : 0, sum.total, sum.waived, fixed, Math.max(Date.now(), reg.updated_ms + 1), reg.id),
+    ...(reg.paid_ms ? await taxHold(env, con, { reg: { id: reg.id, amount: sum.total, amount_override: fixed, waived: sum.waived, agreed: reg.agreed ?? null, persons } }) : []),
   ] };
 }
 /**
@@ -213,7 +214,7 @@ export async function regRecalc(req: Request, env: Env, con: ConRow) {
     if (rows.length) await env.DB.batch([...guard, ...rows.map(x => { const c = now.get(x.id)!, at = Math.max(Date.now(), x.updated_ms + 1);
       return keep ? env.DB.prepare('UPDATE registrations SET amount_override = 0, updated_ms = ? WHERE id = ?').bind(at, x.id)
         // „bezahlt“ bei 0: eingegangen ist nichts, der neue Betrag muss als offen gelten
-        : env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, paid_amount = CASE WHEN paid_ms IS NULL THEN paid_amount ELSE COALESCE(paid_amount, 0) END, updated_ms = ? WHERE id = ?').bind(c.total, c.waived, at, x.id); })]);
+        : env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, agreed = NULL, paid_amount = CASE WHEN paid_ms IS NULL THEN paid_amount ELSE COALESCE(paid_amount, 0) END, updated_ms = ? WHERE id = ?').bind(c.total, c.waived, at, x.id); })]);
     return { count: rows.length, sum: keep ? 0 : rows.reduce((a, x) => a + now.get(x.id)!.total, 0) };
   });
   if (r.count) note(env, keep ? 'Betrag 0 festgelegt bei ' + r.count + ' Anmeldungen' : r.count + ' Anmeldungen mit den jetzigen Preisen nachgerechnet, zusammen ' + euroL(r.sum));
@@ -317,7 +318,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     else if (b.amountOverride !== undefined) {
       const before = reg.amount_override ?? reg.amount, after = b.amountOverride === null || b.amountOverride === '' ? reg.amount : centsSum(b.amountOverride, 'Betrag'), inv = before !== after ? await invoiceOf(env, con, reg.id) : undefined;
       if (inv) warnings.push(tf('Es gibt schon die Rechnung {*} mit dem alten Betrag. Bitte stornieren und neu ausstellen.', lang, inv));
-      stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(b.amountOverride === null || b.amountOverride === '' ? null : centsSum(b.amountOverride, 'Betrag'), reg.id));
+      const own = b.amountOverride === null || b.amountOverride === '' ? null : after;
+      stmts.push(env.DB.prepare('UPDATE registrations SET amount_override = ? WHERE id = ?').bind(own, reg.id));
+      if (reg.paid_ms && before !== after) stmts.push(...await taxHold(env, con, { reg: { id: reg.id, amount: reg.amount, amount_override: own, waived: reg.waived || 0, agreed: reg.agreed ?? null,
+        persons: (await env.DB.prepare('SELECT * FROM registrants WHERE registration_id = ? ORDER BY sort').bind(reg.id).all<PersonRow>()).results.map(toIn) } }));
       cur.amount_override = after;
     }
     // „Eingegangen am“: Tag dieser einen Zahlung. paid_ms bleibt der Tag der ersten.
@@ -906,7 +910,8 @@ export async function personFacts(req: Request, env: Env, con: ConRow, id: strin
     }
     await env.DB.batch([...guard,
       env.DB.prepare('UPDATE registrants SET gender = ?, smoker = ?, tariff_id = ?, cost_kept = NULL WHERE id = ?').bind(gender, smoker, tariffId, now.id),
-      env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, updated_ms = ? WHERE id = ?').bind(total, waived, Math.max(Date.now(), reg.updated_ms + 1), reg.id)]);
+      env.DB.prepare('UPDATE registrations SET amount = ?, waived = ?, agreed = NULL, updated_ms = ? WHERE id = ?').bind(total, waived, Math.max(Date.now(), reg.updated_ms + 1), reg.id),
+      ...(reg.paid_ms ? await taxHold(env, con, { reg: { id: reg.id, amount: total, amount_override: fixed, waived, agreed: null, persons } }) : [])]);
     return { before, after, fixed: fixed !== null, warnings };
   });
   if (r.before !== r.after) note(env, 'Betrag: ' + euroL(r.before) + ' → ' + euroL(r.after));

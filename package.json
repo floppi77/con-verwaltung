@@ -1,6 +1,6 @@
 {
   "name": "con-verwaltung",
-  "version": "0.98.6",
+  "version": "0.98.7",
   "license": "PolyForm-Noncommercial-1.0.0",
   "description": "Con-Verwaltung für Brettspiel-Cons: Anmeldung, Spieltisch-Pinnwand und Orga-Verwaltung – läuft komplett im eigenen Cloudflare-Konto.",
   "private": true,
@@ -26,7 +26,7 @@
     "test": "vitest run",
     "test:browser": "playwright test -c browsertests/playwright.config.mjs",
     "check": "tsc --noEmit",
-    "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/datenschutz-vorlage.mjs --pruefen && node tools/pruefe-js.mjs && node tools/pruefe-null.mjs && node tools/pruefe-ctx.mjs && node tools/pruefe-namen.mjs && node tools/pruefe-uebersetzung.mjs --streng && node tools/pruefe-changelog.mjs",
+    "check:js": "node tools/pinnwand-bauen.mjs --pruefen && node tools/datenschutz-vorlage.mjs --pruefen && node tools/finanzseite.mjs --pruefen && node tools/pruefe-js.mjs && node tools/pruefe-null.mjs && node tools/pruefe-ctx.mjs && node tools/pruefe-namen.mjs && node tools/pruefe-uebersetzung.mjs --streng && node tools/pruefe-changelog.mjs",
     "cf-typegen": "wrangler types",
     "build:pinnwand": "node tools/pinnwand-bauen.mjs",
     "anleitungen": "playwright test -c druck/bilder.config.mjs && for f in anleitung_veranstalter anleitung_admins guide_organisers_en guide_admins_en; do python3 druck/$f.py || exit 1; done"

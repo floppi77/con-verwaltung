@@ -11,10 +11,10 @@ it('Rechnung und Gewinnrechnung ohne Steuer, Aufteilung ruht nur', async () => {
   const euer = async () => (await call('admin/euer?von=' + day(-1) + '&bis=' + day(1), undefined, T)).data, inv = async () => { const x = await call(C + 'orga/rechnungen/erstellen', { registrationId: id, recipient: { name: 'Anna', address: 'Weg 2\n12345 Ort' } }, T); expect(x.status, JSON.stringify(x.data)).toBeLessThan(300); return JSON.parse((await DB().prepare('SELECT data FROM invoices ORDER BY seq DESC').first()).data); };
   expect((await euer()).vatIn).toBeGreaterThan(0);
   for (const basis of ['small', 'other']) {
-    const cfg = await put({ taxMode: 'none', basis, ...(basis === 'small' ? { split: { night: { meals: { kind: 'fixed', amount: 'kaputt' } } } } : {}) }); expect(cfg.split).toEqual(split); // Eingaben der ruhenden Aufteilung stören nicht
+    const cfg = await put({ taxMode: 'none', basis, taxNote: basis === 'small' ? '' : 'Steuerfrei nach § 4 Nr. 22 UStG', ...(basis === 'small' ? { split: { night: { meals: { kind: 'fixed', amount: 'kaputt' } } } } : {}) }); expect(cfg.split).toEqual(split); // Eingaben der ruhenden Aufteilung stören nicht
     expect([(await euer()).vatIn, (await euer()).surplus, (await euer()).open]).toEqual([0, 5500, 0]);
     const s = await inv(); expect(s.lines.map((l: any) => [l.desc, l.total, l.rate])).toEqual([['Übernachtung mit Verpflegung pro Nacht', 5500, null]]); expect([s.taxMode, s.tax, s.net, s.gross]).toEqual(['none', 0, 5500, 5500]);
-    expect(s.taxNote).toBe(basis === 'small' ? 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.' : ''); expect((await euer()).vatIn).toBe(0);
+    expect(s.taxNote).toBe(basis === 'small' ? 'Steuerbefreiung für Kleinunternehmer gemäß § 19 UStG.' : 'Steuerfrei nach § 4 Nr. 22 UStG'); expect((await euer()).vatIn).toBe(0);
     const no = (await call(C + 'orga/rechnungen', undefined, T)).data.invoices[0].id; expect((await call(C + 'orga/rechnungen/' + no + '/stornieren', {}, T)).status).toBeLessThan(300);
   }
   expect((await put({ taxMode: 'rate', taxRate: '19', nightRate: '7' })).split).toEqual(split); const s = await inv(); // Zimmer 40,00 + Speisen 10,50 zu 7 %, Getränke 4,50 zu 19 %

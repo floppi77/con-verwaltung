@@ -25,6 +25,14 @@ async function setup(people, modules) {
 /** Alle schreibenden Anfragen der Seite an die Anmeldungen. */
 const posts = p => { const out = []; p.on('request', r => { if (r.method() === 'POST' && r.url().includes('/orga/anmeldung/')) out.push(r.url()); }); return out; };
 
+test('Kontoauszug mit Status und leerer Info-Spalte: Zurückgebuchtes und Vorgemerktes wird nicht vorausgewählt, steht aber da', async ({ open }) => {
+  const { slug, regs } = await setup([['Testa', 'Erfunden'], ['Probo', 'Ausgedacht'], ['Dritta', 'Beispiel']]), [a, b, d] = await regs(), p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), sent = posts(p);
+  const rows = [['Datum', 'Betrag', 'Währung', 'Verwendungszweck', 'Status', 'Info'], [DE(TAG(-2)), '119,00', 'EUR', a.ref, 'Reversed', ''], [DE(TAG(-2)), '119,00', 'EUR', b.ref, 'Pending', ''], [DE(TAG(-1)), '119,00', 'EUR', d.ref, 'Gebucht', '']];
+  await p.locator('#reg-bank').click(); await p.locator('#bank-file').setInputFiles({ name: 'auszug.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.map(r => r.join(';')).join('\r\n'), 'utf8') });
+  const exact = p.locator('.card', { has: p.getByRole('heading', { name: 'Passt genau' }) }); await expect(exact.locator('.bank-row')).toHaveCount(1); await expect(exact).toContainText(d.ref); await expect(exact.getByRole('checkbox')).toBeChecked(); await expect(p.locator('.bank-row input:checked')).toHaveCount(1);
+  const main = p.locator('main'); await main.locator('details', { hasText: 'Reversed' }).first().evaluate(x => { x.open = true; }).catch(() => {}); await expect(main).toContainText('119,00 · EUR · ' + a.ref + ' · Reversed'); await expect(main).toContainText('119,00 · EUR · ' + b.ref + ' · Pending'); expect(sent).toEqual([]);
+});
+
 test('Kontoauszug: nur die saubere Zeile ist vorausgewählt, nicht gezählte Zeilen stehen mit Grund darunter', async ({ open }, info) => {
   const { slug, regs } = await setup([['Testa', 'Erfunden'], ['Probo', 'Ausgedacht']]), [a, b] = await regs();
   const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), sent = posts(p);

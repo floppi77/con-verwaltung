@@ -86,7 +86,7 @@ it('Anmeldung bis Rechnung: Wahl nötig, überall derselbe Betrag, nur der gewä
     expect(snap.lines.map((l: any) => l.total)).toEqual([3333, -100, 3333, -100]); expect([snap.gross, snap.net + snap.tax, snap.net]).toEqual([6466, 6466, Math.round(6466 / 1.07)]); expect(snap.ways).toBeUndefined();
     // bezahlt: Zahlungsart steht fest; später abgeschalteter Rabatt ändert keinen Betrag
     await call(C + 'orga/anmeldung/reg/' + id.ben, { paid: true }, T); expect((await call(C + 'anmeldung/meine', body('transfer'), { reg: b })).data).toMatchObject({ amount: 3333, payWay: 'paypal', payWayFixed: true });
-    expect((await save({ wayDiscounts: {} })).status).toBe(200); expect((await call(C + 'anmeldung')).data.payChoice).toEqual([]); expect((await meine(a)).amount).toBe(6466); expect((await meine(a)).linesMatch).toBe(false);
+    expect((await save({ wayDiscounts: {} })).status).toBe(200); expect((await call(C + 'anmeldung')).data.payChoice).toEqual([]); expect((await meine(a)).amount).toBe(6466); expect(await meine(a)).toMatchObject({ linesMatch: true, priceHeld: true }); // vereinbart mit Rabatt, dabei bleibt es
     expect((await reg([gast('Dora')], undefined, 'dora@example.org')).status).toBe(201); // ohne Rabatt fragt niemand
   } finally { globalThis.fetch = orig; }
 }, 60_000);

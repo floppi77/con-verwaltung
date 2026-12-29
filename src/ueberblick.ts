@@ -10,6 +10,7 @@ import { type Check, pruefeCon } from './pruefung';
 import { autoOf, doneMs, STEPS } from './purge';
 import { openCount } from './module/pinnwand/meldungen';
 import { cfgOf, waitingInvoices } from './module/rechnung/rechnung';
+import { noticeOk } from './finanz-hinweis';
 // @ts-ignore – reines JavaScript-Modul, gemeinsam mit der Oberfläche
 import { arrivalState } from '../public/anwesenheit.js';
 
@@ -101,6 +102,7 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     if (n) todo.push({ level: 'kritisch', text: n === 1 ? 'Eine Rundmail konnte nicht zugestellt werden.' : n + ' Rundmails konnten nicht zugestellt werden.', ...at('rundmail', 'Rundmail') });
   }
   if (who.admin && mods.rechnung && mods.zahlung && cfgOf(con).auto !== 'off') {
+    if (!(await noticeOk(env))) todo.push({ level: 'empfehlung', text: 'Es entstehen keine automatischen Rechnungen, bis du den Hinweis zu den Finanzfunktionen bestätigst.', ...at('rechnung', 'Rechnungen') });
     const n = (await waitingInvoices(env, con)).size;
     if (n) todo.push({ level: 'empfehlung', text: n === 1 ? 'Eine Rechnung wartet auf deine Freigabe.' : n + ' Rechnungen warten auf deine Freigabe.', ...at('rechnung', 'Rechnungen') });
   }

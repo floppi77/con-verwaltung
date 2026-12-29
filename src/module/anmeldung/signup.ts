@@ -20,6 +20,7 @@ import { type Lang, keep, langOf, t, tf } from '../../i18n/i18n';
 import { euroL, namesRef, payRef, withAccount, withTexts } from '../../textvars';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import type { Bill } from '../rechnung/leistung';
+import { taxHold } from '../../euer';
 import { type CostLine, type CostType, type RegSettings, addedTax, basePersonCost, euro, loadRegSettings, mealRule, netCost, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
 import { stampAnswers } from '../essen/antworten';
@@ -333,30 +334,72 @@ export const costOf = (s: RegSettings, types: Map<string, TypeRow>, persons: Per
   // Rabatt für den Zahlungsweg vor einer Steuer obendrauf (USA). Zahlt niemand, zählt er trotzdem mit: sonst fehlte er, wenn später doch jemand zahlt
   const none = allHelpers(persons), off = wayLines(s, persons.find(p => p.payWay)?.payWay || '', persons.map(p => p.kept != null ? 0 : sum(netCost(s, types, p))), persons.map(p => !none && !!p.helper), persons.some(p => p.kept != null));
   const full = persons.map((p, i) => p.kept != null ? [{ label: 'Beitrag laut Anmeldung', qty: 1, unit: p.kept, sum: p.kept }] : personCost(s, types, p, off[i] ? [{ label: off[i]!.label, qty: 1, unit: off[i]!.sum, sum: off[i]!.sum, tariff: true }] : [])), lines = full.map((l, i) => persons[i].helper ? [] : l);
-  return { lines, each: full.map(sum), total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()) };
+  return { full, lines, each: full.map(sum), total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()) };
 };
 /** Angaben einer Person für die Aufteilung nach Leistungen und Steuersätzen (rechnung/leistung.ts). */
 export const billOf = (s: RegSettings, types: Map<string, TypeRow>, p: PersonIn, lines: CostLine[]): Bill => {
   const rule = mealRule(s, p.stay); return { stay: p.stay, nights: p.days.length, type: p.lodgingTypeId || '', fed: rule === 'required' || (rule === 'optional' && !!p.meals), lines, base: basePersonCost(s, types, p), kept: p.kept != null };
 };
+/**
+ * Vereinbarte Preise (registrations.agreed): Ändert jemand die Preisliste, gelten für bestehende Anmeldungen die bisherigen Preise weiter. Dann stehen hier die Kostenzeilen je Person,
+ * für Rechnung, Auswertung und „Meine Anmeldung“. Sie zählen nur, solange Buchung (key) und Betrag (sum) dieselben sind: Wird neu gerechnet, gelten die jetzigen Preise.
+ */
+interface Agreed { key: string; sum: number; bills: Bill[] }
+type Priced = { amount: number; waived?: number; agreed?: string | null };
+const bookKey = (persons: PersonIn[]) => JSON.stringify([persons.find(p => p.payWay)?.payWay || '', ...persons.map(p => [p.stay, p.days.length, p.lodgingTypeId || '', p.meals ? 1 : 0, p.tariffId || '', p.kept ?? null])]);
+/** Wie costOf, aber mit den vereinbarten Preisen, wenn sich die Preisliste seither geändert hat. bills: Angaben für die Aufteilung nach Leistung. */
+export function pricedOf(reg: Priced, s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) {
+  let a: Agreed | null = null; try { a = reg.agreed ? JSON.parse(reg.agreed) as Agreed : null; } catch { /* zählt nicht */ }
+  if (!a || a.sum !== reg.amount + (reg.waived || 0) || a.key !== bookKey(persons)) { const c = costOf(s, types, persons); return { ...c, held: false, bills: persons.map((p, i) => billOf(s, types, p, c.lines[i])) }; }
+  const sum = (x: { sum: number }[]) => x.reduce((n, l) => n + l.sum, 0), full = a.bills.map(b => b.lines), lines = full.map((l, i) => persons[i].helper ? [] : l);
+  return { full, lines, each: full.map(sum), total: sum(lines.flat()), waived: sum(full.filter((_, i) => persons[i].helper).flat()), held: true, bills: a.bills.map((b, i) => ({ ...b, lines: lines[i] })) };
+}
+const agreedText = (reg: Priced, persons: PersonIn[], bills: Bill[]) => JSON.stringify({ key: bookKey(persons), sum: reg.amount + (reg.waived || 0), bills } satisfies Agreed);
+/** Vereinbarte Preise ohne Tarif und Rabatt (sensible Daten gelöscht): je Person nur noch der feste Beitrag. fits: Er steht auch bei der Person (cost_kept). */
+export const agreedWithout = (reg: Priced, persons: PersonIn[], c: ReturnType<typeof pricedOf>, fits: boolean) => agreedText(reg, persons.map((p, i) => ({ ...p, tariffId: '', kept: fits ? c.each[i] : p.kept })),
+  c.bills.map((b, i) => ({ ...b, lines: [{ label: 'Beitrag laut Anmeldung', qty: 1, unit: c.each[i], sum: c.each[i] }], kept: true })));
+/**
+ * Neue Preisliste: vereinbarte Preise der Anmeldungen, für die sie etwas anderes ergäbe (id → registrations.agreed). Bezeichnungen allein zählen nicht, ebenso wenig, ob das Essen neuerdings
+ * im Preis steckt: Das gilt auch für bestehende Anmeldungen (changed sagt, dass sich etwas geändert hat).
+ */
+export async function agreedPrices(env: Env, con: ConRow, next: { s?: RegSettings; types?: TypeRow[] }): Promise<{ agreed: Map<string, string>; changed: boolean }> {
+  const out = new Map<string, string>(); let changed = false; const { results: regs } = await env.DB.prepare("SELECT id, amount, waived, agreed FROM registrations WHERE con_id = ? AND status != 'purged'").bind(con.id).all<Priced & { id: string }>();
+  if (!regs.length) return { agreed: out, changed };
+  const [s, types, rows] = await Promise.all([loadRegSettings(env, con), typesOf(env, con), env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(con.id).all<PersonRow & { registration_id: string }>()]);
+  const now = new Map(types.map(t => [t.id, t])), then = new Map((next.types || types).map(t => [t.id, t])), of = new Map<string, PersonIn[]>();
+  for (const p of rows.results) of.set(p.registration_id, [...(of.get(p.registration_id) || []), toIn(p)]);
+  const plain = (bills: Bill[], fed: boolean) => JSON.stringify(bills, (k, v) => k === 'label' || (k === 'fed' && !fed) ? undefined : v);
+  for (const reg of regs) {
+    const persons = of.get(reg.id), was = persons && pricedOf(reg, s, now, persons); if (!was || was.held) continue;
+    const c = costOf(next.s || s, then, persons), old = was.bills.map((b, i) => ({ ...b, lines: was.full[i] })), will = persons.map((p, i) => billOf(next.s || s, then, p, c.full[i]));
+    if (plain(old, false) !== plain(will, false)) out.set(reg.id, agreedText(reg, persons.map(p => p.lodgingTypeId && !then.has(p.lodgingTypeId) ? { ...p, lodgingTypeId: null } : p), old)); // Zimmerart fällt weg: steht dann auch bei der Person nicht mehr
+    changed ||= plain(old, true) !== plain(will, true);
+  }
+  return { agreed: out, changed };
+}
+/** Vereinbarte Preise speichern (derselbe Zug wie die neue Preisliste). */
+export const agreedStmts = (env: Env, map: Map<string, string>): D1PreparedStatement[] => { const rows = [...map], out: D1PreparedStatement[] = [];
+  for (let i = 0; i < rows.length; i += 200) out.push(env.DB.prepare(`UPDATE registrations SET agreed = (SELECT json_extract(j.value, '$[1]') FROM json_each(?1) j WHERE json_extract(j.value, '$[0]') = registrations.id)
+    WHERE id IN (SELECT json_extract(value, '$[0]') FROM json_each(?1))`).bind(JSON.stringify(rows.slice(i, i + 200))));
+  return out; };
 /** Sind alle Personen Helfer, ist die ganze Anmeldung kostenlos (registrations.helper). */
 export const allHelpers = (persons: Pick<PersonIn, 'helper'>[]) => persons.length > 0 && persons.every(p => p.helper);
 /**
  * Beträge, wenn sich nur ändert, wer Helfer ist. Zahlen alle oder keiner, bleibt der Preis von der Anmeldung stehen;
- * nur bei einem Teil der Personen wird mit den jetzigen Preisen gerechnet (drift = die waren damals andere).
+ * bei einem Teil der Personen gelten die vereinbarten Preise, ohne solche die jetzigen (drift = die waren damals andere).
  */
-export function helperSums(reg: { amount: number; waived?: number }, s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) {
+export function helperSums(reg: Priced, s: RegSettings, types: Map<string, TypeRow>, persons: PersonIn[]) {
   const sum = reg.amount + (reg.waived || 0);
   if (allHelpers(persons)) return { total: 0, waived: sum, drift: false };
   if (!persons.some(p => p.helper)) return { total: sum, waived: 0, drift: false };
-  const c = costOf(s, types, persons);
+  const c = pricedOf(reg, s, types, persons);
   return { total: c.total, waived: c.waived, drift: c.total + c.waived !== sum };
 }
 export const refText = (s: RegSettings, n: number) => (s.refPrefix ? s.refPrefix + '-' : '') + String(n).padStart(4, '0');
 const DIET: Record<string, string> = { normal: '', veg: 'vegetarisch', vegan: 'vegan' };
 const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
 
-export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number; waived?: number;
+export interface RegRow { agreed?: string | null; id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number; waived?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
 export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; room_group?: number; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; meal_answers_at?: string; tariff_id?: string; pay_way?: string; cost_kept?: number | null }
 export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
@@ -369,7 +412,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
   let all!: RegSettings; // alle Zahlungswege; s nennt nur den gewählten (nur der passt zum Betrag)
   const [s, types, rows, name] = await Promise.all([Promise.all([loadRegSettings(env, con), payer, rowsLoad]).then(([x, n, p]) => { all = x; return withTexts(env, con, onlyWay(x, p.results[0]?.pay_way || ''), origin, reg.ref_no, n); }), typesOf(env, con), rowsLoad, payer]);
   const tmap = new Map(types.map(t => [t.id, t])), persons = rows.results.map(toIn), w = windowOf(s, con);
-  const c = costOf(all, tmap, persons), way = persons[0]?.payWay || '', amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag
+  const c = pricedOf(reg, all, tmap, persons), way = persons[0]?.payWay || '', amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount; // „Preise & Zahlung“ aus: kostenlos, auch bei altem Betrag
   const cs = cookSettings(con);
   const [cook, slotList] = cs.selfCater ? await Promise.all([
     env.DB.prepare(`SELECT who, day, meal, kind, text FROM cook_entries
@@ -398,7 +441,7 @@ async function view(env: Env, con: ConRow, reg: RegRow, origin: string, lang: La
         board: b ? { name: b.name, nickname: b.nickname } : null, boardSuggest: { name: boardNameOf(p.firstName, p.lastName), nickname: [...p.nickname].slice(0, NICK_MAX).join('') } };
     }),
     boardOk: reg.status === 'confirmed' && con.status !== 'archived' && modulesOf(con).konten,
-    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, agreed: s.payment !== false && reg.amount_override !== null && !reg.helper, helper: !!reg.helper,
+    amount, amountText: euro(amount), linesMatch: reg.amount_override === null && c.total === reg.amount, priceHeld: c.held, agreed: s.payment !== false && reg.amount_override !== null && !reg.helper, helper: !!reg.helper,
     paid: !!reg.paid_ms, paymentText: (accountOf(s) || payWays(s, 0).length) && s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? s.ownPaymentText || '' : s.paymentText, // Konto steht dann in der Box darunter
     pay: s.payment !== false && reg.status === 'confirmed' && !reg.helper ? payCard(s, openAmount(reg), payRef(s, reg.ref_no, name)) : null,
     ways: s.payment !== false && reg.status === 'confirmed' && !reg.helper && openAmount(reg) > 0 ? payWays(s, openAmount(reg), refText(s, reg.ref_no)) : [],
@@ -651,7 +694,9 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     for (const p of f.persons) p.helper = !!(p.id && byId.get(p.id)?.helper);
     const oldWay = old[0]?.pay_way || '', way = reg.paid_ms ? oldWay : wayIn(body.payWay, s, oldWay); // bezahlt: Der Weg steht fest
     f.persons.forEach(p => { p.payWay = way; });
-    const { total: amount, waived } = costOf(s, types, f.persons), helper = allHelpers(f.persons) ? 1 : 0, now = Date.now();
+    // Gleiche Buchung, nur Name oder Ähnliches berichtigt: Der vereinbarte Betrag bleibt, auch wenn sich die Preise inzwischen geändert haben
+    const booked = old.map(toIn), same = bookKey(booked) === bookKey(f.persons) && booked.every((p, i) => !!p.helper === !!f.persons[i].helper);
+    const { total: amount, waived } = same ? { total: reg.amount, waived: reg.waived || 0 } : costOf(s, types, f.persons), helper = allHelpers(f.persons) ? 1 : 0, now = Date.now();
     // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
     const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
     const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);
@@ -681,7 +726,9 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       }),
       // Neue Person in einer Anmeldung, deren Zugangs-Mail schon raus ist: Versand wieder vormerken (sonst bekäme sie nie einen Zugang)
       env.DB.prepare(`UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, billing = COALESCE(?8, billing),
-        waived = ?9, helper = ?10, amount_override = CASE WHEN ?10 = 1 OR helper = 1 THEN NULL ELSE amount_override END WHERE id = ?7`).bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id, f.billing ?? null, waived, helper),
+        waived = ?9, helper = ?10, amount_override = CASE WHEN ?10 = 1 OR helper = 1 THEN NULL ELSE amount_override END, agreed = CASE WHEN ?11 = 1 THEN agreed END WHERE id = ?7`).bind(f.email, f.note, f.inviteOk ? 1 : 0, amount, now, added ? 1 : 0, reg.id, f.billing ?? null, waived, helper, same ? 1 : 0),
+      // Zahlungen aus früheren Monaten behalten in der Auswertung ihre Steuer
+      ...(same || !reg.paid_ms ? [] : await taxHold(env, con, { reg: { id: reg.id, amount, amount_override: helper || reg.helper ? null : reg.amount_override, waived, agreed: null, persons: f.persons } })),
       // entfernte Personen: ihre Koch-/Bestelleinträge weg; übrige nach den Regeln der Essensfrage
       ...old.filter(o => !pids.includes(o.id)).map(o => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + o.id)),
       ...f.persons.flatMap((p, i) => (p.cookSet || []).flatMap(c => setEntryStmts(env, con, 'r:' + pids[i], boardNameOf(p.firstName, p.lastName), c.day, c.meal, c.kind, c.text))),
@@ -810,10 +857,10 @@ export async function registrationsForInvoice(env: Env, con: ConRow, ids: string
   return new Map(regs.results.map(reg => [reg.id, forInvoice(s, tmap, reg, of.get(reg.id) || [])]));
 }
 function forInvoice(s: Awaited<ReturnType<typeof loadRegSettings>>, tmap: Parameters<typeof billOf>[1], reg: RegRow, rows: PersonRow[]) {
-  const persons = rows.map(toIn), c = costOf(s, tmap, persons);
+  const persons = rows.map(toIn), c = pricedOf(reg, s, tmap, persons);
   const amount = s.payment === false ? 0 : reg.amount_override ?? reg.amount;
   const own = onlyWay(s, persons[0]?.payWay || ''), other = [...new Set(payWays(own, 0).map(w => w.name))]; // PayPal, Wero …: nennt die Rechnung neben dem Konto
   return { reg, ways: other.length ? { names: other.join(', '), only: !transferOn(own) } : undefined, ref: refText(s, reg.ref_no), amount, linesTotal: c.total, exact: reg.amount_override === null && c.total === amount,
-    persons: persons.map((p, i) => ({ days: p.days, name: (p.firstName + ' ' + p.lastName).trim(), ...billOf(s, tmap, p, c.lines[i]) })),
+    persons: persons.map((p, i) => ({ days: p.days, name: (p.firstName + ' ' + p.lastName).trim(), ...c.bills[i] })),
     firstPerson: rows[0] ? { name: (rows[0].first_name + ' ' + rows[0].last_name).trim() } : { name: '' } };
 }

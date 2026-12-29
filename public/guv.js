@@ -1,5 +1,6 @@
 // Gewinn- und Verlustrechnung: gemeinsame Ansicht für „Ausgaben“ (eine Con) und die App-Einstellungen (alle Cons eines Jahres).
 // Aufbau: Ergebnis groß oben mit zwei Balken im Vergleich, darunter Einnahmen und Ausgaben nebeneinander (Handy: untereinander), dann je Con bzw. Ausblick.
+import { noticeTop } from './finanz-hinweis.js';
 import { T as say, tf as fill } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
 import { ico } from './symbole.js';
@@ -109,7 +110,7 @@ export function guvSection(k) {
     const one = single() ? choice.find(c => c.id === st.con) || null : null, title = one ? one.name : day(a) + ' – ' + day(b);
     const g = isEuer ? (ready && data.income ? euerView(data) : null) : guvOf({ paid: cons.reduce((s, c) => s + c.paid, 0), refunded: cons.reduce((s, c) => s + c.refunded, 0), byCategory, ...(one && ready ? { open: data.open, outstanding: data.outstanding } : { cons }) });
     const arrow = (n, label) => el('button', { type: 'button', class: 'btn btn-ghost btn-sm gv-step', id: 'gv-' + (n < 0 ? 'zurueck' : 'vor'), 'aria-label': label, onclick: () => step(n) }, n < 0 ? '‹' : '›');
-    return el('div', { class: 'vw-sec' },
+    return el('div', { class: 'vw-sec' }, noticeTop(k),
       el('div', { class: 'card vw-sec gv-pick' },
         seg('gv-view', T('Auswertung'), st.view, [['guv', T('Gewinn & Verlust')], ['euer', L().datev ? T('Einnahmenüberschuss (EÜR)') : T(L().cash)]], view => set({ view })),
         el('div', { class: 'gv-top' }, seg('gv-mode', T('Zeitraum'), isEuer && st.mode === 'con' ? 'jahr' /* i18n-ok: Wert */ : st.mode, [['jahr' /* i18n-ok: Wert */, T('Kalenderjahr')], ['gj', T('Geschäftsjahr')], ...(isEuer ? [] : [['con', T('Eine Con')]])], pickMode),
@@ -126,13 +127,15 @@ export function guvSection(k) {
   }
   /** Was an der Umsatzsteuer unklar ist oder angenommen wurde. */
   function taxTexts(money) {
-    const list = data.untaxed.map(n => (window.CV?.lang === 'en' ? '“' + n + '”' : '„' + n + '“')).join(', ');
-    return [data.open ? tf('Bei {*} ist der Steuersatz ungeklärt: Es gibt keine Rechnung, und die Con ist gelöscht oder hat zwei Sätze. Der Betrag steht brutto in den Einnahmen. Bitte von Hand aufteilen.', money(data.open)) : '',
+    const names = a => a.map(n => (window.CV?.lang === 'en' ? '“' + n + '”' : '„' + n + '“')).join(', '), c = data.clash, list = c?.kind === 'none' /* i18n-ok: Wert */ ? '' : names(data.untaxed);
+    return [!c ? '' : c.kind === 'tax' /* i18n-ok: Wert */ ? tf('Unter „Land & Recht“ steht, dass du keine Umsatzsteuer ausweist. In dieser Auswertung stecken aber {*} Umsatzsteuer, weil die Rechnungseinstellungen dieser Cons eine Steuer vorsehen: {*}. Klär, was für diesen Zeitraum gilt, bevor du die Zahlen verwendest.', money(data.vatIn), names(c.cons))
+      : tf('Unter „Land & Recht“ steht, dass du Umsatzsteuer ausweist. Diese Cons sind aber ohne Umsatzsteuer gerechnet, so steht es in ihren Rechnungseinstellungen: {*}. Klär, was für diesen Zeitraum gilt, bevor du die Zahlen verwendest.', names(c.cons)),
+    data.open ? tf('Bei {*} ist der Steuersatz ungeklärt: Es gibt keine Rechnung, und die Con ist gelöscht oder hat zwei Sätze. Der Betrag steht brutto in den Einnahmen. Bitte von Hand aufteilen.', money(data.open)) : '',
       list ? tf('Ohne Umsatzsteuer gerechnet: {*}. Maßgeblich ist die Einstellung unter Rechnungen in der jeweiligen Con.', list) : '',
       data.income.some(i => i.rate === 'reise' || marge(i.rate) !== null) ? T('Bei Reiseleistungen steckt die Umsatzsteuer nur in der Marge. Gerechnet ist mit den geplanten Einkaufskosten. Die tatsächlichen Kosten vergleicht „Abrechnung der Marge“ unter Rechnungen in der jeweiligen Con.') : '',
       !data.unbilled?.count ? '' : (data.unbilled.count === 1 ? tf('Für eine Anmeldung mit {*} gibt es noch keine Rechnung. Ihre Steuer rechnet die App mit den Einstellungen der Con.', money(data.unbilled.sum)) : tf('Für {*} Anmeldungen mit zusammen {*} gibt es noch keine Rechnung. Ihre Steuer rechnet die App mit den Einstellungen der Con.', data.unbilled.count, money(data.unbilled.sum))) + ' ' + T('Sichere die Buchungsliste, sobald du einen Zeitraum gemeldet hast.')];
   }
-  const taxHints = money => { const [open, none, trips, bare] = taxTexts(money); return [open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null, trips ? el('p', { class: 'help', text: trips }) : null, bare ? el('p', { class: 'help', id: 'eu-ohne', text: bare }) : null].filter(Boolean); };
+  const taxHints = money => { const [clash, open, none, trips, bare] = taxTexts(money); return [clash ? el('div', { class: 'warn', id: 'eu-widerspruch', role: 'note', text: clash }) : null, open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null, trips ? el('p', { class: 'help', text: trips }) : null, bare ? el('p', { class: 'help', id: 'eu-ohne', text: bare }) : null].filter(Boolean); };
   const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
   async function journal(b) {
     b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range()); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }

@@ -1,6 +1,6 @@
 # Finance features: scope, limits and known errors
 
-[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.6, 29 December 2026
+[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.7, 29 December 2026
 
 Con-Verwaltung is event software with supporting finance features. It calculates with the details you enter.
 
@@ -23,7 +23,10 @@ Con-Verwaltung is event software with supporting finance features. It calculates
 - It is not a till and has no technical security device (TSE). For cash you need your own records outside the app or an approved till. In Germany see [section 146a AO](https://www.gesetze-im-internet.de/ao_1977/__146a.html), in Austria [section 131b BAO](https://www.ris.bka.gv.at/NormDokument.wxe?Abfrage=Bundesnormen&Gesetzesnummer=10003940&Paragraf=131b).
 - It neither creates nor reads e-invoices (XRechnung, ZUGFeRD). It points out when one might be needed.
 - It does no double-entry bookkeeping, no balance sheet and no VAT return, and it sends nothing to authorities.
-- It does not check whether your tax rate, exemption or small business status is right.
+- It does not check whether your tax rate, exemption or small business status is right. It only stops on open contradictions, such as an invoice with tax although you charge none according to “Country & law”.
+- Nor does it check whether you may calculate your profit on a cash basis, whether an expense is tax-deductible or whether your con counts as a package holiday. A category or receipt in the app does not decide this.
+- “Profit & loss” only includes attendance fees and the expenses recorded. Grants, drinks sales and refunds from the tax office are missing. The day of payment counts. For recurring payments shortly before or after the turn of the year, German law provides an exception ([§ 11 EStG](https://www.gesetze-im-internet.de/estg/__11.html), in German); you assign these yourself.
+- It does not make sure that you keep records long enough. Businesses in Germany must keep invoices for eight years ([§ 14b UStG](https://www.gesetze-im-internet.de/ustg_1980/__14b.html)); other records can have different periods ([§ 147 AO](https://www.gesetze-im-internet.de/ao_1977/__147.html)). Keep copies outside the app as well.
 - It has no invoices on which the customer owes the tax, and no VAT of several countries in one business. Each installation uses one currency.
 - The margin scheme does not cover accommodation partly inside and partly outside the EU, nor retained cancellation fees. The UK scheme (TOMS) is missing altogether.
 - It does not lock closed years. Download the export after every tax filing and keep it.
@@ -36,7 +39,9 @@ With instalments and several tax rates, one cent can move between the rates with
 
 The app does not provide tax, legal or business advice. How a transaction is treated for tax, which rate applies and whether an exemption is available is your decision as the organiser. Check your settings, invoices and reports for completeness and accuracy before you use them, send them or submit them to an authority. If in doubt, ask a tax adviser.
 
-Statutory rights for defects and mandatory liability rules are unaffected.
+Before use, an admin confirms in the app that they check this themselves. The notice is there to inform you. It is not a contract and takes no statutory rights away from anyone.
+
+Free use is governed by the [licence](../LICENSE.md) and its rules on liability. Statutory rights for defects and mandatory liability rules are unaffected.
 
 The rules of each country are listed with sources under [Land & Recht](Rechtsraeume.md) (in German).
 
@@ -47,9 +52,9 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 1. Under **Settings › Country & law**, enter country, legal form and tax status. The app makes suggestions.
 2. Set the prices under **Meals & prices** and the payment methods under **Payment**.
 3. Switch on **Invoices** under **Con › Modules**. They are off by default.
-4. Open **Invoices**. An admin reads the notice and confirms it. Name, time and version are saved.
+4. Read the notice that appears and confirm it as an admin. Name, time and version are saved. It applies to all cons and also to “Profit & loss” and “Tax data”. Without confirmation no invoice is created; reports and export stay available.
 5. Enter the **Invoice issuer**. In Germany this includes a tax number or VAT ID.
-6. Choose the tax under **Settings for this con**. Accommodation, food, drinks and programme can have their own rates (**Split prices by service**).
+6. Choose the tax under **Settings for this con**. Accommodation, food, drinks and programme can have their own rates (**Split prices by service**). A rate can be 30% at most. In Germany and Austria the app requires a reason if an invoice contains no VAT or an item is listed at 0%.
 7. Use **View sample invoice** to see the result as a PDF and go through it point by point.
 
 ### Payments and invoices
@@ -58,6 +63,12 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 2. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount, tax and a preview.
 3. Let automatic invoices wait for your approval. This is the recommended setting.
 4. If something is wrong, cancel the invoice and issue a new one. It cannot be changed.
+
+### Changing prices later
+
+1. New prices apply to new registrations. Anyone already registered keeps their price, on the invoice too.
+2. If someone later changes their stay, room, meals, rate or payment method, today's prices apply to the whole registration. Correcting a name changes nothing.
+3. Payments from earlier months keep their previous tax in “Profit & loss”.
 
 ### Changing the tax later
 
@@ -88,6 +99,13 @@ An update fixes the error from then on. It does not change details already saved
 
 | Affected | Error | What to check |
 | - | - | - |
+| up to 0.98.6 | When an admin changed the price list, a room type or a rate, the app redistributed payments already recorded across the tax rates, even in past years. The amount of the registration stayed the same. Only cons with several tax rates are affected. | Compare the VAT of earlier periods with what you filed if you changed prices after the first payments. The app no longer knows which prices applied to these registrations at the time |
+| up to 0.98.6 | An advance invoice with your own items could show a different tax than “Profit & loss” for the same payment. | Compare the tax on advance invoices with your own items with the report |
+| up to 0.98.6 | Bank matching evaluated only one status column. If the file had several, reversed or pending transactions could be ticked as matching. A foreign currency next to the amount went unnoticed. | Compare matched payments with your account |
+| up to 0.98.6 | The app created invoices without VAT or at 0% even if the reason was missing, and accepted tax rates up to 100%. | Invoices without tax from Germany and Austria, unusual rates |
+| up to 0.98.6 | If “Country & law” said tax-exempt but the con had a tax, the app only showed a warning. “Profit & loss” did not show the contradiction. | Compare the tax status under “Country & law” with the invoice settings of each con |
+| up to 0.98.6 | If a guest only changed their name or diet after a price increase, they were given the new price. | Amounts of registrations edited after a price change |
+| 0.98.6 | Only the interface checked the notice before the first invoice. Automatic invoices could be created without confirmation. | Invoices created before the confirmation |
 | up to 0.98.5 | When an admin changed the tax of a con, “Profit & loss” also recalculated earlier payments without an invoice, even in past years. | Compare the VAT of past years with what you filed |
 | up to 0.98.5 | The same happened after an invoice was cancelled. A new invoice could change the tax of a past year without a notice. | Payments from past years whose invoice was cancelled or issued later |
 | up to 0.98.5 | When a registration was cancelled and confirmed again, all instalments counted on the day of the first. Income could end up in the wrong year. | Re-confirmed registrations with instalments |

@@ -105,6 +105,7 @@ it('Rechnung: nur die zahlende Person als Position, Zeitraum ohne den Helfer; na
   expect((await helfer(r.persons[1].id, true)).status).toBe(200);
   expect((await call(C + 'orga/module', { modules: { rechnung: true } }, T)).status).toBe(200);
   expect((await call(C + 'orga/rechnungen/aussteller', { name: 'Verein e. V.', address: 'Weg 1\n12345 Ort', numberPrefix: 'RE-{JJJJ}-', taxNo: '12/345/678' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', dueDays: 14, auto: 'off', taxMode: 'none', basis: 'small' }, T)).status).toBe(200);
   const c = (await call(C + 'orga/rechnungen', undefined, T)).data.candidates.find((x: any) => x.id === r.id);
   expect(c.amount).toBe(3000);
   const x = await call(C + 'orga/rechnungen/erstellen', { registrationId: r.id, variant: 'de', recipient: { name: 'Lena Test', address: 'Gasse 1\n12345 Ort' } }, T);

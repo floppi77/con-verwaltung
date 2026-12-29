@@ -53,6 +53,7 @@ it('Beispielrechnung, Übersicht und Doppelschutz', async () => {
   expect((await over()).why).toEqual({ zero: 1, invoiced: 0, open: 1, payOff: false });
   // Doppelschutz: gleichzeitig und nacheinander entsteht nur eine Rechnung
   await call(C + 'orga/rechnungen/aussteller', { name: 'Verein', address: 'Weg 1\n12345 Ort', taxNo: '1/2/3', numberPrefix: 'RE-' }, T);
+  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', dueDays: 14, auto: 'off', taxMode: 'none', basis: 'small' }, T)).status).toBe(200);
   const make = () => call(C + 'orga/rechnungen/erstellen', { registrationId: id('a@example.org'), recipient: { name: 'Anna', address: 'Weg 2\n12345 Ort' } }, T);
   const both = await Promise.all([make(), make()]);
   expect(both.map(x => x.status).sort()).toEqual([201, 409]);

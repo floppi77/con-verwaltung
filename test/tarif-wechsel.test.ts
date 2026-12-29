@@ -26,6 +26,7 @@ it('Tarifwechsel bei vorhandener Rechnung: Hinweis auf die alte Rechnung wie bei
   expect(a.data.status, JSON.stringify(a.data)).toBe('confirmed');
   await call(C + 'orga/module', { modules: { rechnung: true } }, T);
   expect((await call(C + 'orga/rechnungen/aussteller', { name: 'Verein e. V.', address: 'Weg 1\n12345 Ort', numberPrefix: 'RE-{JJJJ}-', taxNo: '12/345/678' }, T)).status).toBe(200);
+  expect((await call(C + 'orga/rechnungen/einstellungen', { variant: 'de', dueDays: 14, auto: 'off', taxMode: 'none', basis: 'small' }, T)).status).toBe(200);
   const r = (await call(C + 'orga/anmeldung/liste', undefined, T)).data.registrations.find((x: any) => x.email === 'rechnung@example.org');
   const x = await call(C + 'orga/rechnungen/erstellen', { registrationId: r.id, variant: 'de', recipient: { name: 'Anna Test', address: 'Gasse 1\n12345 Ort' } }, T);
   expect(x.status, JSON.stringify(x.data)).toBeLessThan(300);

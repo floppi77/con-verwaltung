@@ -9,6 +9,7 @@ import { type ConRow, range, requireOrga, settingsOf } from '../../con';
 import { line, multiline, nameKey } from '../../rules';
 import { whenText, zonedMs } from '../../tz';
 import { nightCapacity, typesOf } from './signup';
+import { holdPrices } from './preisliste';
 import { type Lang, langOf, tf } from '../../i18n/i18n';
 import { reminderInfo } from '../einladungen/invites';
 import { noteChanges } from '../protokoll/protokoll';
@@ -125,7 +126,7 @@ export async function loadRegSettingsOf(env: Env, cons: ConRow[]): Promise<Map<s
   const rows = new Map(results.map(x => [x.con_id, x]));
   return new Map(cons.map(c => [c.id, regSettingsFrom(c, rows.get(c.id) || null)]));
 }
-function regSettingsFrom(con: ConRow, r: { data: string } | null, raw = false): RegSettings {
+export function regSettingsFrom(con: ConRow, r: { data: string } | null, raw = false): RegSettings {
   const d = defaultRegSettings(con);
   let out = d;
   if (r) {
@@ -463,8 +464,8 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   if (s.askGender !== (old.askGender !== false) && !who.admin) fail(403, 'Ob nach dem Geschlecht gefragt wird, entscheidet ein Admin.');
   if (s.askSmoker !== (old.askSmoker !== false) && !who.admin) fail(403, 'Ob nach dem Rauchen gefragt wird, entscheidet ein Admin.');
   // nur speichern, wenn der Stand noch der gelesene ist (auch bei gleichzeitigem Speichern)
-  const written = await env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?1, ?2, ?3) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms WHERE reg_settings.updated_ms = ?4')
-    .bind(con.id, JSON.stringify(s), Math.max(Date.now(), at + 1), at).run();
+  const [written] = await env.DB.batch([env.DB.prepare('INSERT INTO reg_settings (con_id, data, updated_ms) VALUES (?1, ?2, ?3) ON CONFLICT (con_id) DO UPDATE SET data = excluded.data, updated_ms = excluded.updated_ms WHERE reg_settings.updated_ms = ?4')
+    .bind(con.id, JSON.stringify(s), Math.max(Date.now(), at + 1), at), ...await holdPrices(env, con, { s: regSettingsFrom(con, { data: JSON.stringify(s) }) })]);
   if (!written.meta.changes) throw new ApiError(409, STALE_REG, { stale: true });
   // USA: Rechnungen und Auswertungen rechnen mit demselben Satz wie die Anmeldung
   if (addedTax(s) !== addedTax(old)) {
@@ -548,6 +549,7 @@ export async function saveLodgingType(req: Request, env: Env, con: ConRow) {
         .bind(crypto.randomUUID(), con.id, typeId, label, nameKey(label), maxSort++));
     }
   }
+  if (old && (old.priceNight !== priceNight || old.priceNightMeals !== priceNightMeals)) stmts.push(...await holdPrices(env, con, { types: (await typesOf(env, con)).map(t => t.id === id ? { ...t, price_night: priceNight, price_night_meals: priceNightMeals } : t) }));
   await env.DB.batch(stmts);
   return afterRooms(req, env, con);
 }
@@ -558,7 +560,8 @@ export async function deleteLodgingType(req: Request, env: Env, con: ConRow, id:
   const n = await env.DB.prepare(`SELECT COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id
                                   WHERE r.lodging_type_id = ? AND g.status != 'cancelled'`).bind(id).first<{ n: number }>();
   if (n?.n) fail(409, n.n === 1 ? 'Eine Person hat diese Zimmerart gebucht.' : n.n + ' Personen haben diese Zimmerart gebucht.');
-  await env.DB.batch([env.DB.prepare('DELETE FROM lodgings WHERE type_id = ?').bind(id), env.DB.prepare('DELETE FROM lodging_types WHERE id = ?').bind(id)]);
+  // Stornierte Anmeldungen mit einbehaltenem Geld brauchen ihren Preis für die Auswertung weiter
+  await env.DB.batch([env.DB.prepare('DELETE FROM lodgings WHERE type_id = ?').bind(id), env.DB.prepare('DELETE FROM lodging_types WHERE id = ?').bind(id), ...await holdPrices(env, con, { types: (await typesOf(env, con)).filter(t => t.id !== id) })]);
   return afterRooms(req, env, con);
 }
 

@@ -2,6 +2,31 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.7 – 29 December 2026
+
+### New
+
+- One shared notice for invoices, “Profit & loss” and “Tax data”, to be confirmed once. It appears as soon as you switch on invoices.
+- Limits and known errors of the finance features can be read right in the app.
+- Anyone registered keeps their price when prices change, until their booking changes. The form and the invoice show it that way too.
+- “Profit & loss” warns you if the tax status under “Country & law” does not match the settings of a con.
+
+### Fixed
+
+- New prices, room types or rates no longer change the tax of payments already recorded.
+- An advance invoice with your own items and the report now show the same tax.
+- Bank statement: the app checks all status columns and a foreign currency next to the amount. Reversed and pending lines are no longer ticked.
+- Without a confirmed notice, the server creates no invoice either. Until now only the interface checked this.
+- If a guest only changes their name or diet after a price increase, their amount stays the same.
+
+### Other
+
+- Germany and Austria: if the reason for an invoice without VAT or at 0% is missing, no invoice is created.
+- Tax rates are limited to 30%.
+- [Finance features](docs/Finance-Features.md) lists the fixed errors and what you should check.
+
+<br>
+
 ## 0.98.6 – 29 December 2026
 
 ### New

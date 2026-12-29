@@ -4,12 +4,15 @@ import { type ConRow, bump, orgaOf, requireOrga } from './con';
 import { DEFAULT_OFF, MODULE_IDS, MODULE_INFO, type ModuleId, deviations, effective, isModuleId, moduleChoice } from './modulkatalog';
 import { note } from './module/protokoll/protokoll';
 import { kickAccess } from './module/konten/accounts';
+import { noticeState } from './finanz-hinweis';
+import { loadRegSettings, regSettingsFrom } from './module/anmeldung/registration';
+import { holdPrices } from './module/anmeldung/preisliste';
 
 /** Verwaltung › Con › Module: Katalog mit Beschreibungen, eigene Wahl und was davon wirksam ist. */
 export async function modulesGet(req: Request, env: Env, con: ConRow) {
   const o = await requireOrga(req, env, con);
   const choice = moduleChoice(con);
-  return json({ catalog: MODULE_INFO, choice, active: effective(choice), canEdit: o.admin });
+  return json({ catalog: MODULE_INFO, choice, active: effective(choice), canEdit: o.admin, notice: await noticeState(env) });
 }
 
 /** Module ein- und ausschalten (nur Admins). Gespeichert wird nur, was aus ist. Daten bleiben immer erhalten. */
@@ -24,7 +27,9 @@ export async function modulesSave(req: Request, env: Env, con: ConRow) {
   try { s = JSON.parse(con.settings || '{}'); } catch { /* leer */ }
   const off = deviations(choice);
   if (Object.keys(off).length) s.modules = off; else delete s.modules;
-  await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id)]);
+  // Ohne „Preise & Zahlung“ oder „Übernachtung & Zimmer“ gelten andere Preise: Schon Vereinbartes und Gebuchtes bleibt
+  const reg = { data: JSON.stringify(await loadRegSettings(env, con, true)) }, hold = await holdPrices(env, con, { s: regSettingsFrom({ ...con, settings: JSON.stringify(s) }, reg) });
+  await env.DB.batch([env.DB.prepare('UPDATE cons SET settings = ? WHERE id = ?').bind(JSON.stringify(s), con.id), bump(env, con.id), ...hold]);
   // fürs Protokoll: welche Module an/aus
   const title = new Map(MODULE_INFO.map(m => [m.id, m.title]));
   for (const id of MODULE_IDS) if (old[id] !== choice[id]) note(env, title.get(id as ModuleId) + ': ' + (choice[id] ? 'aus → an' : 'an → aus'));

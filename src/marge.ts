@@ -12,7 +12,7 @@ import { marginRates, taxIn } from './euer';
 import { TAX_SQL } from './geldfluss';
 import { json } from './http';
 import { loadRegSettings } from './module/anmeldung/registration';
-import { type PersonRow, billOf, costOf, refText, toIn, typesOf } from './module/anmeldung/signup';
+import { type PersonRow, pricedOf, refText, toIn, typesOf } from './module/anmeldung/signup';
 import { type Rates, type Trip, coverOf, spread, travelOf } from './module/rechnung/leistung';
 // @ts-ignore – reines JavaScript, auch im Browser benutzt
 import { shareOut } from '../public/steuer.js';
@@ -31,15 +31,15 @@ export interface MarginReport {
 export async function marginRowsLive(env: Env, con: ConRow, rates: Rates): Promise<Map<string, MarginRow>> {
   const [s, types, people, regs, inv] = await Promise.all([loadRegSettings(env, con), typesOf(env, con),
     env.DB.prepare('SELECT * FROM registrants WHERE con_id = ? ORDER BY registration_id, sort').bind(con.id).all<PersonRow & { registration_id: string }>(),
-    env.DB.prepare(`SELECT id, ref_no, status, amount, amount_override, CASE WHEN paid_ms IS NULL THEN 0 ELSE COALESCE(paid_amount, amount_override, amount) - CASE WHEN refund_ms IS NULL THEN 0 ELSE COALESCE(refund_amount, paid_amount, amount_override, amount) END END AS paid
-      FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'cancelled') ORDER BY ref_no`).bind(con.id).all<{ id: string; ref_no: number; status: MarginRow['status']; amount: number; amount_override: number | null; paid: number }>(),
+    env.DB.prepare(`SELECT id, ref_no, status, amount, amount_override, waived, agreed, CASE WHEN paid_ms IS NULL THEN 0 ELSE COALESCE(paid_amount, amount_override, amount) - CASE WHEN refund_ms IS NULL THEN 0 ELSE COALESCE(refund_amount, paid_amount, amount_override, amount) END END AS paid
+      FROM registrations WHERE con_id = ? AND status IN ('confirmed', 'cancelled') ORDER BY ref_no`).bind(con.id).all<{ id: string; ref_no: number; status: MarginRow['status']; amount: number; amount_override: number | null; waived: number; agreed: string | null; paid: number }>(),
     env.DB.prepare(`SELECT COALESCE(registration_id, advance_for) AS reg, MAX(registration_id IS NOT NULL) AS whole, SUM(COALESCE((SELECT SUM(json_extract(g.value, '$.gross')) FROM json_each(data, '$.groups') g WHERE json_extract(g.value, '$.rate') IS NULL), 0)) AS travel
       FROM invoices WHERE con_id = ? AND kind = 'invoice' AND cancelled_by IS NULL AND json_extract(data, '$.margin') IS NOT NULL GROUP BY 1`).bind(con.id).all<{ reg: string; whole: number; travel: number }>()]);
   const tmap = new Map(types.map(t => [t.id, t])), byReg = new Map<string, PersonRow[]>(), billed = new Map(inv.results.filter(i => i.whole).map(i => [i.reg, i.travel]));
   for (const p of people.results) byReg.set(p.registration_id, [...(byReg.get(p.registration_id) || []), p]);
   return new Map(regs.results.map(r => {
-    const persons = (byReg.get(r.id) || []).map(toIn), cost = costOf(s, tmap, persons), amount = s.payment === false ? 0 : r.amount_override ?? r.amount;
-    let trips = travelOf(rates, persons.map((p, i) => billOf(s, tmap, p, cost.lines[i])), amount).trips;
+    const persons = (byReg.get(r.id) || []).map(toIn), amount = s.payment === false ? 0 : r.amount_override ?? r.amount;
+    let trips = travelOf(rates, pricedOf(r, s, tmap, persons).bills, amount).trips;
     if (billed.has(r.id)) trips = spread(trips, billed.get(r.id)!);
     return [r.id, { ref: refText(s, r.ref_no), status: r.status, amount, paid: r.paid, trips }];
   }));

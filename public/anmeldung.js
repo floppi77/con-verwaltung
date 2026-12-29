@@ -272,8 +272,21 @@ const payChoice = () => (payOn() && F.payChoice) || [];
 const payPick = () => payChoice().find(w => w.key === form.payWay);
 /** Muss noch gewählt werden? Eine frühere Anmeldung ohne Wahl darf so bleiben. */
 const payOpen = () => payChoice().length > 0 && !payPick() && !(editing && !mine?.payWay) && !form.persons.every(isHelper);
+/**
+ * Beim Ändern: Ist die Buchung noch dieselbe (Aufenthalt, Tage, Zimmerart, Essen, Tarif, Zahlungsart)? Dann bleibt der vereinbarte Betrag, auch wenn sich die Preise
+ * inzwischen geändert haben. Der Server prüft dasselbe (bookKey in signup.ts).
+ */
+function sameBooking() {
+  if (!editing || !mine || !form || mine.persons.length !== form.persons.length || (payPick() && form.payWay !== (mine.payWay || ''))) return false;
+  return form.persons.every((p, i) => { const o = mine.persons[i], all = daysFor(p.stay), days = (p.days || all).filter(d => all.includes(d)), r = rule(p.stay);
+    return p.stay === o.stay && days.length === o.days.length && (p.stay === 'night' && F.roomChoice !== false ? p.lodgingTypeId || '' : '') === (o.lodgingTypeId || '') && (r === 'required' || (r === 'optional' && !!p.meals)) === !!o.meals
+      && ((F.tariffs || []).some(t => t.id === p.tariffId) ? p.tariffId : '') === (o.tariffId || '') && !!p.helper === !!o.helper; });
+}
+/** Kostenzeile aus dem Server: „Übernachtung im Doppelzimmer × 2“. Der Text wird übersetzt, die Anzahl nicht. */
+const costText = l => l.tariff || l.tax ? l.label : [el('span', { text: l.label.replace(' pro Nacht', '').replace(' pro Tag', '') }), ' × ' + l.qty];
 /** Kostenzeilen aller Personen, mit dem Rabatt für den Zahlungsweg (ein fester Betrag gilt nur einmal je Anmeldung). */
 function allCosts() {
+  if (sameBooking()) return mine.linesMatch ? mine.persons.map(p => p.cost.map(l => [costText(l), l.sum])) : mine.persons.map((_, i) => i ? [] : [['Betrag wie bisher', mine.amount]]);
   const off = discountShares(payPick()?.discount, form.persons.map(p => reducedCost(p).reduce((a, l) => a + l[1], 0)), form.persons.map(isHelper));
   return form.persons.map((p, i) => personCost(p, off[i]));
 }
@@ -863,7 +876,7 @@ function travelCard() {
 const costNotes = () => [payChoice().length ? (payPick() ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: payPick().name })) : payOpen() ? el('p', { class: 'help', text: 'Zahlungsart noch wählen: Danach richtet sich der Rabatt.' }) : null) : F.payWay ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: F.payWay })) : null,
   F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null, F.withdrawText ? el('p', { class: 'help', id: 'withdraw', text: F.withdrawText }) : null];
 function costEl() {
-  const rows = [], all = allCosts();
+  const rows = [], all = allCosts(), kept = sameBooking();
   // Tarif noch nicht gewählt (z. B. nach dem Wiederherstellen eines Entwurfs): Betrag steht noch nicht fest
   const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null && !isHelper(p);
   let total = 0;
@@ -871,8 +884,8 @@ function costEl() {
     const when = p.days || daysFor(p.stay);
     rows.push(el('div', { class: 'cost-who' }, el('span', { text: whoName(form.persons, p, i) }), when.length ? el('small', { text: p.stay === 'night' ? nightsTxt(when) : daysTxt(when) }) : null));
     if (isHelper(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { text: 'Helfer, ohne Kosten' }), el('span', { text: euro(0) })));
-    else if (!all[i].length) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
-    all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, el('span', { text: t }), el('span', { text: euro(c) }))); });
+    else if (!all[i].length && !kept) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: p.stay === 'night' ? 'Bitte Zimmer und Nächte wählen.' : 'Bitte Tage wählen.' }), el('span')));
+    all[i].forEach(([t, c]) => { total += c; rows.push(el('div', { class: 'cost-row' }, typeof t === 'string' ? el('span', { text: t }) : el('span', null, t), el('span', { text: euro(c) }))); });
     if (all[i].length && noTariff(p)) rows.push(el('div', { class: 'cost-row' }, el('span', { class: 'help', text: 'Tarif noch wählen' }), el('span', { text: '?' })));
   });
   const open = form.persons.some(noTariff), split = roomsShown() ? roomGroups() : [];
@@ -961,7 +974,7 @@ function costCard(m) {
       el('h2', { class: 'section-title', text: 'Kosten' }),
       m.helper ? el('div', { class: 'banner ok' }, el('b', { text: 'Du bist als Helfer dabei. Das ist kostenlos, du musst nichts überweisen.' })) : el('div', { class: 'cost' },
         m.persons.filter(p => p.helper).map(p => el('div', { class: 'cost-row' }, el('span', null, whoName(m.persons, p, 0) + ': ', el('span', { text: 'Helfer, ohne Kosten' })), el('span', { text: euro(0) }))),
-        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', null, whoName(m.persons, p, 0) + ': ', el('span', { text: l.tariff || l.tax ? l.label : l.label.replace(' pro Nacht', '').replace(' pro Tag', '') }), l.tariff || l.tax ? null : ' × ' + l.qty), el('span', { text: euro(l.sum) })))) : m.agreed ? el('p', { class: 'help', text: 'Diesen Betrag hat die Orga für dich festgelegt.' }) : null,
+        m.linesMatch ? m.persons.flatMap(p => p.cost.map(l => el('div', { class: 'cost-row' }, el('span', null, whoName(m.persons, p, 0) + ': ', [costText(l)].flat().map(x => typeof x === 'string' && (l.tariff || l.tax) ? el('span', { text: x }) : x)), el('span', { text: euro(l.sum) })))) : m.agreed ? el('p', { class: 'help', text: 'Diesen Betrag hat die Orga für dich festgelegt.' }) : null,
         el('div', { class: 'cost-row sum' }, el('span', { text: 'Gesamt' }), el('span', { text: euro(m.amount) }))),
       m.payWayName && !m.helper && m.amount > 0 ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('b', { text: m.payWayName }), !m.payWayFixed && m.canEdit ? [' ', el('span', { text: '(ändern kannst du sie unten unter „Anmeldung ändern“)' })] : null) : null,
       m.paid && m.openAmount > 0 ? [el('div', { class: 'banner' }, el('b', { text: 'Gezahlt: ' + euro(m.paidAmount) + ' · noch offen: ' + euro(m.openAmount) })),

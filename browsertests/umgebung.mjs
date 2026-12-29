@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { expect, test as base } from '@playwright/test';
-export const PORT = 8799, URL_BASE = 'http://127.0.0.1:' + PORT, DIR = path.join('.wrangler', 'browsertests'), ACCESS = path.join(DIR, 'zugang.json');
+export const PORT = Number(process.env.PW_PORT) || 8799, URL_BASE = 'http://127.0.0.1:' + PORT, DIR = path.join('.wrangler', 'browsertests' + (process.env.PW_PORT || '')), ACCESS = path.join(DIR, 'zugang.json');
 
 /** Jeder Aufruf und jedes Fenster kommt von einem eigenen Gerät – sonst greift die Sperre „Zu viele Anmeldungen von diesem Gerät“ über alle Tests hinweg. */
 const device = () => ({ 'cf-connecting-ip': '10.' + [0, 0, 0].map(() => Math.floor(Math.random() * 256)).join('.') });

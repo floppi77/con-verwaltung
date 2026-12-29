@@ -65,5 +65,11 @@ it('Hinweis auf die Pflicht zur E-Rechnung: nur an Unternehmen im Inland, über 
     .toEqual(['nichts', 'nichts', 'je nach Umsatz', 'je nach Umsatz', 'Pflicht', 'Pflicht', 'je nach Umsatz', 'Pflicht', 'nichts', 'Pflicht', 'Pflicht', 'je nach Umsatz', 'Pflicht']);
   expect(hint({ recipient: { ...s.recipient, company: '' } })).toBe(''); expect(hint({ recipient: { ...s.recipient, company: '', vatId: 'DE123456789' } })).not.toBe('');
   expect(hint({ gross: 25000 })).toBe(''); expect(hint({ taxMode: 'none' })).toBe(''); expect(hint({ taxMode: 'none', margin: { rate: 19, cover: 0 } })).not.toBe('');
-  expect(hint({ kind: 'cancellation' })).toBe(''); expect(hint({ land: 'AT' })).toBe(''); expect(hint({ variant: 'en-GB' })).toBe('');
+  expect(hint({ kind: 'cancellation' })).toBe(''); expect(hint({ land: 'AT' })).toBe(''); 
+  // Es zählt das Land des Veranstalters, nicht die Ausführung. Ohne gewähltes Land ist nur die deutsche Ausführung ein Anzeichen
+  expect(hint({ variant: 'en-GB' })).toContain('800.000 €'); expect(hint({ variant: 'en-GB', land: undefined })).toBe(''); expect(hint({ land: undefined })).toContain('800.000 €');
+  // Anschrift oder USt-IdNr. aus dem Ausland: keine Behauptung, dass die Pflicht gilt
+  const an = (address: string, vatId = '') => { const t = hint({ issueDate: '2028-01-05', recipient: { ...s.recipient, company: 'Muster SARL', address, vatId } }); return t.includes('Ausland') ? 'fraglich' : t ? 'Pflicht' : ''; };
+  expect([an('Weg 1\n12345 Ort'), an('Weg 1\n12345 Ort\nDeutschland'), an('Weg 1\nD-12345 Ort'), an('Hof Nord\nWeg 1\n12345 Ort'), an('Weg 1\n12345 Ort', 'DE 123456789')]).toEqual(Array(5).fill('Pflicht'));
+  expect([an('1 rue Test\n75001 Paris\nFrankreich'), an('1 rue Test\nF-75001 Paris'), an('Weg 1\n1010 Wien\nÖsterreich'), an('Weg 1\n12345 Ort', 'FR12345678901'), an('1 Test St\nLondon', 'GB 123456789')]).toEqual(Array(5).fill('fraglich'));
 });

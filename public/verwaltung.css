@@ -575,6 +575,19 @@ body:has(#savebar:not([hidden])) .pickbar{bottom:84px}
 .vw-pop{width:min(620px,calc(100vw - 32px));max-height:calc(100vh - 48px)}
 .vw-pop .card{margin:0}
 .vw-pop-wide{width:min(760px,calc(100vw - 24px))}
+/* Finanzfunktionen: Hinweis und Lesefenster (finanz-hinweis.js) */
+.fin-link{display:inline;padding:0;border:0;background:none;color:var(--brand-ink);font:inherit;text-align:left;text-decoration:underline;cursor:pointer}
+@media (pointer:coarse){.fin-link{padding-block:6px}}
+.fin-dlg{max-height:calc(100dvh - 24px)}
+.fin-h{margin:0;font-size:22px}
+.fin-text{display:grid;grid-template-columns:minmax(0,1fr);gap:10px;line-height:1.5;overflow-wrap:break-word}
+.fin-text>*{margin:0}
+.fin-text h3{margin-top:14px;font-size:18px}
+.fin-text h4{margin-top:4px;font-size:15.5px}
+.fin-text>ul:not(.fin-rows),.fin-text>ol{padding-left:22px;display:grid;gap:6px}
+.fin-rows{padding:0;list-style:none;display:grid;gap:12px}
+.fin-rows li{border-left:4px solid var(--border-strong,var(--border));padding:2px 0 2px 12px;display:grid;gap:4px}
+.fin-rows p{margin:0}
 .pop-h{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
 .pop-h h3{margin:0}
 .pop-x{flex:none;margin:-6px -6px 0 0}

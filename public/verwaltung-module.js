@@ -2,6 +2,7 @@
 // Server: src/modulkatalog.ts (Katalog, Abhängigkeiten), src/modulverwaltung.ts (lesen, speichern – nur Admins).
 import { ico } from './symbole.js';
 import { T, tf } from './verwaltung-i18n.js';
+import { askNotice } from './finanz-hinweis.js';
 export function moduleSection(k) {
   const { el, api, toast, help } = k;
   let st = null, err = '', saving = false; const open = new Set(); // aufgeklappte „Mehr“
@@ -38,6 +39,12 @@ export function moduleSection(k) {
     walk(id); return [...on];
   }
   async function save(changes, msg) {
+    // Rechnungen einschalten: Vorher bestätigt ein Admin einmal den Hinweis zu den Finanzfunktionen
+    if (changes.rechnung && !st.choice.rechnung && st.notice && !st.notice.seen) {
+      const seen = await askNotice(el, { v: st.notice.v, rootApi: k.rootApi });
+      if (!seen) { k.render(); return; }
+      st.notice = seen;
+    }
     saving = true; k.render();
     try {
       st = await api('orga/module', { modules: changes });

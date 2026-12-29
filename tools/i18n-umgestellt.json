@@ -36,7 +36,7 @@
   "public/verwaltung-raumskizze.js",
   "public/verwaltung-freigabe.js",
   "public/verwaltung-rechnung.js",
-  "public/rechnung-hinweis.js",
+  "public/finanz-hinweis.js",
   "public/steuer-wechsel.js",
   "public/verwaltung-steuer.js",
   "public/verwaltung-rezepte.js",

@@ -1,4 +1,5 @@
 // Admin: „Daten für die Steuer“ – nach einer Con Zahlungen und Rechnungen als ZIP (Übersicht-PDF, Zahlungen.csv, Rechnungen.csv, alle Rechnungs-PDFs).
+import { noticeTop } from './finanz-hinweis.js';
 import { T, tf, pluralT } from './verwaltung-i18n.js';
 import { landOf } from './laender.js';
 
@@ -118,7 +119,7 @@ export function finanzamtSection(k) {
   }
   function render() {
     if (groups === null) { load(); return el('div', { class: 'card' }, el('p', { class: 'help', text: T('Lädt …') })); }
-    return el('div', { class: 'card', style: 'display:grid;gap:12px' },
+    return el('div', { class: 'vw-sec' }, noticeTop(k), el('div', { class: 'card', style: 'display:grid;gap:12px' },
       el('p', { class: 'help', text: T('Finanzübersicht als PDF, Tabellen als CSV und vorhandene Belege als ZIP. Auch für private Cons und aufbewahrte Unterlagen gelöschter Cons. Keine Buchführung, Steuererklärung oder Steuerberatung. ZIP vertraulich behandeln.') }),
       err ? el('div', { class: 'err', role: 'alert', text: err }) : null,
       groups.length ? groups.map(g => el('div', { style: 'display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--border);padding-top:10px' },
@@ -143,7 +144,7 @@ export function finanzamtSection(k) {
             catch(e){toast(e.message,6000);}
           }},T('Ausgaben und Belege löschen'))):null))
         : el('p', { class: 'help', text: T('Noch keine Finanzunterlagen vorhanden.') }),
-      retentionBox());
+      retentionBox()));
   }
   return { id: 'finanzamt', ic: '🏛️', title: T('Daten für die Steuer'), sub: T('Zahlungen, Ausgaben und Rechnungen als ZIP'), render };
 }

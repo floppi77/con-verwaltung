@@ -75,4 +75,5 @@ Danach die angezeigte Adresse öffnen und mit dem Einrichtungscode Benutzername 
 npx playwright install chromium webkit          # einmalig, lädt die Browser herunter
 npm run test:browser                            # PC, iPhone hoch und quer
 PW_CHROMIUM=/usr/bin/chromium npm run test:browser -- --project=chrome-pc --project=chrome-handy   # mit vorhandenem Chromium
+PW_PORT=8811 npm run test:browser -- --shard=1/2   # eigener Port und eigene Datenbank, damit zwei Läufe nebeneinander gehen (den zweiten etwas später starten)
 ```

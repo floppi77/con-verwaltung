@@ -7,16 +7,25 @@
  */
 import type { InvLine, Snapshot } from './layout';
 
+/** Anzeichen für einen Empfänger im Ausland: Länderkürzel der USt-IdNr. oder der Postleitzahl, sonst ein Ländername in der letzten Zeile. */
+export function abroad(r: Snapshot['recipient']): boolean {
+  const vat = /^\s*([A-Za-z]{2})[\s-]*[A-Za-z0-9]/.exec(r.vatId)?.[1].toUpperCase(); if (vat) return vat !== 'DE';
+  const l = r.address.split(/\r?\n/).map(x => x.trim()).filter(Boolean), last = l[l.length - 1] || '', code = /^([A-Z]{1,3})[- ]\s?\d{3,}/.exec(last)?.[1];
+  if (code) return code !== 'D' && code !== 'DE';
+  return l.length > 2 && !/\d/.test(last) && l.slice(0, -1).some(x => /\d{4}/.test(x)) && COUNTRY[last.toLowerCase()] !== 'DE';
+}
 /**
  * Deutschland: Rechnungen an Unternehmen im Inland müssen E-Rechnungen sein (§ 14 Abs. 2 UStG), nach § 27 Abs. 38 UStG für Umsätze ab 2027,
  * wenn der eigene Umsatz im Vorjahr über 800.000 € lag, sonst ab 2028. Die Fristen enden mit dem Tag der Rechnung: Leistungen aus 2026 dürfen bis 30.06.2027
  * als PDF berechnet werden (FAQ des BMF zur E-Rechnung), Leistungen aus 2027 bis 31.12.2027. Vor der Leistung zählt der Tag der Rechnung. Ausgenommen sind Kleinunternehmer (§ 34a UStDV) und Beträge bis 250 € (§ 33 UStDV).
- * Ob der Empfänger Unternehmer ist, weiß die App nicht: Firma oder USt-IdNr. sind nur ein Anzeichen, deshalb ein Hinweis und keine Sperre.
+ * Ob der Empfänger Unternehmer ist und wo er ansässig ist, weiß die App nicht: Firma, USt-IdNr. und Anschrift sind nur Anzeichen, deshalb ein Hinweis und keine Sperre.
+ * Es zählt das Land des Veranstalters, nicht die Ausführung: Auch eine englische Rechnung aus Deutschland ist betroffen.
  */
 export function eInvoiceHint(s: Snapshot): string {
-  if (s.variant !== 'de' || (s.land && s.land !== 'DE') || s.kind !== 'invoice' || (s.taxMode !== 'rate' && !s.margin) || s.gross <= 25000 || !(s.recipient.company.trim() || s.recipient.vatId.trim())) return '';
+  if ((s.land ? s.land !== 'DE' : s.variant !== 'de') || s.kind !== 'invoice' || (s.taxMode !== 'rate' && !s.margin) || s.gross <= 25000 || !(s.recipient.company.trim() || s.recipient.vatId.trim())) return '';
   const from = [s.issueDate, s.periodTo || s.issueDate].sort()[0]; // Leistung oder, bei Rechnungen davor, der Tag der Rechnung
   if (from < '2027' && s.issueDate <= '2027-06-30') return '';
+  if (abroad(s.recipient)) return 'Diese Rechnung geht an ein Unternehmen mit Anschrift oder USt-IdNr. aus dem Ausland. Ob dafür in Deutschland eine E-Rechnung nötig ist, hängt davon ab, wo es ansässig ist. Klär das bitte mit deiner Steuerberatung.';
   return from < '2027' || s.issueDate >= '2028' ? 'Diese Rechnung geht an ein Unternehmen. Dafür ist in Deutschland eine E-Rechnung vorgeschrieben, ein PDF genügt nicht. Bitte erstell sie mit einem anderen Programm und klär mit deiner Steuerberatung, was mit dieser Rechnung geschieht.'
     : 'Diese Rechnung geht an ein Unternehmen. Lag dein Umsatz im Vorjahr über 800.000 €, ist dafür in Deutschland schon 2027 eine E-Rechnung vorgeschrieben, ein PDF genügt dann nicht. Sonst brauchst du für ein PDF per Mail die Zustimmung des Empfängers.';
 }

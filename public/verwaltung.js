@@ -480,7 +480,7 @@ const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw
   foldCard: (...a) => foldCard(...a), addForm: f => forms.push(f), fold, notes: list => saveNotes.push(...(list || [])), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup,
   conMoved: con => { list = null; if (data) { data.days = con.days.map(d => d.date); data.nights = data.days.slice(0, -1); } } });
 SECTIONS.push(...PIN.sections);
-SECTIONS.push(moduleSection({ el, api, toast, help, foldCard: (...a) => foldCard(...a), render: () => render(),
+SECTIONS.push(moduleSection({ el, api, rootApi, toast, help, foldCard: (...a) => foldCard(...a), render: () => render(),
   reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
 SECTIONS.push(spieleSection({ el, api, toast, help, field, SLUG, mods: () => mods(), render: () => render() }));
 SECTIONS.push(historieSection({ el, api, toast, help, render: () => render() }));
