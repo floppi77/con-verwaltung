@@ -76,7 +76,7 @@ export async function kitchenView(req: Request, env: Env, con: ConRow) {
     names, stampMs: now, endMs: r.endMs, con: { name: con.name, slug: con.slug, place: settingsOf(con).place, firstDay: con.first_day, lastDay: con.last_day, timeZone: r.tz },
     essen: st.essen || {}, menu: st.menu || {}, plan: mealPlanOf(con), timeMode: mealTimeMode(st),
     kitchen: { planSet: k.planSet, regMeals: k.regMeals, fullDays: k.fullDays, pollOnly: k.pollOnly, eaters: k.eaters,
-      days: k.days.map(d => ({ date: d.date, meals: d.meals.map(m => ({ ...m, special: m.special.map(no) })) })),
+      days: k.days.map(d => ({ date: d.date, meals: d.meals.map(m => ({ ...m, special: m.special.map(no) })), extras: d.extras.map((x, i) => ({ ...x, id: d.date + '-' + i, special: x.special.map(no) })) })),
       allergies: k.allergies.map(a => ({ who: no(a.who), eats: a.eats, ...(names ? { name: a.name, text: a.text, info: a.info, when: a.when } : { text: hideNames(a.text, a.words, ask, contact) as string }) })),
       diets: k.diets.map(d => ({ who: no(d.who), diet: d.diet, ...(names ? { name: d.name, info: d.info, when: d.when } : {}) })) },
     cooking: cook && { selfCater: cook.selfCater, recipes: cook.recipes,

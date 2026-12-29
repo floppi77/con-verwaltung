@@ -508,7 +508,7 @@
     [['0', T('Keine Erinnerung')], ['30', T('30 Minuten vor eigenen Partien')], ['60', T('60 Minuten vor eigenen Partien')]].forEach(([v, t]) => { const o = el('option', null, t); o.value = v; s.append(o); });
     s.value = String(p.remindMin || 0); s.addEventListener('change', () => save({ remindMin: Number(s.value) }));
     row.append(el('span', null, T('Erinnerung')), s); box.append(row);
-    box.append(el('p', 'help', T('Gilt für alle, die auf diesem Gerät angemeldet sind. Nachrücken, Mitteilungen der Orga und Essensabfragen kommen immer.')));
+    box.append(el('p', 'help', T('Gilt für alle, die auf diesem Gerät angemeldet sind. Nachrücken, Mitteilungen der Orga und Rückfragen zum Essen kommen immer.')));
   }
 
   /* Benachrichtigungen im Dialog „Wiedererkennung & PIN“: Zustand, Einschalten, Test, Ausschalten – jederzeit erreichbar */

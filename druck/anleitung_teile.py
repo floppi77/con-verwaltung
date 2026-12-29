@@ -86,7 +86,7 @@ def leiste(y, B, heading, text, table):
 PINNWAND = {
     'de': {
         'h': 'Die Pinnwand: das sehen Teilnehmende',
-        't': 'Auf der Pinnwand läuft alles rund ums Spielen. Sie ist fürs Handy gemacht, am PC sieht sie genauso aus, nur breiter. Oben wählst du den Tag. Darunter stehen offene Abfragen und das Programm, dann die Tische nach Uhrzeit.',
+        't': 'Auf der Pinnwand läuft alles rund ums Spielen. Sie ist fürs Handy gemacht, am PC sieht sie genauso aus, nur breiter. Oben wählst du den Tag. Darunter stehen offene Rückfragen zum Essen und das Programm, dann die Tische nach Uhrzeit.',
         'p1': [('h-pinnwand', 'Der Tag auf einen Blick', 'Laufende Partien stehen als schmale Zeile oben, die kommenden nach Uhrzeit darunter.'),
                ('h-neu', 'Tisch eröffnen', 'Spiel, Tag, Uhrzeit, Raum und Plätze. Häufiges liegt in der Schnellauswahl.'),
                ('h-plan', 'Mein Plan', 'Eigene Partien, Essen und Programm als Zeitleiste, auch als Kalender-Abo.')],
@@ -109,7 +109,7 @@ PINNWAND = {
     },
     'en': {
         'h': 'The board: what participants see',
-        't': 'Everything around playing happens on the board. It is made for phones; on a PC it looks the same, just wider. Choose the day at the top. Below are open polls and the programme, then the tables by time.',
+        't': 'Everything around playing happens on the board. It is made for phones; on a PC it looks the same, just wider. Choose the day at the top. Below are open meal questions and the programme, then the tables by time.',
         'p1': [('h-pinnwand', 'The day at a glance', 'Running games are a slim row at the top, upcoming ones follow by time.'),
                ('h-neu', 'Open a table', 'Game, day, time, room and places. Frequent games are in the quick selection.'),
                ('h-plan', 'My plan', 'Your games, meals and programme as a timeline, also as a calendar subscription.')],

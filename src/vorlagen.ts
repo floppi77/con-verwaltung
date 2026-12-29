@@ -50,7 +50,7 @@ export async function snapshotOf(env: Env, slug: string): Promise<Snapshot> {
     all('SELECT name, name_key, hint, sort, room, x, y FROM table_spots WHERE con_id = ? ORDER BY sort'),
     all('SELECT id, name, short, beds, max_beds, price_night, price_night_meals, sort FROM lodging_types WHERE con_id = ? ORDER BY sort'),
     all('SELECT type_id, label, label_key, sort, beds FROM lodgings WHERE con_id = ? ORDER BY sort'),
-    all('SELECT id, title, active, open_from_ms, diets, note, signup, edit_until_ms FROM meal_polls WHERE con_id = ? ORDER BY created_ms'),
+    all('SELECT id, title, active, open_from_ms, diets, note, signup, edit_until_ms, kind FROM meal_polls WHERE con_id = ? ORDER BY created_ms'),
     all('SELECT s.poll_id, s.day, s.meal, s.deadline_ms FROM meal_slots s JOIN meal_polls p ON p.id = s.poll_id WHERE p.con_id = ? ORDER BY s.day'),
     all('SELECT title, day, start_ms, end_ms, room, note FROM programme WHERE con_id = ? ORDER BY start_ms'),
   ]);
@@ -97,21 +97,21 @@ export function shiftSnapshot(snap: Snapshot, firstDay: string, lastDay: string,
   }
   for (const d of [...days].sort()) changes.push({ what: 'Essensplan', from: d, to: datePlus(d, off) });
 
-  // Essensabfragen: Tage, Schluss je Mahlzeit, „sichtbar ab“, „Ändern bis“
+  // Rückfragen zum Essen und Essensfragen der Anmeldung: Tage, Schluss je Mahlzeit, „sichtbar ab“, „Ändern bis“
   out.polls = [];
   for (const p of snap.polls) {
     const slots = p.slots.map(x => ({ ...x, day: datePlus(x.day, off), deadline_ms: ms(x.deadline_ms) }));
     const keep = slots.filter(x => inRange(x.day));
     for (const x of p.slots) if (!inRange(datePlus(x.day, off)) && !dropped.includes(x.day)) dropped.push(x.day);
     if (p.slots.length && !keep.length) continue; // kein Tag mehr in der neuen Con
-    // Abfragen auf der Pinnwand kommen ausgeschaltet (die Orga schaltet sie ein); die Essensfrage der Anmeldung bleibt wie sie war
+    // Abfragen auf der Pinnwand kommen ausgeschaltet (die Orga schaltet sie ein); die Mahlzeiten-Abfrage der Anmeldung bleibt wie sie war
     const np = { ...p, active: p.signup ? p.active : 0, open_from_ms: ms(p.open_from_ms), edit_until_ms: ms(p.edit_until_ms), slots: keep };
     out.polls.push(np);
     const first = p.slots.reduce((a: Row | null, x) => !a || x.deadline_ms < a.deadline_ms ? x : a, null);
-    // Die Essensfrage der Anmeldung und eine Abfrage auf der Pinnwand können denselben Titel tragen: in der Vorschau getrennt benennen
-    if (first) changes.push({ what: p.signup ? 'Essensfrage der Anmeldung: Schluss' : 'Essensabfrage', name: p.title, from: stampTxt(first.deadline_ms, snap.tz), to: stampTxt(ms(first.deadline_ms) as number, tz) });
-    if (p.open_from_ms > 0) changes.push({ what: p.signup ? 'Essensfrage der Anmeldung: sichtbar ab' : 'Essensabfrage sichtbar ab', name: p.title, from: stampTxt(p.open_from_ms, snap.tz), to: stampTxt(np.open_from_ms as number, tz) });
-    if (p.edit_until_ms) changes.push({ what: p.signup ? 'Essensfrage der Anmeldung: Ändern bis' : 'Essensabfrage: Ändern bis', name: p.title, from: stampTxt(p.edit_until_ms, snap.tz), to: stampTxt(np.edit_until_ms as number, tz) });
+    // Die Mahlzeiten-Abfrage der Anmeldung und eine Abfrage auf der Pinnwand können denselben Titel tragen: in der Vorschau getrennt benennen
+    if (first) changes.push({ what: p.signup ? 'Mahlzeiten-Abfrage der Anmeldung: Schluss' : 'Rückfrage zum Essen', name: p.title, from: stampTxt(first.deadline_ms, snap.tz), to: stampTxt(ms(first.deadline_ms) as number, tz) });
+    if (p.open_from_ms > 0) changes.push({ what: p.signup ? 'Mahlzeiten-Abfrage der Anmeldung: sichtbar ab' : 'Rückfrage zum Essen sichtbar ab', name: p.title, from: stampTxt(p.open_from_ms, snap.tz), to: stampTxt(np.open_from_ms as number, tz) });
+    if (p.edit_until_ms) changes.push({ what: p.signup ? 'Mahlzeiten-Abfrage der Anmeldung: Ändern bis' : 'Rückfrage zum Essen: Ändern bis', name: p.title, from: stampTxt(p.edit_until_ms, snap.tz), to: stampTxt(np.edit_until_ms as number, tz) });
   }
   // Programmpunkte: Tag und Uhrzeit wie bisher, nur um den Abstand verschoben
   out.programme = [];
@@ -151,8 +151,8 @@ export function applyStmts(env: Env, snap: Snapshot, conId: string, slug: string
   }
   for (const [i, p] of snap.polls.entries()) {
     const pid = id();
-    out.push(env.DB.prepare('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, signup, edit_until_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
-      .bind(pid, conId, p.title, p.active ? 1 : 0, p.open_from_ms || 0, p.diets || '', p.note || '', now + i, p.signup ? 1 : 0, p.edit_until_ms ?? null));
+    out.push(env.DB.prepare('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, signup, edit_until_ms, kind) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+      .bind(pid, conId, p.title, p.active ? 1 : 0, p.open_from_ms || 0, p.diets || '', p.note || '', now + i, p.signup ? 1 : 0, p.edit_until_ms ?? null, p.kind || ''));
     for (const x of p.slots) out.push(env.DB.prepare('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)').bind(id(), pid, x.day, x.meal, x.deadline_ms));
   }
   for (const p of snap.programme || []) out.push(env.DB.prepare('INSERT INTO programme (id, con_id, title, day, start_ms, end_ms, room, note, created_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)')

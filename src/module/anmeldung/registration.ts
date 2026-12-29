@@ -1,3 +1,4 @@
+import { loadForm } from '../../rechtsform';
 import { isDemo } from '../../demo/demo-basis';
 import { currency, money, symbol } from '../../currency';
 import { EMPTY_TRAVEL, type Travel, type Withdrawal, travelIn, withdrawIn } from './recht';
@@ -16,7 +17,7 @@ import { NO_ACCOUNT, cleanAccountNo, cleanRouting, cleanSortCode, ibanOk, ibansI
 import { rules } from '../../land';
 import { NO_WAYS, type PayDiscount, wayName, waysIn } from '../../zahlwege';
 // @ts-ignore – reines JavaScript-Modul (auch im Browser)
-import { taxOn, taxRateIn } from '../../../public/steuer.js';
+import { splitOn, taxOn, taxRateIn } from '../../../public/steuer.js';
 
 /**
  * Con-Anmeldung – Einstellungen, Zimmerarten/Zimmer, Kostenberechnung.
@@ -394,9 +395,14 @@ async function typesWithRooms(env: Env, con: ConRow) {
   });
 }
 
+/** mode/split: Rechnungseinstellungen der Con (Standard: ohne Steuer). form/status: Rechtsform und Steuerstatus der Instanz, '' = nicht angegeben. */
+async function taxHint(env: Env, con: ConRow) {
+  const r = (settingsOf(con) as unknown as { rechnung?: { taxMode?: string; split?: unknown } }).rechnung || {}, f = await loadForm(env);
+  return { mode: r.taxMode === 'rate' || r.taxMode === 'margin' ? r.taxMode : 'none', split: splitOn(r.split) as boolean, form: f?.form || '', status: f?.steuer || '' };
+}
 /** Orga: alles für die Einstellungen der Anmeldung auf einen Blick. */
 export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
-  await requireOrga(req, env, con);
+  const { admin } = await requireOrga(req, env, con);
   const [settings, types, counts] = await Promise.all([
     loadRegSettings(env, con, true), typesWithRooms(env, con),
     env.DB.prepare(`SELECT g.status, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? GROUP BY g.status`).bind(con.id).all<{ status: string; n: number }>(),
@@ -411,6 +417,8 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     counts: Object.fromEntries(counts.results.map(c => [c.status, c.n])),
     // Erinnerung vor „für alle offen“: wann, wie viele Eingeladene ohne Anmeldung noch offen, wie viele schon erinnert
     reminder: await reminderInfo(env, con, settings),
+    // Admins: Steuer dieser Con und Angaben aus „Land & Recht“, für den Hinweis unter „Preise“
+    ...(admin ? { tax: await taxHint(env, con) } : {}),
     // wirksame Module: die Verwaltung blendet Bereiche ausgeschalteter Module aus
     modules: modulesOf(con),
     // was Teilnehmende gerade sehen (gespeicherter Stand, mit Modulen und Zeitraum)

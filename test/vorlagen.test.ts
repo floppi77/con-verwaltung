@@ -48,7 +48,7 @@ it('Con-Vorlagen: Termine verschoben (auch über die Sommerzeit), Vorschau, gesi
   await DB().prepare("INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES ('s1', 'm1', '2026-03-20', 'abend', ?), ('s2', 'm1', '2026-03-22', 'mittag', ?)")
     .bind(at('2026-03-20', '18:00'), at('2026-03-22', '11:00')).run();
 
-  // Essensfrage der Anmeldung (bleibt eingeschaltet, Tag verschoben)
+  // Mahlzeiten-Abfrage der Anmeldung (bleibt eingeschaltet, Tag verschoben)
   await DB().prepare("INSERT INTO meal_polls (id, con_id, title, active, created_ms, signup) VALUES ('m2', ?, 'Mittag Samstag', 1, ?, 1)").bind(src, now + 1).run();
   await DB().prepare("INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES ('s3', 'm2', '2026-03-21', 'mittag', ?)").bind(at('2026-03-15', '23:59')).run();
 
@@ -76,8 +76,8 @@ it('Con-Vorlagen: Termine verschoben (auch über die Sommerzeit), Vorschau, gesi
   expect(ch('Anmeldung offen ab')).toMatchObject({ from: '2026-02-01 10:00', to: '2027-02-14 10:00' });
   expect(ch('Kostenlos stornieren bis').to).toBe('2027-03-14 00:00');
   expect(ch('Tische ab').to).toBe('2027-04-01 12:00');
-  expect(ch('Essensabfrage')).toMatchObject({ name: 'Pizza', from: '2026-03-20 18:00', to: '2027-04-02 18:00' });
-  expect(ch('Essensfrage der Anmeldung: Schluss')).toMatchObject({ name: 'Mittag Samstag' }); // die Essensfrage der Anmeldung heißt in der Vorschau anders als eine Pinnwand-Abfrage
+  expect(ch('Rückfrage zum Essen')).toMatchObject({ name: 'Pizza', from: '2026-03-20 18:00', to: '2027-04-02 18:00' });
+  expect(ch('Mahlzeiten-Abfrage der Anmeldung: Schluss')).toMatchObject({ name: 'Mittag Samstag' }); // die Mahlzeiten-Abfrage der Anmeldung heißt in der Vorschau anders als eine Pinnwand-Abfrage
   expect(pv.changes.filter((c: any) => c.what === 'Essensplan').map((c: any) => c.to)).toEqual(['2027-04-02', '2027-04-03', '2027-04-04']);
   for (const c of pv.changes) expect(t(c.what, 'en'), c.what).not.toBe(c.what);
 

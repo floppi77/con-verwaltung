@@ -124,6 +124,7 @@ const regFields = (b: B) => [
   b.helper !== undefined ? 'Helfer, ohne Kosten: ' + yn(b.helper) : '',
   b.amountOverride !== undefined ? 'Betrag: ' + (b.amountOverride === null || b.amountOverride === '' ? 'berechnet' : euro(b.amountOverride)) : '',
   b.orgaNote !== undefined ? 'Orga-Bemerkung geändert' : '',
+  b.billing !== undefined ? 'Rechnungsadresse geändert' : '', // ohne die Anschrift selbst
   b.refunded !== undefined ? 'Zurückgezahlt: ' + yn(b.refunded) + (b.refunded && typeof b.refundAmount === 'number' ? ' (' + euro(b.refundAmount) + ')' : '') : '',
 ].filter(Boolean).join('\n');
 
@@ -171,8 +172,8 @@ const CON_RULES: Rule[] = [
   { re: /^orga\/messages\/delete$/, area: 'Pinnwand', action: 'Mitteilung gelöscht' },
   { re: /^orga\/messages$/, area: 'Pinnwand', action: c => 'Mitteilung ' + (c.b.id ? 'geändert' : 'veröffentlicht'), detail: c => c.b.title ? quote(c.b.title) : '' },
   { re: /^orga\/meals$/, area: 'Con', action: 'Essensplan gespeichert', undo: 'con' },
-  { re: /^orga\/mealpolls\/([0-9a-f-]{36})\/delete$/, area: 'Pinnwand', action: 'Essensabfrage gelöscht' },
-  { re: /^orga\/mealpolls$/, area: 'Pinnwand', action: c => 'Essensabfrage ' + (c.b.id ? 'geändert' : 'angelegt') + (c.b.title ? ': ' + quote(c.b.title) : '') },
+  { re: /^orga\/mealpolls\/([0-9a-f-]{36})\/delete$/, area: 'Pinnwand', action: 'Rückfrage zum Essen gelöscht' },
+  { re: /^orga\/mealpolls$/, area: 'Pinnwand', action: c => (c.b.signup ? 'Mahlzeiten-Abfrage der Anmeldung ' : 'Rückfrage zum Essen ') + (c.b.id ? 'geändert' : 'angelegt') + (c.b.title ? ': ' + quote(c.b.title) : '') },
   { re: /^orga\/schnellauswahl$/, area: 'Pinnwand', action: 'Schnellauswahl gespeichert', undo: 'con' },
   { re: /^orga\/people\/create$/, area: 'Pinnwand', action: c => 'Person angelegt' + (c.b.name ? ': ' + quote(c.b.name) : '') },
   { re: /^orga\/people\/([0-9a-f-]{36})\/(pin|rename|remove-pin|delete)$/, area: 'Pinnwand', target: boardTarget,

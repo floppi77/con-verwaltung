@@ -220,7 +220,7 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
       // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
       ...(boards.length ? revokeAccessStmts(env, reg.id, boards) : []),
       env.DB.prepare('DELETE FROM registrants WHERE registration_id = ?').bind(reg.id),
-      ...next.map((p, i) => { const o = byId.get(p.id!); return insertPerson(env, con, reg.id, i, p, { id: p.id, lodging_id: o && !roomLost.includes(p) ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null }); }),
+      ...next.map((p, i) => { const o = byId.get(p.id!); return insertPerson(env, con, reg.id, i, p, { id: p.id, lodging_id: o && !roomLost.includes(p) ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null, was: o }); }),
       env.DB.prepare('UPDATE registrations SET email = ?1, amount = ?2, updated_ms = ?3, access_sent_ms = CASE WHEN ?4 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, waived = ?6, helper = ?7, amount_override = ?8 WHERE id = ?5')
         .bind(email, calc, now, added ? 1 : 0, reg.id, sums.waived, help.now ? 1 : 0, fixed),
       ...gone.map(r => env.DB.prepare('DELETE FROM cook_entries WHERE con_id = ? AND who = ?').bind(con.id, 'r:' + r.id)),

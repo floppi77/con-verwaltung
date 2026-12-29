@@ -110,12 +110,14 @@ export function kitchenKit(C) {
   const alsoTxt = (g, cs, max = 3) => cs.filter(c => c.groups.includes(g)).map(c => tf('{*} davon auch: {*}', c.n, shorten(c.groups.filter(x => x !== g).map(gName), max)));
   /* ---------- Je Tag statt über die ganze Con: Zusammengezählt wirkt es, als säßen alle gleichzeitig am Tisch ---------- */
   const dayShort = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'short', timeZone: 'UTC', ...(C().kitchen.days.length > 7 ? { day: 'numeric' } : {}) }).replace(',', '');
+  /** Alles, was an einem Tag gegessen wird: Mahlzeiten und Rückfragen „stattdessen“ oder „zusätzlich“ (Pizza, Grillen). */
+  const allOf = d => [...d.meals, ...(d.extras || [])];
   /** Die meisten bei einer Mahlzeit; at(Mahlzeit) → Anzahl. */
-  const peak = at => Math.max(0, ...C().kitchen.days.flatMap(d => d.meals.map(at)));
+  const peak = at => Math.max(0, ...C().kitchen.days.flatMap(d => allOf(d).map(at)));
   /** Aufeinanderfolgende Tage mit gleicher Anzahl zusammengefasst: „Do: 1 · Fr: 2 · Sa–So: 1“ (je Tag die größte Mahlzeit). */
   function perDay(at, count = true) {
     const out = [];
-    C().kitchen.days.forEach((d, i) => { const n = Math.max(0, ...d.meals.map(at)), l = out[out.length - 1]; if (!n) return; if (l && l.n === n && l.to === i - 1) l.to = i; else out.push({ n, from: i, to: i }); });
+    C().kitchen.days.forEach((d, i) => { const n = Math.max(0, ...allOf(d).map(at)), l = out[out.length - 1]; if (!n) return; if (l && l.n === n && l.to === i - 1) l.to = i; else out.push({ n, from: i, to: i }); });
     const name = i => dayShort(C().kitchen.days[i].date);
     return out.map(x => name(x.from) + (x.to > x.from ? '–' + name(x.to) : '') + (count ? ': ' + x.n : '')).join(count ? ' · ' : ', ');
   }
@@ -131,8 +133,13 @@ export function kitchenKit(C) {
   /** Gerichte in einer Zeile: „Gulasch, vegetarisch: Linsen-Dal“ */
   const DN = { normal: '', veg: T('vegetarisch') + ': ', vegan: T('vegan') + ': ' }, dishTxt = (menu, day, meal) => { const m = ((menu || {})[day] || {})[meal] || {}; return Object.keys(DN).filter(k => m[k]).map(k => DN[k] + m[k]).join(', '); };
   /** So wird gezählt, in einem Satz. */
-  const countTxt = () => C().kitchen.fullDays ? T('Gezählt in vollen Tagen: Wer an einem Tag da ist, zählt bei jeder Mahlzeit dieses Tages.') : T('Gezählt genau nach An- und Abreise.');
-  const leftTxt = () => { const n = C().kitchen.pollOnly || 0; return n ? tf(n === 1 ? '{*} Person steht nur in einer Essensabfrage der Pinnwand und ist hier nicht mitgezählt.' : '{*} Personen stehen nur in Essensabfragen der Pinnwand und sind hier nicht mitgezählt.', n) : ''; };
+  const countTxt = () => C().kitchen.fullDays ? T('Gezählt in vollen Tagen: Wer mit Essen angemeldet und an einem Tag da ist, zählt bei jeder Mahlzeit dieses Tages.') : T('Gezählt genau nach An- und Abreise.');
+  const leftTxt = () => { const n = C().kitchen.pollOnly || 0; return n ? tf(n === 1 ? '{*} Person steht nur in einer Rückfrage ohne festgelegte Bedeutung und ist hier nicht mitgezählt.' : '{*} Personen stehen nur in Rückfragen ohne festgelegte Bedeutung und sind hier nicht mitgezählt.', n) : ''; };
+  /** Wie die Zahl entsteht: „45 laut Anmeldung, 3 abgemeldet“. Leer, wenn keine Rückfrage etwas geändert hat. */
+  const breakdown = c => !c.off && !c.moved && !c.plus ? '' : [c.reg ? tf('{*} laut Anmeldung', c.reg) : '', c.off ? tf('{*} abgemeldet', c.off) : '', c.moved ? tf(c.moved === 1 ? '{*} isst etwas anderes' : '{*} essen etwas anderes', c.moved) : '',
+    c.plus ? tf(!c.reg ? '{*} laut Rückfrage' : c.plus === 1 ? '{*} kommt dazu' : '{*} kommen dazu', c.plus) : ''].filter(Boolean).join(', ');
+  /** „statt Abendessen“, „zusätzlich, Mittagessen“ */
+  const extraTxt = x => x.meal === 'ganztag' ? (x.kind === 'statt' ? T('statt aller Mahlzeiten an diesem Tag') : T('zusätzlich, ganzer Tag')) : tf(x.kind === 'statt' ? 'statt {*}' : 'zusätzlich, {*}', KNAMES[x.meal]);
   /** Kopf über Allergien und Ernährungsformen: wie viele wirklich essen, damit niemand die Zeilen zusammenzählt. */
   function sumTxt() {
     const a = C().kitchen.allergies || [], n = C().kitchen.eaters || 0, m = peak(c => c.total), out = persons(a) - persons(a.filter(x => x.eats));
@@ -146,7 +153,7 @@ export function kitchenKit(C) {
    * o: { days, today, time(tag, mahlzeit), dishes(tag, mahlzeit), extra(tag, zelle) → Elemente, notes(zelle) → Texte, open: Map }
    */
   function overview(el, o) {
-    const k = C().kitchen, sick = new Set((k.allergies || []).map(x => x.who)), any = f => k.days.some(d => d.meals.some(f));
+    const k = C().kitchen, sick = new Set((k.allergies || []).map(x => x.who)), any = f => k.days.some(d => allOf(d).some(f));
     const al = c => (c.special || []).filter(x => sick.has(x)).length;
     const cols = [any(c => c.veg) && ['veg', '🥕', T('veg.'), T('vegetarisch'), DIET.veg], any(c => c.vegan) && ['vegan', '🌱', T('vegan'), T('vegan'), DIET.vegan], any(al) && ['al', '🌾', T('Allergie'), T('mit Allergie'), al]].filter(Boolean);
     const sr = t => el('span', { class: 'sr-only', text: t }), li = (...x) => el('li', null, x);
@@ -156,22 +163,22 @@ export function kitchenKit(C) {
       const names = (icon, l) => l.length ? li(icon + ' ', el('span', { translate: 'no', text: [...new Map(l.map(x => [x.who, x.name])).values()].join(', ') })) : null;
       return at.size ? el('ul', { class: 'ko-who' }, sicks.map(x => li('🌾 ', el('span', { translate: 'no' }, x.name + ': ', el('b', { text: x.text })))), names('🥕', diet('veg')), names('🌱', diet('vegan'))) : null;
     };
-    const answers = c => [c.no ? tf(c.no === 1 ? '{*} hat bei der Essensfrage abgesagt' : '{*} haben bei der Essensfrage abgesagt', c.no) : '', c.open ? tf(c.open === 1 ? '{*} hat noch nicht geantwortet und zählt mit' : '{*} haben noch nicht geantwortet und zählen mit', c.open) : ''];
+    const answers = c => [c.no ? tf(c.no === 1 ? '{*} hat bei der Anmeldung „Nein“ gesagt' : '{*} haben bei der Anmeldung „Nein“ gesagt', c.no) : '', c.open ? tf(c.open === 1 ? '{*} hat noch nicht geantwortet und zählt mit' : '{*} haben noch nicht geantwortet und zählen mit', c.open) : ''];
     const row = (day, title, sub, ms, head) => {
-      const c = ms[0], more = [...answers(c), ...(o.notes ? o.notes(c) : [])].filter(Boolean), body = [who(c), ...ms.flatMap(m => o.extra ? o.extra(day, m) : [])].filter(Boolean), key = day + '|' + (head ? '' : c.meal);
-      const line = [el('span', { class: 'ko-t' }, el(head ? 'h3' : 'b', { text: title }), head && day === o.today ? el('span', { class: 'badge', text: T('Heute') }) : null, sub ? el('small', { translate: 'no', text: sub }) : null, more.length ? el('small', { text: more.join(' · ') }) : null),
+      const c = ms[0], more = [...answers(c), ...(o.notes ? o.notes(c) : [])].filter(Boolean), body = [who(c), ...ms.flatMap(m => o.extra && !c.id ? o.extra(day, m) : [])].filter(Boolean), key = day + '|' + (head ? '' : c.id || c.meal);
+      const line = [el('span', { class: 'ko-t' }, el(head ? 'h3' : 'b', { text: title, translate: c.id ? 'no' : null }), head && day === o.today ? el('span', { class: 'badge', text: T('Heute') }) : null, sub ? el('small', { translate: 'no', text: sub }) : null, more.length ? el('small', { text: more.join(' · ') }) : null),
         el('span', { class: 'ko-n' }, String(c.total), sr(' ' + pers(c.total).replace(/^\d+\s/, ''))), ...cols.map(([id, , , t, f]) => el('span', { class: 'ko-c ko-' + id + (f(c) ? ' on' : '') }, f(c) ? [String(f(c)), sr(' ' + t)] : el('span', { 'aria-hidden': 'true', text: '–' })))];
       if (!body.length) return el('div', { class: 'ko-r' }, line, el('span', { class: 'ko-x' }));
       const d = el('details', { class: 'ko-d', 'data-k': key }, el('summary', { class: 'ko-r' }, line, el('span', { class: 'ko-x', 'aria-hidden': 'true' })), el('div', { class: 'ko-b' }, body));
       if (o.open.get(key)) d.open = true; d.addEventListener('toggle', () => o.open.set(key, d.open)); return d;
     };
-    const sig = c => JSON.stringify([c.total, c.veg, c.vegan, c.no, c.open, c.poll, c.offered, [...(c.special || [])].sort()]);
+    const sig = c => JSON.stringify([c.total, c.veg, c.vegan, c.no, c.open, c.reg, c.off, c.moved, c.plus, c.offered, [...(c.special || [])].sort()]);
     const block = d => {
-      const ms = d.meals.filter(c => c.offered || c.total); if (!ms.length) return null;
+      const ms = d.meals.filter(c => c.offered || c.total), more = (d.extras || []).map(x => row(d.date, x.title, extraTxt(x), [x])); if (!ms.length && !more.length) return null;
       const time = c => { const t = o.time(d.date, c.meal); return t ? clk(t) : ''; }, dishes = c => o.dishes ? o.dishes(d.date, c.meal) : '';
-      const one = ms.every(c => sig(c) === sig(ms[0]) && !dishes(c) && !(o.extra && o.extra(d.date, c).length));
-      return el('section', { class: 'ko-day' + (d.date === o.today ? ' now' : ''), 'aria-label': dayLong(d.date) }, one ? row(d.date, dayLong(d.date), ms.map(c => [KNAMES[c.meal], time(c)].filter(Boolean).join(' ')).join(' · '), ms, true)
-        : [el('div', { class: 'ko-h' }, el('h3', { text: dayLong(d.date) }), d.date === o.today ? el('span', { class: 'badge', text: T('Heute') }) : null), ms.map(c => row(d.date, KNAMES[c.meal], [time(c), dishes(c)].filter(Boolean).join(' · '), [c]))]);
+      const one = ms.length && ms.every(c => sig(c) === sig(ms[0]) && !dishes(c) && !(o.extra && o.extra(d.date, c).length));
+      return el('section', { class: 'ko-day' + (d.date === o.today ? ' now' : ''), 'aria-label': dayLong(d.date) }, one ? [row(d.date, dayLong(d.date), ms.map(c => [KNAMES[c.meal], time(c)].filter(Boolean).join(' ')).join(' · '), ms, true), more]
+        : [el('div', { class: 'ko-h' }, el('h3', { text: dayLong(d.date) }), d.date === o.today ? el('span', { class: 'badge', text: T('Heute') }) : null), ms.map(c => row(d.date, KNAMES[c.meal], [time(c), dishes(c)].filter(Boolean).join(' · '), [c])), more]);
     };
     const blocks = o.days.map(block).filter(Boolean); if (!blocks.length) return null;
     return el('div', { class: 'ko' + (cols.length > 2 ? ' ko-w' : ''), style: '--kc:' + cols.length }, el('div', { class: 'ko-r ko-top', 'aria-hidden': 'true' }, el('span', { class: 'ko-t' }), el('span', { class: 'ko-n', text: T('Personen') }), cols.map(([, i, t]) => el('span', { class: 'ko-c' }, el('i', { text: i }), t)), el('span', { class: 'ko-x' })), blocks);
@@ -196,6 +203,12 @@ export function kitchenKit(C) {
         '<p style="margin-top:6px">' + esc(T('Zusammengefasst nach Stichworten. Entscheidend ist der Wortlaut unter „Angegeben“.') + (C().names === false ? '' : ' ' + T('Wer es ist, steht auf dem Ausdruck mit Namen.'))) + '</p>' : tH('<p>Keine Allergien angegeben.</p>')) +
       (ds.length ? tab(T('🌱 Vegan und 🥕 vegetarisch'), '#2e6b1f', '#eaf5e4', ['vegan', 'veg'].map(d => { const l = ds.filter(x => x.diet === d), s = persons(l.filter(x => sick.has(x.who))); return [d === 'vegan' ? T('vegan') : T('vegetarisch'), persons(l) ? cnt(persons(l), DIET[d]) : null, s ? [tf('{*} davon mit Allergie', s)] : []]; }).filter(x => x[1])) : ''); /* i18n-ok: Datenwert */
   }
+  /** Ausdruck: Rückfragen „stattdessen“ und „zusätzlich“ als eigene Tabelle unter den Mahlzeiten. */
+  function extrasHtml(names, plainA) {
+    const l = C().kitchen.days.flatMap(d => (d.extras || []).map(x => ({ d, x }))); if (!l.length) return '';
+    return '<h2 style="font-size:14pt;margin:16px 0 6px">' + esc(T('Stattdessen und zusätzlich')) + '</h2><table><tbody>' + l.map(({ d, x }) => { const al = !names && mealAllergies(x, plainA);
+      return '<tr><td><b>' + esc(x.title) + '</b><br><small>' + esc(dayLong(d.date) + ' · ' + extraTxt(x)) + '</small></td><td><b>' + x.total + '</b>' + (x.total ? '<br><small>' + esc(tf('{*} normal · {*} veg. · {*} vegan', x.normal, x.veg, x.vegan)) + '</small>' : '') + (al ? '<br><small>🌾 ' + esc(pers(al.n) + ': ' + al.txt) + '</small>' : '') + '</td></tr>'; }).join('') + '</tbody></table>';
+  }
   /** Ausdruck der Küche: mit Namen (Listen je Person) oder ohne (nur Gruppe und Anzahl, z. B. für fremdes Küchenpersonal). */
   const printKitchen = names => printFresh(false, (w, note) => {
     const plainA = nameless();
@@ -204,11 +217,11 @@ export function kitchenKit(C) {
       'table{width:100%;border-collapse:collapse}th,td{border:1px solid #999;padding:7px;text-align:left}th{background:#eee}td.na{color:#999;text-align:center}.noprint{margin:0 0 12px}@media print{.noprint{display:none}body{margin:0}}</style></head><body>' +
       tH('<div class="noprint"><script src="/druckseite.js" defer></script><button data-drucken>Drucken / als PDF sichern</button> <span style="font-size:12px;color:#555">{*} quer. Zeigt der Druckdialog hochkant (z. B. Safari am iPad), dort „Querformat“ wählen.</span></div>', PAPER.size) + note + tH('<h1>Küche: Essen je Mahlzeit</h1><p>{*} · Stand {*} · normal + vegetarisch + vegan = gesamt</p>', C().name, stamp) +
       '<table><thead><tr><th>' + esc(T('Tag')) + '</th>' + Object.values(KNAMES).map(n => '<th>' + esc(n) + '</th>').join('') + '</tr></thead><tbody>' +
-      C().kitchen.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + esc(tf('{*} normal · {*} veg. · {*} vegan', c.normal, c.veg, c.vegan)) + '</small>' : '') + (!names && mealAllergies(c, plainA) ? '<br><small>🌾 ' + esc(pers(mealAllergies(c, plainA).n) + ': ' + mealAllergies(c, plainA).txt) + '</small>' : '') + '</td>').join('') + '</tr>').join('') +
-      '</tbody></table><p style="margin:10px 0 0;color:#111"><b>' + esc(sumTxt()) + '</b> ' + esc([countTxt(), leftTxt()].filter(Boolean).join(' ')) + (!names && plainA.length ? ' ' + esc(T('Genaue Angaben zu den Allergien stehen weiter unten.')) : '') + '</p>' + (!names ? countsHtml(esc) : ((C().kitchen.allergies || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#7a3e00">' + esc(alTitle(C().kitchen.allergies)) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Allergie')) + '</th><th>' + esc(T('Wann / Essen')) + '</th></tr></thead><tbody>' +
+      C().kitchen.days.map(d => '<tr><th>' + esc(dayLong(d.date)) + '</th>' + d.meals.map(c => cellTxt(c) === '–' ? '<td class="na">–</td>' : '<td><b>' + c.total + '</b>' + (c.total ? '<br><small>' + esc(tf('{*} normal · {*} veg. · {*} vegan', c.normal, c.veg, c.vegan)) + '</small>' : '') + (breakdown(c) ? '<br><small>' + esc(breakdown(c)) + '</small>' : '') + (!names && mealAllergies(c, plainA) ? '<br><small>🌾 ' + esc(pers(mealAllergies(c, plainA).n) + ': ' + mealAllergies(c, plainA).txt) + '</small>' : '') + '</td>').join('') + '</tr>').join('') +
+      '</tbody></table>' + extrasHtml(names, plainA) + '<p style="margin:10px 0 0;color:#111"><b>' + esc(sumTxt()) + '</b> ' + esc([countTxt(), leftTxt()].filter(Boolean).join(' ')) + (!names && plainA.length ? ' ' + esc(T('Genaue Angaben zu den Allergien stehen weiter unten.')) : '') + '</p>' + (!names ? countsHtml(esc) : ((C().kitchen.allergies || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#7a3e00">' + esc(alTitle(C().kitchen.allergies)) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Allergie')) + '</th><th>' + esc(T('Wann / Essen')) + '</th></tr></thead><tbody>' +
         C().kitchen.allergies.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#fff3e0"><b>' + esc(x.text) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : tH('<p>Keine Allergien angegeben.</p>')) +
       ((C().kitchen.diets || []).length ? '<h2 style="font-size:14pt;margin:16px 0 6px;color:#2e6b1f">' + esc(T('🌱 Vegan und 🥕 vegetarisch')) + '</h2><table><thead><tr><th>' + esc(T('Name')) + '</th><th>' + esc(T('Essen')) + '</th><th>' + esc(T('Wann')) + '</th></tr></thead><tbody>' +
         C().kitchen.diets.map(x => '<tr><td><b>' + esc(x.name) + '</b></td><td style="background:#eaf5e4"><b>' + esc(x.diet === 'vegan' ? T('vegan') : T('vegetarisch')) + '</b></td><td>' + esc(x.info) + '</td></tr>').join('') + '</tbody></table>' : '')) + '</body></html>');
   });
-  return { AL_NAMES, KNAMES, MEALN, TARGET, dayLong, gName, pers, alsoTxt, sumTxt, countTxt, leftTxt, alTitle, howMany, whenTxt, eatsOn, among, DIET, dishTxt, overview, wording, mealAllergies, eaters, qtyTxt, scaled, slotTitle, shoppingLists, allergenTxt, printShopping, printCookPlan, printKitchen };
+  return { AL_NAMES, KNAMES, MEALN, TARGET, dayLong, gName, pers, alsoTxt, sumTxt, countTxt, leftTxt, alTitle, howMany, whenTxt, eatsOn, among, DIET, dishTxt, overview, breakdown, extraTxt, wording, mealAllergies, eaters, qtyTxt, scaled, slotTitle, shoppingLists, allergenTxt, printShopping, printCookPlan, printKitchen };
 }

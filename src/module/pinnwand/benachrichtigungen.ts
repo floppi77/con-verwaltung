@@ -4,6 +4,7 @@ import { type ConRow, personOf } from '../../con';
 import { gameKey } from '../../rules';
 import { modulesOf } from '../../modulkatalog';
 import { whenText } from '../../tz';
+import { dateLocale } from '../../land';
 import { defaultLang, tf } from '../../i18n/i18n';
 import { pushTo } from './push';
 import type { TableRow } from './tables';
@@ -114,6 +115,17 @@ export async function changePush(env: Env, con: ConRow, t: TableRow, now: TableR
     if (env.CTX) env.CTX.waitUntil(job); else await job;
     return ids.length;
   } catch (e) { console.error('changePush', e); return 0; }
+}
+
+/** Die Con liegt auf anderen Tagen: eine Nachricht an alle mit Benachrichtigungen, statt je Partie eine. */
+export async function movedPush(env: Env, con: ConRow, shifted: boolean, gone: boolean) {
+  try {
+    const L = await defaultLang(env), origin = env.ORIGIN || '', day = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString(dateLocale(L), { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' });
+    const body = tf('Neuer Zeitraum: {*} bis {*}.', L, day(con.first_day), day(con.last_day)) + ' '
+      + tf(!shifted ? 'Partien fallen weg. Bitte sieh in „Mein Plan“ nach.' : gone ? 'Die Partien ziehen mit, einzelne fallen weg. Bitte sieh in „Mein Plan“ nach.' : 'Die Partien ziehen mit. Bitte sieh in „Mein Plan“ nach.', L);
+    const hub = env.HUB.get(env.HUB.idFromName(con.id)) as unknown as { pushAll(c: string, m: { title: string; body: string; url: string; tag?: string }, o: string, x: object): Promise<void> };
+    await hub.pushAll(con.id, { title: tf('📅 Verschoben: {*}', L, con.name), body, url: origin + '/c/' + con.slug, tag: 'umzug' }, origin, {});
+  } catch (e) { console.error('movedPush', e); }
 }
 
 /** Von der Leitung aus einer Partie genommen: Push an die betroffene Person (nicht, wenn sie es selbst war). */

@@ -9,15 +9,15 @@ const EMPTY = { status: '', answers: {}, noAdvance: false, organiser: '', insure
 export const lawTag = el => el('span', { class: 'law-tag', text: T('⚖️ Rechtsberatung empfohlen') });
 
 export function rechtlichesSection(kit) {
-  const { el, help, field, text, seg, sw, changed, draft, payOn, boardCard } = kit;
+  const { el, help, field, text, seg, sw, changed, draft, payOn, boardCard, foldCard, foldWarn } = kit;
   const code = () => landCode(window.CV_LAND), law = () => LAND[code()];
-  const card = (title, tag, ...kids) => el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: title }), tag ? lawTag(el) : null), ...kids);
+  const card = (title, ...kids) => el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: title })), ...kids);
 
   function withdrawCard() {
     const d = draft(), auto = law().withdraw;
     const now = d.withdraw === 'own' ? null : d.withdraw === 'off' ? T('Teilnehmende sehen keinen Hinweis.') : auto ? tf('Teilnehmende sehen: „{*}“', T(auto))
       : T('Für dieses Land gibt es keinen vorbereiteten Hinweis, es erscheint nichts.');
-    return card(T('Widerrufsrecht'), false,
+    return card(T('Widerrufsrecht'),
       el('div', { class: 'f' }, el('span', { class: 'lbl', text: T('Hinweis zum Widerrufsrecht') }),
         seg('withdraw', [['auto', T('Automatisch')], ['own', T('Eigener Text')], ['off', T('Kein Hinweis')]], () => d.withdraw || 'auto', v => { d.withdraw = v; }),
         now ? help(now) : null),
@@ -48,7 +48,12 @@ export function rechtlichesSection(kit) {
       T('Hotelwochenende, bei dem ihr mit Workshops und einem Turnier werbt und diese im Preis stecken: kann eine Pauschalreise sein.')].map(x => el('li', { text: x }))));
     const inp = (key, o = {}) => text(() => t[key] ?? '', v => { t[key] = o.num ? (v.trim() === '' ? null : Number.isFinite(Number(v)) ? Number(v) : v) : v; }, { max: 200, rule: 'travel.' + key, ...o });
     const gaps = t.status === 'ja' ? reiseLuecken(code(), t) : [];
-    return card(T('Pauschalreise'), true,
+    // Kopf: zeigt auch zugeklappt, was entschieden ist und was noch fehlt
+    const tags = el('span', { class: 'fold-tags' }), paint = () => tags.replaceChildren(...[
+      t.status === '' ? foldWarn(T('Noch offen')) : el('span', { class: 'fold-tag', text: T(t.status === 'ja' ? 'Pauschalreise' : 'Keine Pauschalreise') }),
+      t.status === 'ja' && reiseLuecken(code(), t).length ? foldWarn(T('Angaben fehlen')) : null, lawTag(el)].filter(Boolean));
+    paint();
+    const fold = foldCard('travel', el('h3', { text: T('Pauschalreise') }), '', { keep: true, tag: tags },
       help(abroad ? T(r.law) : tf('Eine Pauschalreise verbindet mindestens zwei verschiedene Reiseleistungen, zum Beispiel Übernachtung und Beförderung. Dann gelten strenge Pflichten: eine Absicherung gegen Zahlungsunfähigkeit und ein amtliches Formblatt vor der Anmeldung. Geregelt ist das hier: {*}', r.law)), // i18n-ok: Fundstelle im Gesetz
       abroad ? null : el('div', { class: 'vw-sec' },
         examples(), keys.map(ask),
@@ -69,6 +74,8 @@ export function rechtlichesSection(kit) {
           field(T('Absage spätestens am'), inp('minUntil', { type: 'date' }), null, T('optional'))),
         field(T('Eignung bei eingeschränkter Mobilität'), inp('mobility', { multi: true, lines: 2, max: 400 }), null, T('optional')),
         field(T('Pass, Visum und Gesundheitsvorschriften'), inp('entry', { multi: true, lines: 2, max: 600 }), T('Nötig, wenn Teilnehmende aus einem anderen Land anreisen.'), T('optional'))));
+    fold.addEventListener('input', paint);
+    return fold;
   }
   return { id: 'rechtliches', ic: '⚖️', title: T('Rechtliches'), sub: T('Widerruf, Pauschalreise, Regeln für die Pinnwand'),
     render: () => el('div', { class: 'vw-sec' },

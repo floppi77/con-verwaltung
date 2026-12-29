@@ -78,6 +78,7 @@ function find(msg, box) {
   return null;
 }
 function show(node, again) {
+  if (node.matches('[role=note]')) return; // dauerhafter Hinweis, keine Antwort auf den Klick // i18n-ok: Selektor
   const msg = (node.textContent || '').replace(/\s+/g, ' ').trim(), box = node.matches('.err') ? node : null;
   if (msg && seen(node) && atField(msg)) return tuck(box, msg); // steht schon am Feld
   if (!act || act.own || !msg || msg.length > 260 || !seen(node) || !ASKS.test(msg) || OTHER.test(msg)) return;

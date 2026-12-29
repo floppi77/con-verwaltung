@@ -236,7 +236,7 @@ export function aushang(w, o) {
     has('spiele') && has('flohmarkt') ? [tH('Spiele &amp; Flohmarkt'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen. Spiele <b>verkaufen</b> oder kaufen.')]
       : has('spiele') ? [tH('Mitgebrachte Spiele'), tH('Zeigen, welche Spiele du <b>mitbringst</b>; bei anderen <b>„Will ich spielen“</b> tippen.')]
         : has('flohmarkt') ? [tH('Flohmarkt'), tH('Spiele <b>verkaufen</b> oder kaufen. Der Verkäufer bekommt deine Nachricht.')] : null,
-    has('essen') ? [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Essensabfrage</b> beantworten, ändern unter <b>„Mein Essen“</b>. <b>Schwere Allergie?</b> Direkt mit der Orga absprechen.')]
+    has('essen') ? [tH('Infos &amp; Essen'), tH('<b>„Infos“</b>: Mitteilungen, Essenszeiten, Gerichte mit Allergenen. <b>Rückfragen zum Essen</b> beantworten, ändern unter <b>„Mein Essen“</b>. <b>Schwere Allergie?</b> Direkt mit der Orga absprechen.')]
       : [tH('Infos'), tH('<b>„Infos“</b>: Mitteilungen und Programm der Orga.')],
   ].filter(Boolean);
   // Zusätzliches, das nur erscheint, solange alles auf eine Seite passt (wichtigstes zuerst, siehe fuelleSeite)
@@ -325,8 +325,8 @@ export function orgaHinweise(w, o) {
     ]) +
     '<h3>' + T('Was die Verwaltung kann') + '</h3>' + table([
       [tH('Teilnehmende'), tH('<b>Anmeldungen</b> (Zusage und Warteliste vergeben die Admins; du trägst Zahlungen und Bemerkungen ein und schreibst Mails; 🌾 = Allergie), <b>Zimmerplan</b> (automatisch zuordnen), <b>Ankunft</b> (abhaken, mit Zimmer; wer fehlt, steht oben), <b>Export &amp; Druck</b> (CSV, Teilnehmerliste, Namensschilder), <b>Rundmail</b>.')],
-      [tH('Essen'), tH('<b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte), <b>Essensabfragen</b>, <b>Küche</b> (mit Allergien), <b>Kochen &amp; Einkaufen</b> und <b>Rezeptsammlung</b> (Selbstversorger).')],
-      [tH('Pinnwand'), tH('<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder beim Tisch-Eröffnen, Räume, Tischliste), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Push), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b>.')],
+      [tH('Essen'), tH('<b>Essensplan</b> (Mahlzeiten, Zeiten, Gerichte), <b>Küche</b> (mit Allergien), <b>Kochen &amp; Einkaufen</b> und <b>Rezeptsammlung</b> (Selbstversorger).')],
+      [tH('Pinnwand'), tH('<b>Spielräume &amp; Tische</b> („Tische eröffnen ab“, Mitspielen nur während der Con, Felder beim Tisch-Eröffnen, Räume, Tischliste), <b>Schnellauswahl</b> (Kneipenquiz, Clocktower, Fillergames, Werwölfe, eigene Spiele), <b>Personen &amp; PINs</b> (wer darf drauf, Person anlegen, Name, PIN, löschen), <b>Mitteilungen</b> (mit Rückfragen zum Essen und Push), Aushang &amp; Orga-Hinweise, <b>Spiele &amp; Flohmarkt</b>.')],
       [tH('Admin (nur Admins)'), tH('<b>Con und Anmeldung einrichten</b> (Zeitraum, Aussehen, Module, Texte, Zimmerarten, Preise), Zusagen, <b>Einladungen</b>, <b>Rechnungen</b>, <b>Orga-Links</b>, <b>Ausgaben</b> (mit Gewinn- und Verlustrechnung), <b>Daten nach der Con</b> (sensible Daten, Nachrichten, Anmelde- und Pinnwand-Daten; Reihenfolge frei), <b>Protokoll</b>, <b>Bug melden / Wunsch</b>. Für alle Cons auf der Startseite unter <b>Einstellungen</b>: Admin-Zugang, <b>Admins</b>, <b>Teilnehmer-Konten</b>, <b>Gewinn &amp; Verlust</b>, E-Mail-Versand.')],
     ]) +
     '<h3>' + T('Am Tisch (im Orga-Modus)') + '</h3>' + list([

@@ -74,7 +74,7 @@ it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) pl
   expect(cell(0, 'abend')).toMatchObject({ total: 1, vegan: 1 });                 // Anreise: Abendessen
   expect(cell(1, 'mittag')).toMatchObject({ total: 2, veg: 1, vegan: 1 });       // voller Tag + Tagesgast
   expect(cell(2, 'fruehstueck')).toMatchObject({ total: 1, vegan: 1 });          // Abreise: Frühstück
-  expect(cell(2, 'mittag')).toMatchObject({ total: 0 });                         // Mittag am Abreisetag nicht inklusive
+  expect(cell(2, 'mittag')).toMatchObject({ total: 1, vegan: 1 });               // volle Tage: Ute auch mittags am Abreisetag
   // Mittag am letzten Tag per Abfrage: Ute (verknüpft) und Tina; Frühstück-Abfrage von Ute zählt nicht doppelt
   const me = (await call(C + 'anmeldung/meine', undefined, { reg: ue.data.token })).data;
   const ute = (await call(C + 'anmeldung/pinnwand', { personId: me.persons[0].id, name: 'Ute Ü.', pin: '5927' }, { reg: ue.data.token })).data.token;
@@ -85,8 +85,8 @@ it('Küche: Essensplan, Zählung aus der Anmeldung (Tagesgast, Übernachtung) pl
   await call(C + 'meals/' + poll.id + '/answer', { slots: [sl('mittag'), sl('fruehstueck')], diet: 'vegan', note: '' }, { person: ute });
   await call(C + 'meals/' + poll.id + '/answer', { slots: [sl('mittag')], diet: 'normal', note: '' }, { person: tina });
   const k2 = (await call(C + 'orga/kueche', undefined, T)).data;
-  expect(k2.days[2].meals.find((x: any) => x.meal === 'mittag')).toMatchObject({ total: 2, vegan: 1, normal: 1, poll: 2 });
-  expect(k2.days[2].meals.find((x: any) => x.meal === 'fruehstueck')).toMatchObject({ total: 1, poll: 0 });
+  expect(k2.days[2].meals.find((x: any) => x.meal === 'mittag')).toMatchObject({ total: 2, vegan: 1, normal: 1, plus: 1 });
+  expect(k2.days[2].meals.find((x: any) => x.meal === 'fruehstueck')).toMatchObject({ total: 1, plus: 0 });
   // Plan zurücksetzen: alle Mahlzeiten wieder
   expect((await call(C + 'orga/meals', { essen: {}, plan: null }, T)).data.plan).toBeNull();
   expect((await call(C + 'orga/kueche', undefined, T)).data.planSet).toBe(false);

@@ -72,7 +72,7 @@ export async function overview(req: Request, env: Env, con: ConRow) {
     }
   }
 
-  if (mods.essen) out.polls = { active: (await one<{ n: number }>('SELECT COUNT(*) AS n FROM meal_polls WHERE con_id = ? AND active = 1'))?.n || 0 };
+  if (mods.essen && mods.pinnwand) out.polls = { active: (await one<{ n: number }>('SELECT COUNT(*) AS n FROM meal_polls WHERE con_id = ? AND active = 1 AND signup = 0'))?.n || 0 };
 
   if (mods.pinnwand && during) {
     const t = await one<{ tables: number; seats: number | null; players: number | null }>(`SELECT COUNT(*) AS tables, SUM(max_players) AS seats,

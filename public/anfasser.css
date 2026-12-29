@@ -1,0 +1,9 @@
+/* Anfasser unter größeren Textfeldern (anfasser.js) */
+textarea.has-anfasser{resize:none!important}
+.anfasser{display:flex;justify-content:center;align-items:center;align-self:stretch;flex:none;height:16px;margin:0;border-radius:8px;cursor:ns-resize;touch-action:none;user-select:none;-webkit-user-select:none}
+.anfasser::before{content:"";width:44px;height:6px;box-sizing:border-box;border-block:2px solid var(--muted);opacity:.6}
+.anfasser:hover::before,.anfasser.on::before,.anfasser:focus-visible::before{border-color:var(--mark);opacity:1}
+.anfasser:focus-visible{outline:3px solid color-mix(in srgb,var(--mark) 55%,transparent);outline-offset:-3px}
+textarea[hidden]+.anfasser,.hl-wrap[hidden]+.anfasser{display:none}
+@media (pointer:coarse){.anfasser{height:24px}}
+@media print{.anfasser{display:none}}

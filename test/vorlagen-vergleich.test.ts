@@ -68,7 +68,7 @@ describe('Vergleich als reine Funktion', () => {
     expect(only(s => { (s.settings.menu as any)['2026-03-21'].abend.normal = 'Soup'; (s.settings.mealPlan as any)['2026-03-22'] = []; s.polls[0].slots[0].deadline_ms = at('2026-03-19', '18:00'); }, 'Essen')).toEqual([
       { what: 'Essensplan, 3. Tag', a: 'Mittagessen', b: 'keine' },
       { what: 'Speiseplan, 2. Tag, Abendessen', a: 'Normal: Goulash', b: 'Normal: Soup' },
-      { what: 'Essensabfrage „Pizza“: Mahlzeiten', a: '2. Tag Abendessen, Schluss 1. Tag, 18:00 Uhr', b: '2. Tag Abendessen, Schluss 1 Tag vorher, 18:00 Uhr' }]);
+      { what: 'Rückfrage zum Essen „Pizza“: Mahlzeiten', a: '2. Tag Abendessen, Schluss 1. Tag, 18:00 Uhr', b: '2. Tag Abendessen, Schluss 1 Tag vorher, 18:00 Uhr' }]);
   });
   it('Räume & Tische: nur in A, nur in B, Hinweis; Reihenfolge zählt nicht', () => {
     expect(only(s => { s.rooms = [{ name: 'Attic', hint: '', sort: 0 }, { name: 'Hall', hint: 'quiet', sort: 1 }]; }, 'Räume & Tische')).toEqual([

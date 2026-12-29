@@ -2,7 +2,7 @@ import { expect, it } from 'vitest';
 import { C, DB, call, con, day } from './hilfen-anmeldung';
 
 /* „Volle Tage“: Wer an einem Tag da ist, zählt bei jeder Mahlzeit dieses Tages. Nur die Essensfrage der Anmeldung ändert das. */
-type Cell = { meal: string; offered: boolean; total: number; normal: number; veg: number; vegan: number; no: number; open: number; poll: number; special: string[] };
+type Cell = { meal: string; offered: boolean; total: number; normal: number; veg: number; vegan: number; no: number; open: number; reg: number; off: number; moved: number; plus: number; special: string[] };
 const D = [day(30), day(31), day(32)], M = ['fruehstueck', 'mittag', 'abend'];
 
 it('Küche zählt genau oder in vollen Tagen: An- und Abreisetag, Essensfrage, Pinnwand-Abfrage, Rechte, Küchen-Link', async () => {
@@ -29,6 +29,9 @@ it('Küche zählt genau oder in vollen Tagen: An- und Abreisetag, Essensfrage, P
   expect((await call(C + 'meals/' + poll.id + '/answer', { slots: [poll.slots[0].id], diet: 'veg', note: 'Sellerie' }, { person: paul })).status).toBe(200);
 
   const k = async () => (await call(C + 'orga/kueche', undefined, T)).data, sums = (x: { days: { meals: Cell[] }[] }) => x.days.map(d => d.meals.map(c => c.total));
+  // Standard ohne Einstellung: volle Tage; die alte Abfrage ohne Art zählt noch mit, weil niemand „Volle Tage“ von Hand gewählt hat
+  const standard = await k(); expect(standard.fullDays).toBe(true); expect(sums(standard)).toEqual([[3, 3, 3], [4, 4, 5], [3, 3, 0]]);
+  expect((await call(C + 'orga/kueche/zaehlung', { full: false }, T)).data.fullDays).toBe(false);
   const genau = await k();
   expect([genau.fullDays, genau.pollOnly]).toEqual([false, 0]);
   // Anreise ab Abendessen, Abreise bis Frühstück, dazu „Ja“-Antworten und die Pinnwand-Abfrage
@@ -45,9 +48,9 @@ it('Küche zählt genau oder in vollen Tagen: An- und Abreisetag, Essensfrage, P
   expect(voll.fullDays).toBe(true);
   // Jeden Tag gleich viele; am letzten Tag fehlt mittags nur, wer „Nein“ gesagt hat – und „Letzter“ kommt durch sein „Ja“ dazu
   expect(sums(voll)).toEqual([[3, 3, 3], [4, 4, 4], [3, 3, 0]]);
-  expect(cell(2, 'mittag')).toMatchObject({ total: 3, veg: 1, no: 1, open: 1, poll: 1 });
+  expect(cell(2, 'mittag')).toMatchObject({ total: 3, veg: 1, no: 1, open: 1, reg: 3, plus: 0 });
   expect(cell(2, 'fruehstueck')).toMatchObject({ total: 3, no: 0, open: 0 });
-  expect(cell(1, 'abend')).toMatchObject({ total: 4, veg: 1, vegan: 1, normal: 2, poll: 0 });
+  expect(cell(1, 'abend')).toMatchObject({ total: 4, veg: 1, vegan: 1, normal: 2, plus: 0 });
   for (const d of voll.days) for (const c of d.meals as Cell[]) expect(c.normal + c.veg + c.vegan).toBe(c.total);
   // Wer nur in der Pinnwand-Abfrage steht, wird genannt; seine Allergie verschwindet nie, als „vegetarisch“ zählt er nicht
   expect(voll.pollOnly).toBe(1); expect(voll.eaters).toBe(5);
@@ -68,7 +71,7 @@ it('Küche zählt genau oder in vollen Tagen: An- und Abreisetag, Essensfrage, P
   expect(sums(await k())[2]).toEqual([1, 3, 0]);
 
   // Protokoll, zurückstellen, ohne Essen in der Anmeldung nicht wählbar
-  expect((await DB().prepare("SELECT action FROM audit_log WHERE action LIKE 'Küche zählt%'").all()).results.map((r: { action: string }) => r.action)).toEqual(['Küche zählt in vollen Tagen']);
+  expect((await DB().prepare("SELECT action FROM audit_log WHERE action LIKE 'Küche zählt%'").all()).results.map((r: { action: string }) => r.action)).toEqual(['Küche zählt genau nach An- und Abreise', 'Küche zählt in vollen Tagen']);
   expect((await call(C + 'orga/kueche/zaehlung', { full: false }, T)).data.fullDays).toBe(false);
   expect(sums(await k()).slice(0, 2)).toEqual(sums(genau).slice(0, 2));
   const s = (await call(C + 'orga/anmeldung', undefined, T)).data.settings;

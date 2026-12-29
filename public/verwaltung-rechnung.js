@@ -66,8 +66,11 @@ export function rechnungSection(k) {
   }
 
   /* ----- Bausteine der Formulare ----- */
-  const sec = (title, ...kids) => el('section', { class: 'rf-sec' }, el('h4', { text: title }), ...kids);
-  const cols = (...kids) => el('div', { class: 'rf-cols' }, ...kids);
+  /** Abschnitt einer Karte: Kopfzeile mit Symbol, darunter die Felder. */
+  const sec = (icon, title, ...kids) => el('section', { class: 'rf-sec' }, el('h4', null, ico(icon), el('span', { text: title })), ...kids);
+  /** Felder nebeneinander: zwei, ab drei Feldern drei je Zeile. */
+  const cols = (...kids) => el('div', { class: 'rf-cols' + (kids.filter(Boolean).length > 2 ? ' rf-c3' : '') }, ...kids);
+  const wide = f => { f.classList.add('rf-w2'); return f; };
   const more = (key, ...texts) => el('details', { class: 'mini', open: moreTxt.has(key) ? true : null, ontoggle: e => { moreTxt[e.target.open ? 'add' : 'delete'](key); } }, el('summary', { text: T('Mehr dazu') }), ...texts.map(t => el('p', { class: 'help', text: t })));
   /** Feld mit ausführlicher Erklärung hinter „Mehr“. */
   const long = (key, label, inp, text, opt) => { const f = field(label, inp, null, opt); f.append(more(key, text)); return f; };
@@ -100,7 +103,7 @@ export function rechnungSection(k) {
     // Kontofelder nach dem Land; ohne gewähltes Land wie bisher alle
     const shows = x => !code() || [x, 'all'].includes(L().pay);
     const inp = (key, o = {}) => { const n = input(i[key], v => { i[key] = v; }, o); n.dataset.split = 'iss.' + key; return n; };
-    const row = (label, key, o = {}, hint) => field(label, inp(key, o), hint, o.opt ? T('freiwillig') : undefined);
+    const row = (label, key, o = {}, hint) => field(label, inp(key, o), hint, o.opt ? T('optional') : undefined);
     const save = el('button', { class: 'btn btn-primary', type: 'button', disabled: busy || !st.canEdit ? true : null, onclick: () => {
       run(async () => { await storeIssuer(); toast(T('Gespeichert.')); });
     } }, T('Aussteller speichern'));
@@ -108,22 +111,22 @@ export function rechnungSection(k) {
     const taxNoLabel = code() === 'US' ? T('Tax ID (EIN)') : T('Steuernummer');
     const body = [
       help(T('Wer die Rechnung ausstellt: Verein oder Firma. Gilt für alle Cons dieser Instanz und steht im Briefkopf und in der Fußzeile jeder Rechnung.')),
-      sec(T('Name und Anschrift'),
+      sec('haus', T('Name und Anschrift'),
         row(T('Name'), 'name', { max: 120, ph: T('z. B. Brettspielverein Beispiel e. V.') }),
         row(T('Anschrift'), 'address', { multi: true, rows: 3, max: 300, ph: T('Straße Nr.\nPLZ Ort\nLand') }),
         cols(row(T('E-Mail'), 'email', { max: 120, opt: true }), row(T('Telefon'), 'phone', { max: 40, opt: true }), row(T('Webseite'), 'website', { max: 120, opt: true }))),
-      sec(T('Steuernummern'), cols(
-        taxNoHint ? long('taxno', taxNoLabel, inp('taxNo', { max: 40 }), taxNoHint, T('freiwillig')) : row(taxNoLabel, 'taxNo', { max: 40, opt: true }),
+      sec('amt', T('Steuernummern'), cols(
+        taxNoHint ? long('taxno', taxNoLabel, inp('taxNo', { max: 40 }), taxNoHint, T('optional')) : row(taxNoLabel, 'taxNo', { max: 40, opt: true }),
         code() === 'US' && !i.vatId ? null : row({ AT: T('UID-Nummer'), CH: T('MWST-Nummer (UID)'), GB: T('VAT-Nummer') }[code()] || T('USt-IdNr. / VAT-Nr.'), 'vatId', { max: 30, opt: true }, { AT: T('Bei Rechnungen über 400 € mit Umsatzsteuer Pflicht.'), CH: T('Nur wer sie hat, darf Mehrwertsteuer auf der Rechnung ausweisen.'), GB: T('Nur wer sie hat, darf VAT auf der Rechnung ausweisen.') }[code()]))),
-      sec(T('Konto'),
-        cols(row(T('IBAN'), 'iban', { max: 40, opt: true }, code() === 'CH' ? null : T('Die Prüfziffer wird beim Speichern kontrolliert.')), row(T('BIC'), 'bic', { max: 15, opt: true }), row(T('Bank'), 'bank', { max: 80, opt: true }),
+      sec('geld', T('Konto'),
+        cols(wide(row(T('IBAN'), 'iban', { max: 40, opt: true }, code() === 'CH' ? null : T('Die Prüfziffer wird beim Speichern kontrolliert.'))), row(T('BIC'), 'bic', { max: 15, opt: true }), wide(row(T('Bank'), 'bank', { max: 80, opt: true })),
           shows('uk') || i.sortCode ? row(code() ? T('Sort Code') : T('Sort Code (Großbritannien)'), 'sortCode', { max: 10, opt: true, ph: '12-34-56' }) : null, shows('us') || i.routing ? row(code() ? T('Routingnummer (ABA)') : T('Routingnummer (USA, ABA)'), 'routing', { max: 12, opt: true }) : null, shows('uk') || shows('us') || i.accountNo ? row(code() ? T('Kontonummer') : T('Kontonummer (Großbritannien, USA)'), 'accountNo', { max: 24, opt: true }) : null),
         code() === 'CH' ? more('iban', T('Mit Schweizer IBAN und vollständiger Anschrift bekommt jede Rechnung in Franken automatisch einen Zahlteil mit QR-Code.')) : null),
-      sec(T('Fußzeile und Nummern'),
+      sec('text', T('Fußzeile und Nummern'),
         row(T('Zeile in der Fußzeile'), 'footer', { max: 160, opt: true }, T('z. B. Vorstand, Registergericht, Vereinsregisternummer, Geschäftsführer. Bei Vereinen und Firmen oft Pflicht.')),
         long('prefix', T('Vorsilbe der Rechnungsnummer'), inp('numberPrefix', { max: 20 }), T('Mit {JJJJ} für das Jahr; danach folgt eine laufende vierstellige Nummer, z. B. RE-2027-0001. Die Nummern sind fortlaufend und ändern sich nie.'))),
       el('div', { class: 'actions' }, save), st.canEdit ? null : help(T('Nur ein Admin ändert diese Angaben.')),
-      st.fingerprint ? sec(T('Digitale Signatur'),
+      st.fingerprint ? sec('schild', T('Digitale Signatur'),
         more('sig', T('Ist der Signaturschlüssel verfügbar, signiert die App die Rechnung digital. Ändert jemand unterwegs etwas daran (etwa die Kontoverbindung), zeigt das PDF-Programm die Signatur als ungültig. Das Zertifikat ist selbst ausgestellt, das Programm nennt den Aussteller deshalb „unbekannt“. Veröffentliche den Fingerabdruck unten z. B. auf eurer Webseite, dann können Empfänger ihn beim Prüfen vergleichen.')),
         el('p', { class: 'mono', text: st.fingerprint, translate: 'no' })) : null];
     return watch(foldCard('inv-issuer', el('h3', { text: T('Rechnungsaussteller') }), st.ready ? st.issuer.name : T('noch nicht eingetragen'), { id: 'inv-issuer', cls: 'rf', open: !st.ready }, ...body), 'issuer');
@@ -144,7 +147,7 @@ export function rechnungSection(k) {
   async function storeCfg() {
     const { body, problems } = cfgBody();
     if (problems.length) { fail('cfg', problems); throw new Error(problems[0][1]); }
-    const r = await api('orga/rechnungen/einstellungen', body); st.cfg = r.cfg; cfgDraft = null; marks.cfg = null; variant = r.cfg.variant; st.margin = null;
+    const r = await api('orga/rechnungen/einstellungen', body); st.cfg = r.cfg; k.taxSaved?.(r.cfg); cfgDraft = null; marks.cfg = null; variant = r.cfg.variant; st.margin = null;
   }
   const cfgForm = {
     label: T('Rechnungseinstellungen'), dirty: () => !!cfgDraft && flat(cfgDraft) !== cfgBase,
@@ -182,11 +185,11 @@ export function rechnungSection(k) {
     } }, T('Einstellungen speichern'));
     const vatSec = st.salesTax ? [help(tf('Sales Tax ({*}) steht unter „Verpflegung & Preise“ und kommt schon bei der Anmeldung dazu. Die Rechnung übernimmt sie.', rateText(st.salesTax, en()))), field(T('USA · Steuergebiet'), input(c.jurisdiction, v => { c.jurisdiction = v; }, { max: 90 }))] :
       c.taxMode === 'rate' ? [
-        cols(long('rate', T('Steuersatz in %'), taxRate, T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.')),
-          field(T('Tagesgäste in %'), input(c.dayRate, v => { c.dayRate = v; box?.draw(); })),
-          field(T('Übernachtungsgäste in %'), input(c.nightRate, v => { c.nightRate = v; box?.draw(); }))),
-        marginLand(code()) && prices.night.length ? more('margin', T('Kaufst du Unterkunft oder Essen ein und verkaufst sie im eigenen Namen weiter? Dann gilt womöglich „Nur die Marge“, siehe Auswahl oben. Bitte vorher steuerlich klären.')) : null,
-        help(T('Leer übernimmt den allgemeinen Satz. Legst du bei einer Anmeldung einen eigenen Gesamtbetrag fest, gilt ohne Aufteilung der allgemeine Satz.')), box.node,
+        cols(field(T('Steuersatz in %'), taxRate),
+          prices.night.length || c.nightRate ? field(T('Übernachtungsgäste in %'), input(c.nightRate, v => { c.nightRate = v; box?.draw(); }, { ph: T('allgemeiner Satz') })) : null,
+          prices.day.length || c.dayRate ? field(T('Tagesgäste in %'), input(c.dayRate, v => { c.dayRate = v; box?.draw(); }, { ph: T('allgemeiner Satz') })) : null),
+        more('rate', T('Die Preise der Con gelten als Bruttopreise; die Rechnung weist die enthaltene Steuer aus.'), T('Leer übernimmt den allgemeinen Satz. Legst du bei einer Anmeldung einen eigenen Gesamtbetrag fest, gilt ohne Aufteilung der allgemeine Satz.'),
+          ...(marginLand(code()) && prices.night.length ? [T('Kaufst du Unterkunft oder Essen ein und verkaufst sie im eigenen Namen weiter? Dann gilt womöglich „Nur die Marge“, siehe Auswahl oben. Bitte vorher steuerlich klären.')] : [])), box.node,
         !code() || code() === 'US' ? field(T('USA · Steuergebiet'), input(c.jurisdiction, v => { c.jurisdiction = v; }, { max: 90 })) : null,
         code() && code() !== 'GB' ? null : el('details', { open: c.variant === 'en-GB' && window.CV.currency !== 'GBP' ? true : null },
           el('summary', null, T('UK · VAT in GBP')),
@@ -199,16 +202,16 @@ export function rechnungSection(k) {
     const note = el('div', { class: 'note', id: 'inv-note' }, T('Hinweis: Das ist keine Steuerberatung. Bitte prüfe die Angaben (Steuerart, Hinweistexte, Pflichtangaben) selbst oder mit deiner Steuerberatung.'),
       more('erechnung', !code() || code() === 'DE' ? T('Rechnungen zwischen Unternehmen im Inland müssen in Deutschland je nach Umsatz ab 2027 bzw. 2028 als E-Rechnung (strukturierte Daten, nicht nur PDF) gestellt werden; Rechnungen an Privatpersonen, Kleinbeträge bis 250 € und Kleinunternehmer sind nach unserem Stand ausgenommen. Dieses Modul erzeugt PDF-Rechnungen, keine E-Rechnungen.') : T('Dieses Modul erzeugt PDF-Rechnungen, keine elektronischen Rechnungen in strukturierter Form.')));
     return watch(foldCard('inv-cfg', el('h3', { text: T('Einstellungen für diese Con') }), [(VARIANTS.find(v => v[0] === st.cfg.variant) || ['', ''])[1], st.cfg.taxMode === 'rate' ? (code() === 'US' ? 'Sales Tax ' /* i18n-ok: Eigenname */ + rateText(st.cfg.taxRate, en()) : T('Mit Umsatzsteuer')) : st.cfg.taxMode === 'margin' ? T('Nur die Marge wird versteuert') : code() && !['DE', 'AT'].includes(code()) ? T('Ohne Steuer') : T('Ohne Umsatzsteuer')].join(' · '), { id: 'inv-cfg', cls: 'rf', open: false },
-      sec(T('Aussehen und Sprache'),
+      sec('palette', T('Aussehen und Sprache'),
         long('variant', T('Ausführung'), select(VARIANTS, c.variant, v => { c.variant = v; }), T('Die Ausführung bestimmt Sprache, Datums- und Zahlenschreibweise, das Papierformat (USA: Letter) und die Begriffe (VAT/Tax). Die Ausführung kannst du je Rechnung ändern. Die Währung gilt für die gesamte Instanz.'))),
-      sec(T('Steuer'),
+      sec('amt', T('Steuer'),
         st.salesTax ? null : field(code() ? T(L().tax.name) : T('Umsatzsteuer'), taxSel, code() && c.taxMode === 'rate' ? tf('Übliche Sätze: {*}. Welcher gilt, bitte steuerlich klären.', T(L().tax.rates)) : undefined),
         ...vatSec),
-      sec(T('Zahlungsfrist und Texte'),
+      sec('text', T('Zahlungsfrist und Texte'),
         cols(field(T('Zahlungsfrist in Tagen'), due)),
         field(T('Text vor den Positionen'), input(c.intro, v => { c.intro = v; }, { multi: true, rows: 2, max: 600, ph: st.defaults.intro[c.variant] }), null, T('leer = Standardtext')),
-        field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('freiwillig'))),
-      sec(T('Automatik'),
+        field(T('Text am Ende'), input(c.outro, v => { c.outro = v; }, { multi: true, rows: 2, max: 600 }), null, T('optional'))),
+      sec('blitz', T('Automatik'),
         field(T('Rechnung automatisch erstellen und mailen'), select([['off', T('Nicht automatisch: Ich erstelle sie von Hand')], ['confirm', T('Bei Zusage des Platzes')], ['paid', T('Bei Zahlungseingang')]], c.auto, v => { c.auto = v; drawAuto(); })),
         autoText, autoNeed),
       el('div', { class: 'actions' }, save, st.canEdit ? el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-sample', onclick: sample }, T('Beispielrechnung ansehen')) : null),
@@ -287,7 +290,7 @@ export function rechnungSection(k) {
       boxes.push(box);
       return el('li', null, el('label', { class: c.billing ? '' : 'off' }, box,
         el('span', { class: 'rf-who' }, el('b', { text: c.ref + ' · ' + (c.name || c.email), translate: 'no' }),
-          el('small', { text: c.billing ? T('mit Rechnungsadresse') : T('Ohne Rechnungsadresse. Bitte einzeln erstellen und die Anschrift eintragen.') }),
+          el('small', { text: c.billing ? T('mit Rechnungsadresse') : T('Ohne Rechnungsadresse. Trage sie unter Teilnehmende › Anmeldungen ein oder erstelle die Rechnung einzeln.') }),
           c.partial > 0 && c.partial < c.amount ? el('small', { text: T('Teilzahlung: Es entsteht eine normale Rechnung über den ganzen Betrag.') }) : null),
         el('b', { class: 'rf-amount', text: money(totalOf(c), st.cfg.variant) })));
     });
@@ -337,10 +340,10 @@ export function rechnungSection(k) {
       prior ? help(T('Schlussrechnung') + ' · ' + prior.number + ' · −' + money(prior.total, variant)) :
         chosen.partial > 0 && chosen.partial < chosen.amount ? field(T('Rechnungsart'), select([['regular', T('Rechnung')], ['advance', T('Anzahlungsrechnung') + ' · ' + money(chosen.partial, variant)]], extra.advance ? 'advance' : 'regular', v => { extra.advance = v === 'advance'; })) : null,
       field(T('Name des Empfängers'), input(rec.name, v => { rec.name = v; }, { max: 120 })),
-      field(T('Firma / Verein'), input(rec.company, v => { rec.company = v; }, { max: 120 }), null, T('freiwillig')),
+      field(T('Firma / Verein'), input(rec.company, v => { rec.company = v; }, { max: 120 }), null, T('optional')),
       field(T('Anschrift des Empfängers'), input(rec.address, v => { rec.address = v; }, { multi: true, rows: 3, max: 300, ph: T('Straße Nr.\nPLZ Ort\nLand') })),
-      field(T('USt-IdNr. des Empfängers'), input(rec.vatId, v => { rec.vatId = v; }, { max: 30 }), null, T('freiwillig')),
-      field(T('Referenz des Empfängers (z. B. Bestellnummer)'), input(rec.reference, v => { rec.reference = v; }, { max: 60 }), null, T('freiwillig')),
+      field(T('USt-IdNr. des Empfängers'), input(rec.vatId, v => { rec.vatId = v; }, { max: 30 }), null, T('optional')),
+      field(T('Referenz des Empfängers (z. B. Bestellnummer)'), input(rec.reference, v => { rec.reference = v; }, { max: 60 }), null, T('optional')),
       field(T('Ausführung'), select(VARIANTS, variant, v => { variant = v; showWarn(); })), vw,
       el('details', { open: items.length || extra.periodFrom || extra.periodTo || extra.taxPoint ? true : null }, el('summary', null, T('Leistungszeitraum und Positionen anpassen')),
         help(T('Leere Datumsfelder übernehmen die Buchungsdaten. Eigene Positionen ersetzen die automatische Berechnung und müssen den Gesamtpreis ergeben.')),

@@ -155,7 +155,7 @@ const QUESTIONS = [
     extras: [[['raeume'], 'Räume und Tischnummern, Tischaufsteller mit QR-Code'], [['spiele', 'wunschspiele'], 'Mitgebrachte Spiele und Wunschspiele'], [['flohmarkt'], 'Flohmarkt'], [['programm', 'meinplan'], 'Programm (Begrüßung, Turniere …) und „Mein Plan“']] },
   { ids: ['anmeldung'], ic: '📝', title: 'Anmeldung', desc: 'Anmeldeformular mit Plätzen, Warteliste, Preisen und Zahlung; Teilnehmerliste und Namensschilder.',
     extras: [[['zahlung'], 'Kostenpflichtig: Preise, Tarife und Zahlung'], [['zimmer'], 'Wir bieten Zimmer an (sonst kümmert sich jeder selbst um die Übernachtung)']] },
-  { ids: ['essen'], ic: '🍽️', title: 'Essen', desc: 'Essensplan, Essensabfragen und eine Übersicht für die Küche mit Allergien.',
+  { ids: ['essen'], ic: '🍽️', title: 'Essen', desc: 'Essensplan, Rückfragen zum Essen und eine Übersicht für die Küche mit Allergien.',
     extras: [[['selbstversorger', 'rezepte'], 'Selbstversorger: Kochen, Einkaufen, Rezepte']] },
 ];
 /** Wirksame Module wie auf dem Server: an, wenn selbst an und alles an, was es braucht. */
@@ -299,7 +299,7 @@ export function newConWizard(k) {
         p.changes.length ? el('ul', { class: 'tpl-list' }, p.changes.map(c => el('li', null, el('span', { text: c.what }), c.name ? ' „' + c.name + '“' : '', ': ',
           el('s', { text: k.stampTxt(c.from) }), ' → ', el('b', { text: k.stampTxt(c.to) })))) : el('p', { class: 'help', text: 'Die Vorlage hat keine Termine.' }),
         p.dropped.length ? el('p', { class: 'tpl-warn', role: 'note', text: 'Diese Tage liegen außerhalb der neuen Con und fallen weg: ' + p.dropped.map(k.stampTxt).join(', ') }) : null,
-        el('p', { class: 'help', text: 'Die Anmeldung bleibt zu, Essensabfragen auf der Pinnwand kommen ausgeschaltet.' })) : null;
+        el('p', { class: 'help', text: 'Die Anmeldung bleibt zu, Rückfragen zum Essen kommen ausgeschaltet.' })) : null;
       if (p && p.dropped.length) previewBox.open = true;
       const go = btn('Con anlegen', 'btn-primary', async e => { e.target.disabled = true; await create(true); e.target.disabled = !ok; });
       go.disabled = !ok;

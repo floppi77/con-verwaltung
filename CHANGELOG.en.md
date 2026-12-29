@@ -2,6 +2,32 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.3 – 29 December 2026
+
+### New
+
+- Questions about meals are now under Board › Announcements. You choose what the answer means for the kitchen: “Who is eating?”, “Something else instead” or “In addition”.
+- “Ask about individual meals” under “Meals & prices”: The registration asks yes or no for single meals. This replaces the previous meal question.
+- The kitchen now counts in full days everywhere, matching “My plan”. You can set “Exactly by arrival and departure” under Food › Kitchen.
+- “Prices” now says whether and where to split them by service and tax rate, matching your legal form and tax.
+- The invoice settings are clearly divided into sections. When splitting prices, each service has its own line and colour.
+- When splitting prices, up to five other services per night or day are possible. The amount left over from the price is shown.
+- Admins can add, change and remove the billing address of a registration.
+- The kitchen sees below each number how it comes about. Pizza, barbecue and the like have a line of their own, also in print and in the kitchen link.
+- If you move the dates of the con, the app asks whether tables, programme and meals should move along, be deleted or stay.
+- Rooms and game tables can be deleted together with their games.
+- Large text fields have a handle to make them bigger, also on phones.
+- “Package holiday” and “Invitation text” can be collapsed. If something is still open, the collapsed card says so.
+
+### Fixed
+
+- People who chose pizza instead of dinner were still counted for dinner.
+- A “no” on the board did not take anyone off the kitchen's numbers.
+- “My plan” only shows meals for which the kitchen is counting on you.
+- A note about an undeliverable email sometimes appeared as an error on an unrelated field.
+
+<br>
+
 ## 0.97.2 – 28 December 2026
 
 ### New

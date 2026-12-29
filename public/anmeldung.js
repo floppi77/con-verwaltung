@@ -758,21 +758,20 @@ function personEl(p, i) {
 /** Selbstversorger: Art der Mahlzeit (kochen/bestellen/selbst) und Hinweis laut Essensplan. */
 const cookMode = sl => !F.cooking || !['fruehstueck', 'mittag', 'abend'].includes(sl.meal) ? null : ((F.cooking.modes || {})[sl.day] || {})[sl.meal] || 'kochen';
 const cookNote = sl => ((F.cooking && F.cooking.notes || {})[sl.day] || {})[sl.meal] || '';
-/** Essensfrage bei der Anmeldung: je passender Mahlzeit ja/nein (Pflicht); nach dem Stichtag nur noch anzeigen. */
+/** Zusätzlich abgefragte Mahlzeiten: je Mahlzeit an den Tagen der Person ja/nein (Pflicht); nach dem Stichtag nur noch anzeigen. */
 function mealQuestionsEl(p, i, rerender) {
   const qs = F.mealQuestions || [];
   if (!qs.length) return null;
   const days = p.days || daysFor(p.stay), here = new Set(p.stay === 'night' ? [...days, ...days.map(plus1)] : days);
-  const rows = qs.flatMap(q => q.slots.filter(sl => here.has(sl.day)).map(sl => [q, sl]));
-  if (!rows.length) return null;
+  const asked = qs.map(q => [q, q.slots.filter(sl => here.has(sl.day))]).filter(([, l]) => l.length);
+  if (!asked.length) return null;
   p.mealAnswers = p.mealAnswers || {};
   const DT = d => new Date(d + 'T12:00:00Z').toLocaleDateString((window.CV?.locale || 'de-DE'), { weekday: 'long', day: 'numeric', month: 'numeric', timeZone: 'UTC' });
   const MEALN = { ganztag: 'Essen (ganzer Tag)', fruehstueck: 'Frühstück', mittag: 'Mittagessen', abend: 'Abendessen' };
-  return rows.map(([q, sl]) => {
+  const row = (q, sl) => {
     const open = !!q.editUntilMs && Date.now() < q.editUntilMs, saved = p.savedAnswers && sl.id in p.savedAnswers;
-    const head = el('span', { class: 'lbl' }, MEALN[sl.meal] + ' am ' + DT(sl.day) + ': isst ' + (i ? (p.firstName || 'diese Person') : 'du') + ' mit?');
-    const hint = el('p', { class: 'help' }, q.note ? [el('span', { text: q.note }), ' '] : null, el('span', { text: q.editUntilMs ? 'Ändern kannst du das bis ' + q.editUntilText + ' unter „Meine Anmeldung“.' : 'Ändern danach nur über die Orga.' }));
-    if (editing && saved && !open) return el('div', { class: 'f' }, head, el('p', { style: 'margin:0', text: (p.savedAnswers[sl.id] ? 'Ja' : 'Nein') + (p.cookOffers && sl.id in p.cookOffers ? ' · ' + (cookMode(sl) === 'bestellen' ? 'bestellt: ' : 'kocht mit: ') + (p.cookOffers[sl.id] || '–') : '') }), el('p', { class: 'help', text: 'Ändern nur noch über die Orga.' }));
+    const name = MEALN[sl.meal] + ' am ' + DT(sl.day), head = el('span', { class: 'mq-t', text: name });
+    if (editing && saved && !open) return el('div', { class: 'mq' }, head, el('span', { text: (p.savedAnswers[sl.id] ? 'Ja' : 'Nein') + (p.cookOffers && sl.id in p.cookOffers ? ' · ' + (cookMode(sl) === 'bestellen' ? 'bestellt: ' : 'kocht mit: ') + (p.cookOffers[sl.id] || '–') : '') }));
     // Selbstversorger: bei „ja“ gleich „Ich koche mit – was?“ bzw. „Ich bestelle mit – was?“ (freiwillig)
     const mode = cookMode(sl);
     p.cookOffers = p.cookOffers || {};
@@ -783,11 +782,16 @@ function mealQuestionsEl(p, i, rerender) {
       : el('div', { class: 'f' }, el('span', { class: 'lbl' }, '📦 Ich bestelle mit: Was?', el('span', { class: 'opt', text: ' (optional)' })),
         inp(() => p.cookOffers[sl.id] || '', v => { p.cookOffers[sl.id] = v.trim() ? v : null; }, { max: 120, ph: 'z. B. Pizza Salami (leer = nichts)' }),
         cookNote(sl) ? el('p', { class: 'help', text: cookNote(sl) }) : null)) : null;
-    return el('div', { class: 'f' }, head,
-      el('div', { class: 'seg', role: 'radiogroup', 'aria-label': q.title }, [[true, 'Ja, ich esse mit'], [false, 'Nein']].map(([v, t]) =>
-        el('label', null, el('input', { type: 'radio', name: 'mq' + i + sl.id, checked: p.mealAnswers[sl.id] === v, onchange: () => { p.mealAnswers[sl.id] = v; if (!v && p.cookOffers) p.cookOffers[sl.id] = null; if (mode === 'kochen' || mode === 'bestellen') rerender(); } }), i && v ? 'Ja, isst mit' : t))),
-      hint, extra);
-  });
+    return el('div', { class: 'f mq' }, head,
+      el('div', { class: 'seg', role: 'radiogroup', 'aria-label': name }, [[true, 'Ja'], [false, 'Nein']].map(([v, t]) =>
+        el('label', null, el('input', { type: 'radio', name: 'mq' + i + sl.id, checked: p.mealAnswers[sl.id] === v, onchange: () => { p.mealAnswers[sl.id] = v; if (!v && p.cookOffers) p.cookOffers[sl.id] = null; if (mode === 'kochen' || mode === 'bestellen') rerender(); } }), t))),
+      extra);
+  };
+  const r = rule(p.stay), eats = r === 'required' || (r === 'optional' && p.meals);
+  return el('div', { class: 'mqs' }, el('span', { class: 'lbl', text: i ? 'Isst ' + (p.firstName || 'diese Person') + ' bei diesen Mahlzeiten mit?' : 'Isst du bei diesen Mahlzeiten mit?' }),
+    eats && F.meals.fullDays ? el('p', { class: 'help', text: i ? 'Alle anderen Mahlzeiten sind eingeplant, dazu ist keine Angabe nötig.' : 'Bei allen anderen Mahlzeiten rechnet die Küche mit dir, dazu musst du nichts angeben.' }) : null,
+    asked.map(([q, l]) => [q.note ? el('p', { class: 'help', text: q.note }) : null, l.map(sl => row(q, sl)),
+      el('p', { class: 'help', text: q.editUntilMs && Date.now() < q.editUntilMs ? 'Ändern kannst du das bis ' + q.editUntilText + ' unter „Meine Anmeldung“.' : editing ? 'Ändern nur noch über die Orga.' : 'Ändern danach nur über die Orga.' })]));
 }
 /** Tarif/Ermäßigung (nur wenn die Orga welche anlegt): Normalpreis oder genau ein Tarif. */
 function tariffEl(p, i) {

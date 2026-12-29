@@ -16,8 +16,10 @@ export const rateText = (rate, en = false) => en ? rate + '%' : String(rate).rep
 /* ---------- Ein Preis, mehrere Leistungen: Anteile mit eigenem Steuersatz (Rechnung und Gewinnrechnung) ---------- */
 /** Anteil in Hundertstel Prozent (3000 = 30 %) von einem Betrag in Cent, kaufmännisch gerundet. */
 const part = (cents, p) => Math.floor((cents * p + 5000) / 10000);
-const KEYS = ['meals', 'program', 'other'];
-export const splitHas = p => !!p && KEYS.some(k => p[k]?.amount > 0);
+/** So viele weitere Leistungen je Nacht oder Tag. Die erste steht in „other“, alle übrigen der Reihe nach in „more“. */
+export const MAX_OTHERS = 5;
+export const othersOf = p => p ? [p.other, ...(Array.isArray(p.more) ? p.more : [])].filter(x => x?.amount > 0) : [];
+export const splitHas = p => !!p && (p.meals?.amount > 0 || p.program?.amount > 0 || othersOf(p).length > 0);
 /** Ist für Nächte oder Tage eine Aufteilung eingetragen? */
 export const splitOn = split => !!split && (splitHas(split.night) || splitHas(split.day));
 /**
@@ -27,10 +29,10 @@ export const splitOn = split => !!split && (splitHas(split.night) || splitHas(sp
 export function servicesOf(price, p, fed, mainRate) {
   let rest = Math.max(0, price); const out = [];
   const take = x => { const c = x?.amount > 0 ? Math.min(rest, x.kind === 'percent' ? part(price, x.amount) : x.amount) : 0; rest -= c; return c; };
-  const add = (key, cents, rate, name) => { if (cents > 0) out.push({ key, cents, rate, ...(name ? { name } : {}) }); };
+  const add = (key, cents, rate, name, n) => { if (cents > 0) out.push({ key, cents, rate, ...(name ? { name } : {}), ...(n ? { n } : {}) }); }; // n: zweite, dritte … weitere Leistung (für die Farbe)
   // Getränke: Anteil an der Verpflegung in Hundertstel Prozent; mit drinksKind 'fixed' ein Betrag in Cent je Nacht/Tag, höchstens der Anteil der Verpflegung
   if (fed) { const m = take(p?.meals), g = p?.meals?.drinks || 0, d = p?.meals?.drinksKind === 'fixed' ? Math.min(m, Math.max(0, g)) : part(m, g); add(d ? 'food' : 'meals', m - d, p?.meals?.rate); add('drinks', d, p?.meals?.drinksRate); }
-  add('program', take(p?.program), p?.program?.rate); add('other', take(p?.other), p?.other?.rate, p?.other?.name);
+  add('program', take(p?.program), p?.program?.rate); othersOf(p).forEach((x, i) => add('other', take(x), x.rate, x.name, i));
   return rest > 0 ? [{ key: 'main', cents: rest, rate: mainRate }, ...out] : out;
 }
 /** Betrag im Verhältnis der Gewichte verteilen: ganze Cent, Summe stimmt genau. Ist er höchstens so groß wie alle Gewichte zusammen, bekommt keins mehr als sein Gewicht. */

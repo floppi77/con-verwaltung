@@ -8,7 +8,8 @@ import { mealPlanOf } from '../essen/plan';
 import { line } from '../../rules';
 import { datePlus, zonedMs } from '../../tz';
 import { icsDate, icsFold, icsText } from './extras';
-import { presentDays } from '../essen/meals';
+import { mealsOfStay } from '../essen/zaehlung';
+import { boardAnswers, verdicts } from '../essen/antworten';
 import { loadRegSettings, mealRule } from '../anmeldung/registration';
 import { REVOKED } from '../konten/accounts';
 import { defaultLang } from '../../i18n/i18n';
@@ -114,43 +115,53 @@ export async function planOf(env: Env, con: ConRow, personId: string): Promise<P
   if (mods.essen) {
     const st = settingsOf(con) as unknown as { essen?: Record<string, Record<string, string>>; mealTimeMode?: string }, plan = mealPlanOf(con), timeMode = mealTimeMode(st);
     const want = new Set<string>(); // "<Tag>|<Mahlzeit>"
-    const { results: chosen } = await env.DB.prepare(`SELECT s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls m ON m.id = s.poll_id
-       WHERE m.con_id = ? AND m.active = 1 AND c.person_id = ?`).bind(con.id, personId).all<{ day: string; meal: string }>();
+    const answers = await boardAnswers(env, con, personId), later = new Map<string, number>(); // later: wann die Anmeldung zu dieser Mahlzeit zuletzt beantwortet wurde
     // Anmeldung: Fragen bei der Anmeldung (Ja je Mahlzeit) bzw. „mit Essen“ an den Tagen, an denen die Person da ist
-    const reg = await env.DB.prepare(`SELECT p.stay, p.days, p.meals, p.meal_answers FROM registrants p JOIN registrations g ON g.id = p.registration_id
-       WHERE p.person_id = ? AND p.con_id = ? AND g.status = 'confirmed'`).bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string; meals: number; meal_answers: string }>();
+    const reg = await env.DB.prepare(`SELECT p.stay, p.days, p.meals, p.meal_answers, p.meal_answers_at FROM registrants p JOIN registrations g ON g.id = p.registration_id
+       WHERE p.person_id = ? AND p.con_id = ? AND g.status = 'confirmed'`).bind(personId, con.id).first<{ stay: 'day' | 'night'; days: string; meals: number; meal_answers: string; meal_answers_at: string }>();
     if (reg) {
-      let answers: Record<string, boolean> = {};
-      try { answers = JSON.parse(reg.meal_answers || '{}'); } catch { /* leer */ }
+      let said: Record<string, boolean> = {}, saidAt: Record<string, number> = {};
+      try { said = JSON.parse(reg.meal_answers || '{}'); saidAt = JSON.parse(reg.meal_answers_at || '{}'); } catch { /* leer */ }
       // „mit Essen“ an den Tagen, an denen die Person da ist (je nach Regel der Anmeldung)
       if (mods.anmeldung) {
         const rule = mealRule(await loadRegSettings(env, con), reg.stay);
         if (rule === 'required' || (rule === 'optional' && reg.meals)) {
           let days: string[] = [];
           try { days = JSON.parse(reg.days || '[]'); } catch { /* leer */ }
-          for (const d of presentDays({ stay: reg.stay, days })) for (const k of Object.keys(MEAL_LABEL)) want.add(d + '|' + k);
+          for (const [d, k] of mealsOfStay(con, { stay: reg.stay, days }, () => true)) want.add(d + '|' + k);
         }
       }
       // Fragen bei der Anmeldung (z. B. „Mittagessen am Abreisetag?“) ergänzen das: Ja nimmt die Mahlzeit dazu, Nein nimmt sie heraus
-      if (Object.keys(answers).length) {
+      if (Object.keys(said).length) {
         const { results } = await env.DB.prepare(`SELECT s.id, s.day, s.meal FROM meal_slots s JOIN meal_polls m ON m.id = s.poll_id WHERE m.con_id = ? AND m.signup = 1 AND m.active = 1`).bind(con.id).all<{ id: string; day: string; meal: string }>();
         for (const s of results) {
           const keys = s.meal === 'ganztag' ? Object.keys(MEAL_LABEL).map(k => s.day + '|' + k) : [s.day + '|' + s.meal];
-          if (answers[s.id] === true) want.add(s.day + '|' + s.meal);
-          else if (answers[s.id] === false) keys.forEach(k => want.delete(k));
+          if (s.id in said) keys.forEach(k => later.set(k, Math.max(later.get(k) || 0, saidAt[s.id] || 0)));
+          if (said[s.id] === true) keys.forEach(k => want.add(k));
+          else if (said[s.id] === false) keys.forEach(k => want.delete(k));
         }
       }
     }
-    chosen.forEach(c => want.add(c.day + '|' + c.meal)); // Essensabfragen auf der Pinnwand zuletzt: die eigene Auswahl dort gilt
+    // Rückfragen auf der Pinnwand: Die neueste Antwort gilt. „Stattdessen“ ersetzt die Mahlzeit, „zusätzlich“ kommt daneben
+    const mealsOf = (x: { day: string; meal: string }) => x.meal === 'ganztag' ? (plan[x.day] || []) : [x.meal], own = new Map<string, string>();
+    for (const [key, v] of verdicts(answers, mealsOf).get(personId) || []) {
+      if ((later.get(key) || 0) > v.a.at) continue;
+      if (v.how === 'out') want.delete(key); else want.add(key);
+      if (v.how === 'instead') own.set(key, v.a.title);
+    }
     for (const key of want) {
       const [date, meal] = key.split('|');
       const meals = meal === 'ganztag' ? Object.keys(MEAL_LABEL) : [meal];
       for (const k of meals) {
-        if (!MEAL_LABEL[k] || !(plan[date] || []).includes(k)) continue;
+        if (!MEAL_LABEL[k] || !(own.has(key) || (plan[date] || []).includes(k))) continue;
         const span = mealSpan(date, (st.essen?.[date] || {})[k] || '', tz, timeMode);
         if (!span || items.some(i => i.uid === 'm-' + date + '-' + k)) continue;
-        items.push({ uid: 'm-' + date + '-' + k, kind: 'meal', title: MEAL_LABEL[k], startMs: span.s, endMs: span.e, room: '', note: '', ...(span.point ? { point: true } : {}) });
+        items.push({ uid: 'm-' + date + '-' + k, kind: 'meal', title: own.get(key) || MEAL_LABEL[k], startMs: span.s, endMs: span.e, room: '', note: '', ...(span.point ? { point: true } : {}) });
       }
+    }
+    for (const a of answers) if (a.kind === 'extra' && a.yes) {
+      const k = a.meal === 'ganztag' ? '' : a.meal, span = k ? mealSpan(a.day, (st.essen?.[a.day] || {})[k] || '', tz, timeMode) : null;
+      if (span) items.push({ uid: 'e-' + a.slot_id, kind: 'meal', title: a.title, startMs: span.s, endMs: span.e, room: '', note: '', ...(span.point ? { point: true } : {}) });
     }
   }
   for (const p of await programmeOf(env, con)) items.push({ uid: 'p-' + p.id, kind: 'programm', title: p.title, startMs: p.startMs, endMs: p.endMs, room: p.room, note: p.note, ...(p.point ? { point: true } : {}) });

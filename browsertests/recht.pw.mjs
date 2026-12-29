@@ -85,7 +85,7 @@ for (const [land, exempt] of [['DE', ['occasional', 'nonprofit', 'closed']], ['A
   const slug = await eigene();
   const p = await open('admin', '/logo.svg');
   await p.route('**/api/sprache.js*', async r => { const a = await r.fetch(); await r.fulfill({ response: a, body: (await a.text()).replace(/CV_LAND="[A-Z]{2}"/, 'CV_LAND="' + land + '"') }); });
-  await p.goto('/c/' + slug + '/verwaltung#rechtliches');
+  await p.goto('/c/' + slug + '/verwaltung#rechtliches'); await p.locator('[data-fold=travel] > summary').click();
   const card = p.locator('.card', { has: p.locator('h3', { hasText: 'Pauschalreise' }) }), opt = key => card.locator('.seg', { has: p.locator('input[name=travel-' + key + ']') });
   const say = (key, yes) => opt(key).locator('label', { hasText: yes ? 'Ja' : 'Nein' }).click();
   const ok = async t => { await expect(card.locator('.note').first()).toContainText(t); await expect(card).not.toContainText('[object'); await expect(card).not.toContainText('undefined'); };

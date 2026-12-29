@@ -36,7 +36,7 @@ it('Essensfrage bei der Anmeldung: Pflicht für passende Tage, nicht auf der Pin
   const night = { firstName: 'Nora', lastName: 'Nacht', stay: 'night', gender: 'w', days: [day(30), day(31)] };
   const no = await call(C + 'anmeldung', { email: 'nora@example.org', inviteOk: false, persons: [night] });
   expect(no.status).toBe(400);
-  expect(no.data.error).toMatch(/„Mittag am Abreisetag“ ja oder nein wählen, und zwar für Nora\.$/);
+  expect(no.data.error).toMatch(/„Mittagessen [\d.]+“ ja oder nein wählen, und zwar für Nora\.$/);
   const nora = await call(C + 'anmeldung', { email: 'nora@example.org', inviteOk: false, persons: [{ ...night, mealAnswers: { [slot]: true } }] });
   expect(nora.status).toBe(201);
   // Tagesgast nur am ersten Tag: nicht gefragt
@@ -63,7 +63,12 @@ it('Essensfrage bei der Anmeldung: Pflicht für passende Tage, nicht auf der Pin
   expect(cell(await k())).toBe(1);
   // Übersicht mit Namen
   const ov = (await call(C + 'orga/essensfragen', undefined, T)).data.polls[0];
-  expect(ov.slots[0]).toMatchObject({ yes: ['Nora Nacht'], no: 0 });
+  expect(ov.slots[0]).toMatchObject({ yes: ['Nora Nacht'], no: 0, waiting: 0 });
+  // Titel ist freiwillig: ohne ihn nennt die App Tage und Mahlzeiten; bei einer Rückfrage auf der Pinnwand bleibt er Pflicht
+  await call(C + 'orga/mealpolls', { id: form.mealQuestions[0].id, signup: true, slots: [{ day: day(32), meal: 'mittag' }, { day: day(30), meal: 'abend' }] }, T);
+  expect((await call(C + 'orga/essensfragen', undefined, T)).data.polls[0].title).toBe('Tag 1: Abendessen, Tag 3: Mittagessen');
+  expect((await call(C + 'orga/mealpolls', { kind: 'mit', slots: [{ day: day(32), meal: 'mittag' }] }, T)).status).toBe(400);
+  expect((await call(C + 'orga/mealpolls', { signup: true, slots: [] }, T)).status).toBe(400);
   // umwandeln in eine Pinnwand-Abfrage geht nicht
   expect((await call(C + 'orga/mealpolls', { id: form.mealQuestions[0].id, title: 'X', slots: [{ day: day(32), meal: 'mittag' }] }, T)).status).toBe(400);
   // ausgeschaltet: nicht mehr gefragt, alte Antwort bleibt

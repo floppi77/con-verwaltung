@@ -62,7 +62,7 @@ test('Formular: Beispielrechnung, Getränke als Betrag, Leiste „Nicht gespeich
   await expect(at('night.meals.drinks')).toHaveValue('2,50'); await expect(card.getByLabel('Getränke angeben in')).toHaveValue('fixed'); await expect(bar).toBeHidden();
   // Aussteller: eigener Knopf und Leiste
   if (!await issuer.getByLabel('Vorsilbe der Rechnungsnummer').isVisible()) await issuer.locator('summary').first().click();
-  await issuer.getByLabel('Telefon (freiwillig)').fill('0123'); await expect(bar).toBeVisible(); await narrow(p); await shot(p, info, 'aussteller', issuer);
+  await issuer.getByLabel('Telefon (optional)').fill('0123'); await expect(bar).toBeVisible(); await narrow(p); await shot(p, info, 'aussteller', issuer);
   await p.locator('#discard').click(); await expect(bar).toBeHidden();
   expect((await api(c + 'orga/rechnungen', undefined, admin())).issuer.phone).toBe(before.phone);
 });
@@ -125,4 +125,60 @@ test('Formular bleibt flach: höchstens fünf Raster ineinander (sonst hakt in S
   await api(c + 'orga/rechnungen/einstellungen', { ...cfg, taxMode: 'rate', taxRate: 7, split: { night: { meals: { kind: 'fixed', amount: 1500, rate: 7 } } } }, admin());
   const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'); await p.locator('[data-split]').first().waitFor({ state: 'attached' });
   expect(await p.evaluate(() => Math.max(...[...document.querySelectorAll('[data-split]')].map(x => { let n = 0; for (let e = x.parentElement; e; e = e.parentElement) n += getComputedStyle(e).display.includes('grid'); return n; })))).toBeLessThanOrEqual(5);
+});
+
+test('Preise nach Leistungen: gleiche Farbe je Leistung in Eingabe und Beispiel, Rest folgt dem Steuersatz', async ({ open }, info) => {
+  const { slug, c } = await setup([], []), cfg = (await api(c + 'orga/rechnungen', undefined, admin())).cfg;
+  await api(c + 'orga/rechnungen/einstellungen', { ...cfg, taxMode: 'rate', taxRate: 19, nightRate: 7, split: { night: { meals: { kind: 'fixed', amount: 1500, rate: 7, drinks: 3000, drinksRate: 19 }, program: { kind: 'fixed', amount: 500, rate: 19 } } } }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), card = p.locator('#inv-cfg'); await card.locator('summary').first().click();
+  await expect(card.locator('.rf-sec > h4')).toHaveText(['Aussehen und Sprache', 'Steuer', 'Zahlungsfrist und Texte', 'Automatik']);
+  const night = card.locator('.sp-grp').first(), row = l => night.locator('.sp-rows [data-leg="' + l + '"]').first(); await expect(card.locator('.sp-grp > h5')).toHaveText(['Übernachtungsgäste, je Nacht', 'Tagesgäste, je Tag']);
+  await expect(night.locator('.sp-rest > b')).toHaveText('7 %'); await card.getByLabel('Übernachtungsgäste in %').fill(''); await expect(night.locator('.sp-rest > b')).toHaveText('19 %'); await card.getByLabel('Übernachtungsgäste in %').fill('7');
+  const dot = (loc, sel) => loc.evaluate((e, s) => getComputedStyle(s ? e.querySelector(s) : e, '::before').backgroundColor, sel), seen = new Set();
+  const ex = night.locator('.sv-ex', { hasText: 'Übernachtung mit Verpflegung' });
+  for (const l of ['main', 'food', 'drinks', 'program']) { const a = await dot(row(l), '.sp-name'); expect(await dot(ex.locator('.sv-l[data-leg="' + l + '"]'), 'span')).toBe(a); expect(await ex.locator('.sv-bar [data-leg="' + l + '"]').evaluate(e => getComputedStyle(e).backgroundColor)).toBe(a); seen.add(a); }
+  expect(seen.size).toBe(4);
+  await expect(night.getByRole('group', { name: 'Verpflegung', exact: true }).getByLabel('Anteil am Preis')).toHaveValue('15,00'); await expect(night.getByLabel('Steuersatz Getränke in %')).toHaveValue('19');
+  await night.locator('summary', { hasText: 'Weitere Leistung' }).click(); await night.getByLabel('Name der Leistung').fill('Shuttle'); await night.locator('[data-split="night.other.amount"]').fill('3'); await p.locator('#save').click();
+  await expect(night.locator('[data-split="night.other.rate"]')).toBeFocused(); await expect(night.locator('.f-err')).toHaveText(['Bitte einen Steuersatz eintragen, z. B. 7.']);
+  const top = k => night.locator('[data-split="night.other.' + k + '"]').evaluate(e => Math.round(e.getBoundingClientRect().top)); expect(Math.abs(await top('rate') - await top('amount'))).toBeLessThanOrEqual(1); // die Meldung verschiebt das Feld nicht
+  await clean(p); await narrow(p); await shot(p, info, 'gliederung', night);
+});
+
+test('Rechnungsadresse nachtragen: fehlt sie, zeigt es die Anmeldung; danach lässt sich die Rechnung erstellen', async ({ open }, info) => {
+  const { slug, c } = await setup(['Ada'], [false]);
+  const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), reg = p.locator('.reg-row').first(); await reg.locator('summary').first().click();
+  const line = reg.locator('.bill-line'); await expect(line).toContainText('noch keine'); await line.getByRole('button', { name: 'Eintragen' }).click();
+  const dlg = p.locator('dialog[open]'); await expect(dlg.getByLabel('Name', { exact: true })).toHaveValue('Ada Muster'); await expect(dlg.locator('.f-err')).toHaveCount(0);
+  await dlg.getByRole('button', { name: 'Speichern' }).click(); await expect(dlg.locator('.f-err')).toHaveText(['Bitte die Anschrift eintragen.']); await clean(p); await shot(p, info, 'adresse');
+  await dlg.getByLabel('Anschrift').fill('Musterweg 1\n12345 Musterstadt'); await dlg.getByRole('button', { name: 'Speichern' }).click(); await expect(dlg).toHaveCount(0);
+  await expect(line).toContainText('Ada Muster, Musterweg 1, 12345 Musterstadt'); await clean(p); await narrow(p);
+  expect((await api(c + 'orga/rechnungen', undefined, admin())).candidates[0].billing.address).toBe('Musterweg 1\n12345 Musterstadt');
+  await line.getByRole('button', { name: 'Ändern' }).click(); await dlg.getByRole('button', { name: 'Entfernen' }).click(); await expect(line).toContainText('noch keine');
+});
+
+test('Weitere Leistungen: unter jeder aufgeklappten steht gleich die nächste, speichern, entfernen, Rechnung', async ({ open }, info) => {
+  const { slug, c } = await setup([], []), cfg = (await api(c + 'orga/rechnungen', undefined, admin())).cfg, split = async () => (await api(c + 'orga/rechnungen', undefined, admin())).cfg.split;
+  await api(c + 'orga/rechnungen/einstellungen', { ...cfg, taxMode: 'rate', taxRate: 19, nightRate: 7, split: { night: { program: { kind: 'fixed', amount: 500, rate: 19 } } } }, admin());
+  const p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), card = p.locator('#inv-cfg'); await card.locator('summary').first().click();
+  const night = card.locator('.sp-grp').first(), legs = night.locator('.sp-leg'), sum = i => legs.nth(i).locator('summary'), at = k => night.locator('[data-split="night.' + k + '"]'), save = p.locator('#save');
+  await expect(legs).toHaveCount(1); await sum(0).click(); await expect(legs).toHaveCount(2); await expect(p.locator('#savebar')).toBeHidden(); // nur aufgeklappt: nichts zu speichern
+  await sum(0).click(); await expect(legs).toHaveCount(1); await sum(0).click(); await expect(legs).toHaveCount(2); // leer wieder zugeklappt: nur eine anbieten
+  await at('other.name').fill('Shuttle'); await at('other.amount').fill('3'); await at('other.rate').fill('19'); await expect(sum(0)).toHaveText('Weitere Leistung: Shuttle'); await expect(at('other.rate')).toBeFocused();
+  await sum(1).click(); await expect(legs).toHaveCount(3); await at('other2.name').fill('Kurtaxe'); await at('other2.amount').fill('2,50'); await save.click();
+  await expect(at('other2.rate')).toBeFocused(); await expect(night.locator('.f-err')).toHaveText(['Bitte einen Steuersatz eintragen, z. B. 7.']); await expect(p.locator('#save-state')).toContainText('Bitte einen Steuersatz'); await at('other2.rate').fill('0'); await expect(p.locator('#save-state')).toHaveText('Nicht gespeichert'); // die Meldung geht mit der nächsten Eingabe weg
+  const ex = night.locator('.sv-ex').first(); await expect(ex.locator('.sv-l')).toHaveText([/Übernachtung7 %29,50/, /Programm19 %5,00/, /Shuttle19 %3,00/, /Kurtaxe0 %2,50/]);
+  await expect(night.locator('.sp-rest')).toContainText('29,50'); // derselbe Betrag wie im Beispiel
+  const colour = (l, sel) => l.evaluate((e, q) => getComputedStyle(e.querySelector(q), '::before').backgroundColor, sel), a = await colour(legs.nth(0), 'summary'), b = await colour(legs.nth(1), 'summary'); expect(a).not.toBe(b);
+  expect(await colour(ex.locator('.sv-l').nth(2), 'span')).toBe(a); expect(await colour(ex.locator('.sv-l').nth(3), 'span')).toBe(b);
+  await clean(p); await narrow(p); await shot(p, info, 'weitere', night);
+  await save.click(); await expect(p.locator('.toast')).toContainText('Gespeichert.');
+  expect((await split()).night).toEqual({ program: { kind: 'fixed', amount: 500, rate: 19 }, other: { kind: 'fixed', amount: 300, rate: 19, name: 'Shuttle' }, more: [{ kind: 'fixed', amount: 250, rate: 0, name: 'Kurtaxe' }] });
+  await p.reload(); await expect(card).toBeVisible(); if (!await at('other2.name').isVisible()) await card.locator('summary').first().click(); await expect(at('other2.name')).toHaveValue('Kurtaxe'); await expect(legs).toHaveCount(3); await expect(p.locator('#savebar')).toBeHidden();
+  // die erste entfernen: die zweite rückt nach
+  await legs.nth(0).getByRole('button', { name: 'Entfernen' }).click(); await expect(legs).toHaveCount(2); await expect(at('other.name')).toHaveValue('Kurtaxe'); await save.click(); await expect(p.locator('.toast')).toContainText('Gespeichert.');
+  expect((await split()).night.other.name).toBe('Kurtaxe'); expect((await split()).night.more).toBeUndefined();
+  // höchstens fünf
+  for (let i = 1; i < 5; i++) { await sum(i).click(); await at('other' + (i + 1) + '.name').fill('L' + i); } await expect(legs).toHaveCount(5);
+  await save.click(); await expect(night.locator('.f-err').first()).toHaveText('Bitte einen Anteil eintragen oder die Leistung entfernen.');
 });

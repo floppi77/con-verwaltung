@@ -2,6 +2,32 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.3 – 29. Dezember 2026
+
+### Neu
+
+- Rückfragen zum Essen stehen jetzt unter Pinnwand › Mitteilungen. Du wählst, was die Antwort für die Küche bedeutet: „Wer isst mit?“, „Etwas anderes stattdessen“ oder „Zusätzlich“.
+- „Zusätzlich Mahlzeiten abfragen“ unter „Verpflegung & Preise“: Die Anmeldung fragt einzelne Mahlzeiten mit Ja oder Nein ab. Das ersetzt die bisherige Essensfrage.
+- Die Küche zählt jetzt überall in vollen Tagen, passend zu „Mein Plan“. „Genau nach An- und Abreise“ stellst du unter Essen › Küche ein.
+- Unter „Preise“ steht, ob und wo du sie nach Leistungen und Steuersätzen trennst, passend zu Rechtsform und Steuer.
+- Die Rechnungseinstellungen sind klar in Abschnitte gegliedert. Beim Aufteilen der Preise hat jede Leistung eine Zeile und eine eigene Farbe.
+- Beim Aufteilen der Preise sind je Nacht oder Tag bis zu fünf weitere Leistungen möglich. Was vom Preis übrig bleibt, steht als Betrag dabei.
+- Admins können die Rechnungsadresse einer Anmeldung nachtragen, ändern und entfernen.
+- Die Küche sieht unter jeder Zahl, wie sie entsteht. Pizza, Grillen und Ähnliches haben eine eigene Zeile, auch im Ausdruck und im Küchen-Link.
+- Verschiebst du den Zeitraum der Con, fragt die App, ob Tische, Programm und Essen mitziehen, gelöscht werden oder bleiben sollen.
+- Räume und Spieltische lassen sich samt ihren Partien löschen.
+- Große Textfelder haben einen Anfasser zum Vergrößern, auch am Handy.
+- „Pauschalreise“ und „Einladungstext“ lassen sich einklappen. Ist etwas offen, steht das auf der eingeklappten Karte.
+
+### Behoben
+
+- Wer Pizza statt Abendessen gewählt hat, zählte weiter beim Abendessen mit.
+- Ein „Nein“ auf der Pinnwand zog in der Küche niemanden ab.
+- „Mein Plan“ zeigt nur noch Mahlzeiten, bei denen die Küche mit dir rechnet.
+- Ein Hinweis auf eine unzustellbare Mail erschien manchmal als Fehler an einem fremden Feld.
+
+<br>
+
 ## 0.97.2 – 28. Dezember 2026
 
 ### Neu

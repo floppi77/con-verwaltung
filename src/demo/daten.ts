@@ -30,7 +30,7 @@ const TZ = 'Europe/Berlin';
 
 /** Stand der Demo-Daten – erhöhen, wenn neue Funktionen Demo-Daten bekommen: Nach einem Update setzt sich die Demo dann beim
  *  nächsten Zeitplan-Lauf (alle 20 Minuten) von selbst neu auf, statt erst in der nächsten Nacht. */
-export const DEMO_DATA_VERSION = '0.97.0';
+export const DEMO_DATA_VERSION = '0.98.3';
 
 /** Beleg als Base64 mit Prüfsumme, wie beim Hochladen */
 async function receiptFile(r: DemoReceipt) {
@@ -157,7 +157,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   const LAST = ['Albers', 'Brandt', 'Conrad', 'Dietz', 'Ebert', 'Fuchs', 'Graf', 'Hoffmann', 'Jansen', 'Keller', 'Lorenz', 'Möller', 'Nowak', 'Otto', 'Peters', 'Roth', 'Sauer', 'Thiele', 'Vogt', 'Winter'];
   const WOMEN = new Set(['Anna', 'Clara', 'Eva', 'Greta', 'Ida', 'Katrin', 'Mara', 'Olga', 'Rieke', 'Tanja', 'Vera', 'Yvonne', 'Bettina', 'Doris', 'Frieda', 'Heike', 'Jana', 'Lena']);
   const NICKS = ['Würfelkönig', 'Meeple', 'Kniffel', 'Joker', 'Strategin'];
-  type P = { id: string; first: string; last: string; board: string; key: string; nick: string; stay: 'night' | 'day'; days: string[]; type: string | null; lodging: string | null; boardId?: string; tariff: string | null; helper?: boolean; roomGroup?: number };
+  type P = { id: string; first: string; last: string; board: string; key: string; nick: string; stay: 'night' | 'day'; days: string[]; type: string | null; lodging: string | null; boardId?: string; tariff: string | null; helper?: boolean; roomGroup?: number; diet?: string };
   type G = { id: string; ref: number; persons: P[]; status: string; paid: boolean; helper: boolean; email: string; amount: number; waived: number; note: string };
   const taken = new Set<string>(); let fi = 0;
   const person = (stay: P['stay'], pDays: string[], typeIdx = -1): P => {
@@ -233,7 +233,7 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
     g.persons.forEach((p, i) => add(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, minor, guardian, gender, smoker, tariff_id, helper, room_group)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, '', ?, ?, ?, ?, ?, ?, ?, ?)`,
       // jede zweite Begleitperson hat eine eigene Adresse: Ihr Zugang ginge direkt dorthin
-      p.id, g.id, C, i, p.first, p.last, p.nick, i && g.ref % 2 && p.tariff !== 'kind' ? (p.first + '.' + p.last).toLowerCase().replace(/ö/g, 'oe').replace(/[^a-z.]/g, '') + '@demo.invalid' : null, p.stay, JSON.stringify(p.days), p.type, p.lodging, chance(0.15) ? 'veg' : chance(0.06) ? 'vegan' : 'normal',
+      p.id, g.id, C, i, p.first, p.last, p.nick, i && g.ref % 2 && p.tariff !== 'kind' ? (p.first + '.' + p.last).toLowerCase().replace(/ö/g, 'oe').replace(/[^a-z.]/g, '') + '@demo.invalid' : null, p.stay, JSON.stringify(p.days), p.type, p.lodging, p.diet = chance(0.15) ? 'veg' : chance(0.06) ? 'vegan' : 'normal',
       chance(0.08) ? (g.ref % 2 ? 'Erdnüsse, Laktose' : 'Erdnüsse') : '', p.boardId ?? null, p.tariff === 'kind' ? 1 : 0, p.tariff === 'kind' ? g.persons[0].first + ' ' + g.persons[0].last : '',
       p.stay === 'night' ? (WOMEN.has(p.first) ? 'w' : 'm') : '', p.stay === 'night' ? (chance(0.15) ? 'ja' : 'nein') : '', p.tariff ?? '', p.helper ? 1 : 0, p.roomGroup ?? 0));
   }
@@ -479,20 +479,35 @@ export async function demoSeed(env: Env, now = Date.now()): Promise<D1PreparedSt
   DM.forEach(([a, b, topic, text], k) => { const fa = boardPeople[a], tb = boardPeople[b]; if (fa && tb) add('INSERT INTO direct_messages (id, con_id, from_id, to_id, topic, text, created_ms, read_ms) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
     id(), C, fa.boardId, tb.boardId, topic, text, now - (300 - k * 40) * 60e3, k < 2 ? now - (280 - k * 40) * 60e3 : null); });
 
-  // Essen: Frage bei der Anmeldung (Mittag am Abreisetag) mit Antworten, dazu eine Pizza-Abfrage auf der Pinnwand (gestern vorbei, morgen offen)
-  const qId = id(), qSlot = id();
+  // Essen: Abfrage bei der Anmeldung (Abendessen am Anreisetag, Mittagessen am Abreisetag) mit Antworten, dazu Rückfragen auf der Pinnwand: Pizza statt Abendessen (gestern vorbei, morgen offen), Grillen zusätzlich, „Wer ist zum Frühstück da?“
+  const qId = id(), qSlots = [[days[0], 'abend', 0.85], [days[3], 'mittag', 0.7]].map(([d, meal, share]) => ({ id: id(), day: d as string, meal: meal as string, share: share as number }));
   add('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, signup, edit_until_ms) VALUES (?, ?, ?, 1, 0, ?, ?, ?, 1, ?)',
-    qId, C, 'Mittag am Abreisetag', 'veg,vegan', 'Manche reisen früher ab. So wissen wir, wie viele mittags noch da sind.', now - 30 * 864e5, zonedMs(days[2], '18:00', TZ));
-  add('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)', qSlot, qId, days[3], 'mittag', zonedMs(days[2], '18:00', TZ));
-  regs.flatMap(g => g.persons).filter(p => p.stay === 'night').forEach(p => add('UPDATE registrants SET meal_answers = ? WHERE id = ?', JSON.stringify({ [qSlot]: chance(0.7) }), p.id));
+    qId, C, 'Tag 1: Abendessen, Tag 4: Mittagessen', '', 'Manche kommen erst spät an oder reisen früher ab. So kocht die Küche nicht zu viel.', now - 30 * 864e5, zonedMs(days[2], '18:00', TZ));
+  for (const sl of qSlots) add('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)', sl.id, qId, sl.day, sl.meal, zonedMs(days[2], '18:00', TZ));
+  regs.flatMap(g => g.persons).forEach((p, i) => {
+    // wer an dem Tag da ist, hat geantwortet; Übernachtende sind auch am Abreisetag noch da
+    const there = (d: string) => p.stay === 'night' ? p.days.includes(d) || p.days.includes(datePlus(d, -1)) : p.days.includes(d), asked = qSlots.filter(sl => there(sl.day));
+    if (asked.length) add('UPDATE registrants SET meal_answers = ? WHERE id = ?', JSON.stringify(Object.fromEntries(asked.map(sl => [sl.id, (i % 7) / 7 < sl.share]))), p.id);
+  });
   const pz = id(), pzSlots = [[days[0], zonedMs(days[0], '14:00', TZ)], [days[2], zonedMs(days[2], '12:00', TZ)]].map(([d, dl]) => ({ id: id(), day: d as string, dl: dl as number }));
-  add('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms) VALUES (?, ?, ?, 1, 0, ?, ?, ?)',
+  add('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, kind) VALUES (?, ?, ?, 1, 0, ?, ?, ?, \'statt\')',
     pz, C, 'Pizza statt Abendessen', 'veg,vegan', 'Wir bestellen gemeinsam beim Italiener um die Ecke. Wer lieber Pizza möchte, trägt sich ein.', now - 2 * 864e5);
   pzSlots.forEach(sl => add('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)', sl.id, pz, sl.day, 'abend', sl.dl));
   boardPeople.filter(() => chance(0.35)).forEach((p, k) => {
-    add('INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)', pz, p.boardId, k % 4 === 1 ? 'veg' : 'normal', k === 2 ? 'ohne Oliven bitte' : '', now - 864e5);
-    pzSlots.filter((_, j) => j === 0 || chance(0.6)).forEach(sl => add('INSERT INTO meal_choices (slot_id, person_id, created_ms) VALUES (?, ?, ?)', sl.id, p.boardId, now - 864e5));
+    add('INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)', pz, p.boardId, p.diet || 'normal', k === 2 ? 'ohne Oliven bitte' : '', now - 864e5);
+    pzSlots.forEach((sl, j) => add('INSERT INTO ' + (j === 0 || chance(0.6) ? 'meal_choices' : 'meal_refusals') + ' (slot_id, person_id, created_ms) VALUES (?, ?, ?)', sl.id, p.boardId, now - 864e5));
   });
+  const more = (title: string, note: string, kind: string, diets: string, d: string, meal: string, until: number, ago: number, share: number, yes: number) => {
+    const pid = id(), sid = id();
+    add('INSERT INTO meal_polls (id, con_id, title, active, open_from_ms, diets, note, created_ms, kind) VALUES (?, ?, ?, 1, 0, ?, ?, ?, ?)', pid, C, title, diets, note, now - ago, kind);
+    add('INSERT INTO meal_slots (id, poll_id, day, meal, deadline_ms) VALUES (?, ?, ?, ?, ?)', sid, pid, d, meal, until);
+    boardPeople.filter(p => (p.stay === 'night' || p.days.includes(d)) && chance(share)).forEach(p => {
+      add('INSERT INTO meal_entries (poll_id, person_id, diet, note, updated_ms) VALUES (?, ?, ?, ?, ?)', pid, p.boardId, p.diet || 'normal', '', now - ago / 2);
+      add('INSERT INTO ' + (chance(yes) ? 'meal_choices' : 'meal_refusals') + ' (slot_id, person_id, created_ms) VALUES (?, ?, ?)', sid, p.boardId, now - ago / 2);
+    });
+  };
+  more('Grillen am Nachmittag', 'Wir werfen den Grill an, auch mit Gemüsespießen. Das Mittagessen gibt es trotzdem.', 'extra', 'veg,vegan', days[2], 'mittag', zonedMs(days[2], '11:00', TZ), 864e5, 0.5, 0.8);
+  more('Frühstück am letzten Tag', 'Manche fahren schon ganz früh. Sag kurz Bescheid, damit wir nicht zu viel einkaufen.', 'mit', 'veg,vegan', days[3], 'fruehstueck', zonedMs(days[2], '20:00', TZ), 6 * 36e5, 0.4, 0.5);
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Willkommen zur Demo-Con! 🎲 Schau dich in Ruhe um, jede Nacht wird alles zurückgesetzt.', now - 7200e3);
   add('INSERT INTO messages (id, con_id, text, created_ms) VALUES (?, ?, ?, ?)', id(), C, 'Das Abendessen gibt es heute um 18:30 im Wintergarten.', now - 1800e3);
   // Programm der Orga: steht in Infos, „Mein Plan“ und im Kalender-Abo

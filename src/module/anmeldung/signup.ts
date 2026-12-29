@@ -22,6 +22,8 @@ import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
 import type { Bill } from '../rechnung/leistung';
 import { type CostLine, type CostType, type RegSettings, addedTax, basePersonCost, euro, loadRegSettings, mealRule, netCost, personCost, singleNightPrice } from './registration';
 import { type SignupPoll, presentDays, signupPolls } from '../essen/meals';
+import { stampAnswers } from '../essen/antworten';
+import { countMode } from '../essen/zaehlung';
 import { type CookSettings, cookSettings, deleteCookStmt, modeOf, offerText, setEntryStmts } from '../selbstversorger/cooking';
 import { daysText } from '../../tage';
 import { ownChanges } from './buchung';
@@ -257,7 +259,7 @@ function applyMealAnswers(persons: PersonIn[], polls: SignupPoll[], editUntil: n
       const given = p.mealAnswers[sl.id], until = answerUntil(q, editUntil), open = until !== null && now < until;
       let fromInput = false;
       if (!old) {
-        if (typeof given !== 'boolean') fail(400, 'Bitte bei „' + q.title + '“ ja oder nein wählen' + (q.slots.length > 1 ? ' (' + sl.label.replace(/\.$/, '') + ')' : '') + ', und zwar für ' + (p.firstName || (i ? 'Person ' + (i + 1) : 'dich')) + '.');
+        if (typeof given !== 'boolean') fail(400, 'Bitte bei „' + sl.label + '“ ja oder nein wählen, und zwar für ' + (p.firstName || (i ? 'Person ' + (i + 1) : 'dich')) + '.');
         out[sl.id] = given; fromInput = true;
       } else if (sl.id in prev && !open) out[sl.id] = prev[sl.id];
       else if (typeof given === 'boolean') { out[sl.id] = given; fromInput = true; }
@@ -356,7 +358,7 @@ const dayTxt = (d: string) => new Date(d + 'T12:00:00Z').toLocaleDateString('de-
 
 export interface RegRow { id: string; con_id: string; ref_no: number; email: string; status: string; note: string; billing?: string; amount: number; amount_override: number | null; paid_ms: number | null; invite_ok: number; created_ms: number; helper?: number; waived?: number;
   status_ms: number; paid_amount: number | null; refund_ms?: number | null; refund_amount?: number | null; cancel_free?: number | null }
-export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; room_group?: number; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; tariff_id?: string; pay_way?: string; cost_kept?: number | null }
+export interface PersonRow { id: string; first_name: string; last_name: string; nickname: string; username_wish?: string; email: string | null; stay: 'day' | 'night'; days: string; lodging_type_id: string | null; lodging_id: string | null; meals: number; diet: string; allergies: string; roommate_wish: string; room_group?: number; person_id: string | null; checked_in_ms: number | null; minor: number; guardian: string; helper?: number; account_id?: string | null; gender?: string; smoker?: string; meal_answers?: string; meal_answers_at?: string; tariff_id?: string; pay_way?: string; cost_kept?: number | null }
 export const toIn = (r: PersonRow): PersonIn => ({ id: r.id, firstName: r.first_name, lastName: r.last_name, nickname: r.nickname, usernameWish: r.username_wish || '', email: r.email, stay: r.stay,
   days: JSON.parse(r.days || '[]'), lodgingTypeId: r.lodging_type_id, meals: !!r.meals, diet: r.diet as PersonIn['diet'], allergies: r.allergies, roommateWish: r.roommate_wish, roomGroup: r.room_group || 0,
   minor: !!r.minor, guardian: r.guardian || '', gender: (r.gender || '') as PersonIn['gender'], smoker: (r.smoker || '') as PersonIn['smoker'], tariffId: r.tariff_id || '', payWay: r.pay_way || '', mealAnswers: answersIn(JSON.parse(r.meal_answers || '{}')), cookOffers: {}, helper: !!r.helper, kept: r.cost_kept ?? undefined });
@@ -485,7 +487,7 @@ export async function signupForm(req: Request, env: Env, con: ConRow) {
     opensMs: w.opens, opensText: w.opens ? whenText(w.opens, con.time_zone, L) : '', closesMs: w.closes, closesText: whenText(w.closes, con.time_zone, L),
     infoText: s.infoText, privacyText: s.privacyOff ? '' : s.privacyText, privacyOff: s.privacyOff === true,
     dayGuests: s.dayGuests, overnight: s.overnight, minors: s.minors, days, nights: days.slice(0, -1),
-    meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), veg: s.meals.veg, vegan: s.meals.vegan, kitchenNote: s.meals.offered ? s.meals.kitchenNote || '' : '' },
+    meals: { night: mealRule(s, 'night'), day: mealRule(s, 'day'), fullDays: countMode(con) !== 'exact', veg: s.meals.veg, vegan: s.meals.vegan, kitchenNote: s.meals.offered ? s.meals.kitchenNote || '' : '' },
     prices: s.prices, salesTax: s.payment === false ? 0 : addedTax(s),
     lodgingTypes: types.filter(t => t.rooms > 0).map(t => ({ id: t.id, name: t.name, beds: t.beds, priceNight: t.price_night, priceNightMeals: t.price_night_meals,
       available: use.nights < bedCount && (use.byType.get(t.id) || 0) < t.capacity })),
@@ -593,11 +595,11 @@ export async function usernameCheck(req: Request, env: Env, con: ConRow, url: UR
   if (!/^[a-z0-9äöüß._-]{3,32}$/.test(u)) return json({ ok: false, error: '3 bis 32 Zeichen: Buchstaben, Ziffern, Punkt, Bindestrich, Unterstrich' });
   return json({ ok: true, free: await usernameFree(env, u) });
 }
-export const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null } = {}) =>
-  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper, cost_kept, room_group, pay_way)
-                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
+export const insertPerson = (env: Env, con: ConRow, regId: string, i: number, p: PersonIn, keep: { id?: string; lodging_id?: string | null; person_id?: string | null; checked_in_ms?: number | null; account_id?: string | null; was?: PersonRow } = {}) =>
+  env.DB.prepare(`INSERT INTO registrants (id, registration_id, con_id, sort, first_name, last_name, nickname, username_wish, email, stay, days, lodging_type_id, lodging_id, meals, diet, allergies, roommate_wish, person_id, checked_in_ms, minor, guardian, account_id, gender, smoker, meal_answers, tariff_id, helper, cost_kept, room_group, pay_way, meal_answers_at)
+                  VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`)
     .bind(keep.id || crypto.randomUUID(), regId, con.id, i, p.firstName, p.lastName, p.nickname, p.usernameWish || '', p.email, p.stay, JSON.stringify(p.days), p.lodgingTypeId,
-      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0, p.kept ?? null, p.roomGroup || 0, p.payWay || '');
+      keep.lodging_id ?? null, p.meals ? 1 : 0, p.diet, p.allergies, p.roommateWish, keep.person_id ?? null, keep.checked_in_ms ?? null, p.minor ? 1 : 0, p.guardian, keep.account_id ?? null, p.gender, p.smoker, JSON.stringify(p.mealAnswers || {}), p.tariffId || '', p.helper ? 1 : 0, p.kept ?? null, p.roomGroup || 0, p.payWay || '', stampAnswers(p.mealAnswers || {}, keep.was));
 
 /* ---------- „Meine Anmeldung“ ---------- */
 export async function regOf(req: Request, env: Env, con: ConRow): Promise<RegRow> {
@@ -674,7 +676,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
       ...f.persons.map((p, i) => {
         const o = p.id ? byId.get(p.id) : undefined;
         // Zugewiesenes Zimmer bleibt, solange die Zimmerart gleich bleibt; die Pinnwand-Verknüpfung bleibt immer
-        return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null });
+        return insertPerson(env, con, reg.id, i, p, { id: pids[i], lodging_id: o && o.lodging_type_id === p.lodgingTypeId && p.stay === 'night' ? o.lodging_id : null, person_id: o?.person_id ?? null, checked_in_ms: o?.checked_in_ms ?? null, account_id: o?.account_id ?? null, was: o });
       }),
       // Neue Person in einer Anmeldung, deren Zugangs-Mail schon raus ist: Versand wieder vormerken (sonst bekäme sie nie einen Zugang)
       env.DB.prepare(`UPDATE registrations SET email = ?1, note = ?2, invite_ok = ?3, amount = ?4, updated_ms = ?5, access_sent_ms = CASE WHEN ?6 = 1 AND access_sent_ms > 1 THEN NULL ELSE access_sent_ms END, billing = COALESCE(?8, billing),

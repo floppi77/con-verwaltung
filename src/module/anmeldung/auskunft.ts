@@ -213,6 +213,7 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     meals: `SELECT q.title, e.diet, e.note, EXISTS (SELECT 1 FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id WHERE s.poll_id = e.poll_id AND c.person_id = e.person_id) AS eats
       FROM meal_entries e JOIN meal_polls q ON q.id = e.poll_id WHERE e.person_id = ?`,
     picks: 'SELECT q.title, s.day, s.meal FROM meal_choices c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls q ON q.id = s.poll_id WHERE c.person_id = ? ORDER BY s.day',
+    refused: 'SELECT q.title, s.day, s.meal FROM meal_refusals c JOIN meal_slots s ON s.id = c.slot_id JOIN meal_polls q ON q.id = s.poll_id WHERE c.person_id = ? ORDER BY s.day',
     push: 'SELECT COUNT(*) AS n FROM push_subs WHERE person_id = ?',
     prefs: 'SELECT fav_new, fav_free, remind_min FROM notify_prefs WHERE person_id = ?',
     cal: 'SELECT created_ms, fetched_ms FROM calendar_keys WHERE person_id = ?',
@@ -252,9 +253,11 @@ export async function compose(env: Env, con: ConRow, origin: string, to: string,
     const want = rows<{ title: string }>('want');
     if (want.length) row('„Will ich spielen“', want.map(w => w.title).join(', '));
     const meals = rows<{ title: string; diet: string; note: string; eats: number }>('meals');
-    for (const m of meals) row('Essensabfrage „' + own(m.title) + '“', (m.eats ? 'Ernährungsform ' + (DI[m.diet] || m.diet) : 'isst nicht mit') + (m.note ? ', Hinweis: ' + own(m.note) : ''));
+    for (const m of meals) row('Rückfrage zum Essen „' + own(m.title) + '“', (m.eats ? 'Ernährungsform ' + (DI[m.diet] || m.diet) : 'abgesagt') + (m.note ? ', Hinweis: ' + own(m.note) : ''));
     const picks = rows<{ title: string; day: string; meal: string }>('picks');
     if (picks.length) row('Angemeldet zu Mahlzeiten', picks.map(x => dd(x.day) + ' ' + (MEALS[x.meal as keyof typeof MEALS] || x.meal)).join(', '));
+    const refused = rows<{ title: string; day: string; meal: string }>('refused');
+    if (refused.length) row('Abgesagte Mahlzeiten', refused.map(x => dd(x.day) + ' ' + (MEALS[x.meal as keyof typeof MEALS] || x.meal) + ' (' + own(x.title) + ')').join(', '));
     cookRows('p:' + p.id, '');
     const push = rows<{ n: number }>('push')[0];
     if (push?.n) row('Push-Benachrichtigungen', 'auf ' + push.n + (push.n === 1 ? ' Gerät' : ' Geräten') + ' eingeschaltet (gespeichert ist nur eine technische Adresse des Browsers)');

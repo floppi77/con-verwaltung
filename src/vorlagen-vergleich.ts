@@ -200,7 +200,7 @@ export function compareSnapshots(a: Snapshot, b: Snapshot, L: Lang, clock12 = fa
   free(E, regLabel('meals.kitchenNote'), ra.meals.kitchenNote, rb.meals.kitchenNote, true);
   const timeMode = (s: Row) => T(mealTimeMode(s) === 'span' ? 'Zeitraum' : 'Zeitpunkt');
   txt(E, T('Essenszeiten als'), timeMode(sa), timeMode(sb));
-  const full = (s: Row) => T(s.mealCount === 'days' ? 'alle Con-Tage voll' : 'nach An- und Abreise');
+  const full = (s: Row) => T(s.mealCount === 'exact' ? 'nach An- und Abreise' : 'alle Con-Tage voll');
   txt(E, T('Zählung der Küche'), full(sa), full(sb));
   txt(E, conLabel('selfCater'), onOff(sa.selfCater), onOff(sb.selfCater));
   // Angaben je Tag: nach dem Abstand zum ersten Tag; Tage außerhalb der eigenen Con fallen beim Anlegen weg
@@ -228,10 +228,12 @@ export function compareSnapshots(a: Snapshot, b: Snapshot, L: Lang, clock12 = fa
   const slots = (s: Snapshot, p: Row) => (p.slots as Row[]).filter(x => offset(s, x.day) >= 0 && offset(s, x.day) < days(s))
     .sort((x, y) => x.day.localeCompare(y.day) || MEALS.indexOf(x.meal) - MEALS.indexOf(y.meal))
     .map(x => T('{*} {*}, Schluss {*}', dayTxt(offset(s, x.day)), T(x.meal === 'ganztag' ? 'Ganzer Tag' : MEAL_LABEL[x.meal] || x.meal), msTxt(s, x.deadline_ms))).join('; ') || T('keine');
-  byName(E, a.polls, b.polls, p => (p.signup ? 's' : 'p') + nameKey(p.title), p => T(p.signup ? 'Essensfrage der Anmeldung „{*}“' : 'Essensabfrage „{*}“', p.title), (p, q, what) => {
+  byName(E, a.polls, b.polls, p => (p.signup ? 's' : 'p') + nameKey(p.title), p => T(p.signup ? 'Mahlzeiten-Abfrage der Anmeldung „{*}“' : 'Rückfrage zum Essen „{*}“', p.title), (p, q, what) => {
     if (p.signup) txt(E, what('eingeschaltet'), onOff(p.active), onOff(q.active)); // Abfragen auf der Pinnwand kommen ohnehin ausgeschaltet
     txt(E, what('Mahlzeiten'), slots(a, p), slots(b, q));
     if (!p.signup) {
+      const KIND: Record<string, string> = { mit: 'Wer isst mit?', statt: 'Etwas anderes stattdessen', extra: 'Zusätzlich' }, kind = (r: Row) => T(KIND[r.kind] || 'noch nicht festgelegt');
+      txt(E, what('Bedeutung für die Küche'), kind(p), kind(q));
       txt(E, what('sichtbar ab'), msTxt(a, p.open_from_ms), msTxt(b, q.open_from_ms));
       const diets = (r: Row) => list(Object.keys(DIET).filter(k => String(r.diets || '').split(',').includes(k)).map(k => T(DIET[k])));
       txt(E, what('Ernährungsformen'), diets(p), diets(q));

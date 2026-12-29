@@ -3,6 +3,7 @@
 // Die Pinnwand-Einstellungen stehen hier mit (verwaltung-pinnwand.js).
 import { splitPaths } from './wege.js';
 import { pinSections } from './verwaltung-pinnwand.js';
+import { enhanceFields } from './anfasser.js';
 import { guvDruck, nameBadges, themeColors } from './verwaltung-druck.js';
 import { protokollSection } from './verwaltung-protokoll.js';
 import { rechnungSection } from './verwaltung-rechnung.js';
@@ -13,10 +14,10 @@ import { vorlagenSection } from './verwaltung-vorlagen.js';
 import { spieleSection } from './verwaltung-spiele.js';
 import { moduleSection } from './verwaltung-module.js';
 import { englishTemplate, forgetTemplates, placeholderPicker, problems, textEditor, varInfo } from './textbausteine.js';
-import { loadChecks, showChecks } from './pruefung.js';
+import { loadChecks, openCard, showChecks } from './pruefung.js';
 import { askTemplate, templateFor, templateMark, templateNote } from './vorlagen-hinweis.js';
 import { LAND, landCode, landOf } from './laender.js';
-import { taxOn, taxRateIn } from './steuer.js';
+import { splitOn, taxOn, taxRateIn } from './steuer.js';
 import { csvBlob, inviteRows, readTable, xlsxBlob } from './verwaltung-tabelle.js';
 import { noAllergy } from './allergiegruppen.js';
 import { changeAllergy } from './allergie-aendern.js';
@@ -406,6 +407,9 @@ function changed(rerender = true) { saveErr = ''; syncSave(); if (rerender) rend
 const MOVED = { adminpw: 'zugang', admins: 'admins', konten: 'konten' };
 const movedTo = h => MOVED[h] ? '/#/einstellungen/' + MOVED[h] : null;
 if (movedTo(location.hash.slice(1))) location.replace(movedTo(location.hash.slice(1)));
+/* Die Essensabfragen stehen jetzt als Rückfragen unter „Mitteilungen“: alte Links führen dorthin. */
+const oldPolls = () => location.hash === '#essensabfragen';
+if (oldPolls()) location.replace('#infos');
 /* ---------- Überblick (Orga-Cockpit) ---------- */
 // Zahlen aus GET orga/ueberblick; jede Kachel führt zum passenden Bereich (Anmeldungen mit Filter). Neu geladen, wenn älter als 30 s.
 let ovw = null, ovwAt = 0, ovwErr = '', ovwBusy = false;
@@ -438,10 +442,10 @@ function secOverview() {
     ...(o.rooms ? [o.rooms.beds || !o.rooms.places ? num(o.rooms.free + ' / ' + o.rooms.beds, T('Freie Betten im Zimmerplan'), go('zimmerplan')) : num(o.rooms.places, T('Übernachtungsplätze, noch ohne Zimmer'), go('zimmer'))] : []),
     ...(o.arrival ? [num(o.arrival.here + ' / ' + o.arrival.total, T('Angekommen'), go('ankunft'))] : []),
     ...(o.tables ? [num(o.tables.today, o.tables.today === 1 ? T('Partie heute') : T('Partien heute'), () => { location.href = '/c/' + SLUG; }), num(o.tables.players + ' / ' + o.tables.seats, T('Plätze an Tischen belegt'), () => { location.href = '/c/' + SLUG; })] : []),
-    ...(o.polls ? [num(o.polls.active, o.polls.active === 1 ? T('Aktive Essensabfrage') : T('Aktive Essensabfragen'), go(mods().pinnwand ? 'essensabfragen' : 'essensplan'))] : []),
+    ...(o.polls && mods().pinnwand ? [num(o.polls.active, o.polls.active === 1 ? T('Aktive Rückfrage zum Essen') : T('Aktive Rückfragen zum Essen'), go('infos'))] : []),
   ];
   const todo = o.todo || [], crit = todo.filter(c => c.level === 'kritisch'), rest = todo.filter(c => c.level !== 'kritisch');
-  const check = c => row('achtung', T(c.text), T(c.label), { href: c.link }, c.level === 'kritisch' ? 'crit' : 'tip');
+  const check = c => row('achtung', T(c.text), T(c.label), { href: c.link, onclick: () => openCard(c.text) }, c.level === 'kritisch' ? 'crit' : 'tip');
   return el('div', { class: 'vw-sec' }, data.con.status === 'draft' ? draftCard() : null,
     el('div', { class: 'card vw-sec' }, el('div', { class: 'card-h' }, el('h3', { text: T('Zu erledigen') }),
       ovwAgain.button('ovw-new')), ovwAgain.status(),
@@ -466,18 +470,19 @@ const SECTIONS = [
   { id: 'export', group: 'people', ic: '🖨️', title: T('Export & Druck'), get sub() { return mods().zimmer ? T('CSV, Schlüsselliste, Teilnehmerliste') : T('CSV, Teilnehmerliste, Namensschilder'); }, render: secExport },
   { id: 'einladungen', group: 'people', ic: '✉️', title: T('Einladungen'), sub: T('Frühere Teilnehmende oder einzelne Adressen'), render: secInvites },
 ];
-SECTIONS.splice(6, 0, rechtlichesSection({ el, help: (...a) => help(...a), field: (...a) => field(...a), text: (...a) => text(...a), seg: (...a) => seg(...a), sw: (...a) => sw(...a), draft: () => draft, payOn: () => payOn(),
+SECTIONS.splice(6, 0, rechtlichesSection({ el, foldCard: (...a) => foldCard(...a), foldWarn: t => foldWarn(t), help: (...a) => help(...a), field: (...a) => field(...a), text: (...a) => text(...a), seg: (...a) => seg(...a), sw: (...a) => sw(...a), draft: () => draft, payOn: () => payOn(),
   boardCard: (c => () => (mods().pinnwand ? c() : null))(rulesCard({ el, api, toast, help: (...a) => help(...a), field: (...a) => field(...a), render: () => render(), SLUG })) }));
 SECTIONS.push(meldungenSection({ SLUG, el, api, toast, help: (...a) => help(...a), field: (...a) => field(...a), render: () => render(), confirmDialog: (a, b) => confirm(a + '\n\n' + b) }));
 const PIN = pinSections({ $, el, api, apiUpload, rootApi, toast, help, field, sw, onOff, eitherOr, text, SLUG, rare: (key, d, n) => rare(key, d, n), render: () => render(), changed: (re) => changed(re), mods: () => mods(),
-  foldCard: (...a) => foldCard(...a), addForm: f => forms.push(f), fold, notes: list => saveNotes.push(...(list || [])), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup });
+  foldCard: (...a) => foldCard(...a), addForm: f => forms.push(f), fold, notes: list => saveNotes.push(...(list || [])), setHeader: c => setHeader(c), regSettings: () => (data ? JSON.parse(saved) : null), isAdmin: () => isAdmin, popup,
+  conMoved: con => { list = null; if (data) { data.days = con.days.map(d => d.date); data.nights = data.days.slice(0, -1); } } });
 SECTIONS.push(...PIN.sections);
 SECTIONS.push(moduleSection({ el, api, toast, help, foldCard: (...a) => foldCard(...a), render: () => render(),
   reload: async () => { const d = await api('orga/anmeldung'); data.modules = d.modules; syncBoardLink(); } }));
 SECTIONS.push(spieleSection({ el, api, toast, help, field, SLUG, mods: () => mods(), render: () => render() }));
 SECTIONS.push(historieSection({ el, api, toast, help, render: () => render() }));
 SECTIONS.push(vorlagenSection({ el, api, rootApi, toast, help, SLUG, conName: () => $('con-name').textContent, render: () => render() }));
-SECTIONS.push(rechnungSection({ el, api, toast, help, field, foldCard: (...a) => foldCard(...a), render: () => render(), apiBase: API, token: () => token(), addForm: f => forms.push(f), syncForms: () => syncSave() }));
+SECTIONS.push(rechnungSection({ taxSaved: c => { if (data && data.tax) Object.assign(data.tax, { mode: c.taxMode, split: splitOn(c.split) }); }, el, api, toast, help, field, foldCard: (...a) => foldCard(...a), render: () => render(), apiBase: API, token: () => token(), addForm: f => forms.push(f), syncForms: () => syncSave() }));
 SECTIONS.push(ausgabenSection({ el, api, toast, render: () => render(), apiBase: API, token: () => token(), foldCard: (...a) => foldCard(...a),
   printGuv: async o => { const w = window.open('', '_blank'); if (!w) { toast(T('Bitte Pop-ups für diese Seite erlauben.'), 6000); return; } guvDruck(w, { ...o, head: data.con.name, con: { firstDay: data.days[0], lastDay: data.days[data.days.length - 1] }, logo: conLogo(), c: await themeColors(SLUG) }); } }));
 function setHeader(c) {
@@ -497,7 +502,7 @@ const mods = () => (data && data.modules) || ALL_ON;
 const SECTION_MODULES = {
   anmeldung: ['anmeldung'], texte: ['anmeldung'], zahlung: ['anmeldung', 'zahlung'], rechtliches: ['anmeldung'], essen: ['anmeldung'], zimmer: ['zimmer'],
   anmeldungen: ['anmeldung'], ankunft: ['anmeldung'], export: ['anmeldung'], zimmerplan: ['zimmer'], einladungen: ['einladungen'], rundmail: ['rundmail'],
-  essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'], essensabfragen: ['essen', 'pinnwand'],
+  essensplan: ['essen'], kueche: ['essen'], kochen: ['selbstversorger'], rezepte: ['rezepte'],
   raeume: ['pinnwand'], schnellauswahl: ['schnellauswahl'], programm: ['programm'], personen: ['pinnwand'], spiele: ['pinnwand'], infos: ['pinnwand'], druck: ['pinnwand'],
   konten: ['konten'], protokoll: ['protokoll'], historie: ['protokoll'], rechnung: ['rechnung', 'anmeldung'], ausgaben: ['ausgaben'],
 };
@@ -517,7 +522,7 @@ function syncBoardLink() {
 }
 /** Reihenfolge in der Navigation: Con, Anmeldung einrichten, Teilnehmende, Essen, Pinnwand, Admin. Jede Gruppe klappt einzeln auf. */
 const PEOPLE_ORDER = ['anmeldungen', 'zimmerplan', 'ankunft', 'export', 'rundmail', 'einladungen'];
-const FOOD_ORDER = ['essensplan', 'essensabfragen', 'kueche', 'kochen', 'rezepte'];
+const FOOD_ORDER = ['essensplan', 'kueche', 'kochen', 'rezepte'];
 function navOrder() {
   const by = g => SECTIONS.filter(s => (s.group || 'reg') === g && shown(s));
   const sorted = (g, order) => by(g).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
@@ -579,7 +584,7 @@ function jumpBox(groups) {
   if (all.length < JUMP_FROM) return null;
   const res = el('ul', { class: 'vw-jump-res', id: 'vw-jump-res', 'aria-label': T('Treffer') });
   const input = el('input', { type: 'search', id: 'vw-jump', placeholder: T('Springe zu …'), 'aria-label': T('Springe zu Bereich'), 'aria-controls': 'vw-jump-res', autocomplete: 'off', value: jumpQ });
-  // Reihenfolge: Titel genau getroffen, Titel beginnt damit, ein Wort beginnt damit, dann der Rest (z. B. „Küche“ vor „Essensabfragen … für die Küche“, „pin“ vor „shopping“)
+  // Reihenfolge: Titel genau getroffen, Titel beginnt damit, ein Wort beginnt damit, dann der Rest (z. B. „Küche“ vor „Mitteilungen … Küche“, „pin“ vor „shopping“)
   const rank = (x, q) => x.title.includes(q) ? 0 : x.title.some(t => t.startsWith(q)) ? 1 : x.hay.startsWith(q) || x.hay.includes(' ' + q) ? 2 : 3;
   const hits = () => { const q = fold(jumpQ).trim(), w = q.split(/\s+/).filter(Boolean);
     return w.length ? all.filter(x => w.every(v => x.hay.includes(v))).sort((a, b) => rank(a, q) - rank(b, q)).slice(0, 8) : []; };
@@ -664,15 +669,20 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && $('vw-extr
 const folds = new Map(), KEY_FOLDS = 'cv.vwKlapp';
 const keptFolds = () => { try { return JSON.parse(ls(KEY_FOLDS) || '{}') || {}; } catch { return {}; } };
 const keepFold = (key, open) => { const f = keptFolds(); if (open) f[key] = 1; else delete f[key]; try { localStorage.setItem(KEY_FOLDS, JSON.stringify(f)); } catch { /* privat: nur für diese Seite */ } };
+/** Warnkennzeichen im Kopf einer Karte: Zeichen und Farbe. */
+const foldWarn = text => el('span', { class: 'fold-tag warn-tag' }, ico('achtung'), ' ', text);
+/** Ein Link auf eine Karte merkt sie vor (auch über das Laden der Seite hinweg); ohne Angabe: die vorgemerkte. */
+const openRequest = set => { try { if (set === undefined) return sessionStorage.getItem('cv.openFold'); sessionStorage.setItem('cv.openFold', set); } catch { /* privat: dann bleibt die Karte zu */ } return ''; };
 function foldCard(key, title, note, o, ...kids) {
   if (o.keep && !folds.has(key)) folds.set(key, !!keptFolds()[key] || !!o.open);
+  if (openRequest() === key) { folds.set(key, true); openRequest(''); } // aus einer Prüfliste angesprungen
   const open = folds.has(key) ? folds.get(key) : o.open ?? !narrow();
-  return el('details', { class: 'card fold' + (o.cls ? ' ' + o.cls : ''), id: o.id, open: open ? true : null, ontoggle: e => { folds.set(key, e.target.open); if (o.keep) keepFold(key, e.target.open); } },
-    el('summary', null, el('span', { class: 'fold-t' }, title, note ? el('small', { text: note }) : null), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
+  return el('details', { class: 'card fold' + (o.cls ? ' ' + o.cls : ''), id: o.id, open: open ? true : null, 'data-fold': key, ontoggle: e => { folds.set(key, e.target.open); if (o.keep) keepFold(key, e.target.open); } },
+    el('summary', null, el('span', { class: 'fold-t' }, title, o.tag || null, note ? el('small', { text: note }) : null), el('span', { class: 'chev', 'aria-hidden': 'true', text: '›' })),
     el('div', { class: 'vw-sec fold-b' }, ...kids));
 }
 let shownId = null, typed = false; // gezeigter Bereich; darin schon etwas eingetippt?
-$('main').addEventListener('input', () => { typed = true; });
+$('main').addEventListener('input', () => { typed = true; if (saveErr) { saveErr = ''; syncSave(); } }); // eine Ablehnung gilt nur bis zur nächsten Eingabe
 function renderFrame(cur) {
   $('vw').classList.toggle('list', !cur);
   $('vw-up').hidden = !cur; $('vw-where').textContent = cur && narrow() ? cur.title : T('Verwaltung'); menu(false);
@@ -719,6 +729,7 @@ function render() {
     rareBar,
     !cur.group && data.warnings.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, data.warnings.map(w => el('li', null, linked(trn(w), /Datenschutztext/.test(w) ? 'feld-datenschutz' : ''))))) : null,
     body].filter(Boolean));
+  enhanceFields(); // gezogene Höhen gleich wieder setzen, vor Fokus und Meldungen
   markProblems(main, openProblems(), say);
   refocus();
   // Die Liste kann beim ersten Aufruf noch laden. Erst nach dem Aufbau zum Ziel springen.
@@ -743,7 +754,7 @@ function route() {
   const nav = $('nav'), a = !narrow() && nav.querySelector('[aria-current=page]');
   if (a && (a.offsetTop < nav.scrollTop || a.offsetTop + a.offsetHeight > nav.scrollTop + nav.clientHeight)) nav.scrollTop = a.offsetTop - 12;
 }
-window.addEventListener('hashchange', () => { if (Date.now() - toastAt > 700) $('toast').hidden = true; if (movedTo(location.hash.slice(1))) { location.assign(movedTo(location.hash.slice(1))); return; } const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; if (c && c.id === 'einladungen' && inv) loadInv(true); if (c && c.refresh) c.refresh(); route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
+window.addEventListener('hashchange', () => { if (oldPolls()) { location.replace('#infos'); return; } if (Date.now() - toastAt > 700) $('toast').hidden = true; if (movedTo(location.hash.slice(1))) { location.assign(movedTo(location.hash.slice(1))); return; } const c = SECTIONS.find(s => s.id === location.hash.slice(1)); if (c) openGroup = c.group || 'reg'; if (c && c.id === 'einladungen' && inv) loadInv(true); if (c && c.refresh) c.refresh(); route(); const m = $('main'); if (current() && narrow()) m.focus({ preventScroll: true }); });
 matchMedia('(max-width:760px)').addEventListener('change', () => renderQuiet(true));
 
 /** Adresse der Anmeldeseite zum Weitergeben (Orga sieht sie auch, solange die Anmeldung aus ist). */
@@ -1299,6 +1310,7 @@ function secMeals() {
           T('Was die Küche leisten kann und was nicht. Steht auf der Anmeldeseite unter „Essen“ über dem Feld für Allergien und Unverträglichkeiten. Leer: kein Hinweis.'), T('optional'))) : null);
   return el('div', { class: 'vw-sec' },
     first ? offer : null,
+    mods().essen ? PIN.signupQuestionCard(m) : null,
     !payOn() ? el('div', { class: 'card vw-sec' }, el('h3', { text: T('Preise') }),
       help(T('Die Teilnahme ist kostenlos, weil das Modul „Preise & Zahlung“ aus ist. Wer Preise, Tarife und Zahlungsinfo braucht, schaltet es unter „Module“ ein.')),
       isAdmin ? el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#module' }, T('Module …'))) : null) :
@@ -1318,14 +1330,27 @@ function secMeals() {
         el('div', { class: 'cols' }, pricePair(dayName(), dayRule(), () => draft.prices.dayGuest, c => { draft.prices.dayGuest = c; }, () => draft.prices.dayGuestMeals, c => { draft.prices.dayGuestMeals = c; }))) : null,
       landOf(window.CV_LAND).tax.addOn ? el('div', { class: 'cols' }, field(T('Sales Tax in %'), el('input', { type: 'text', inputmode: 'decimal', maxlength: 8, id: 'sales-tax', 'data-rule': 'salesTax', value: draft.salesTax ? String(draft.salesTax) : '', placeholder: '0',
         oninput: e => { draft.salesTax = e.target.value.trim(); syncSave(); const x = $('examples'); if (x) x.replaceWith(examples()); } }), T('Kommt auf alle Preise oben drauf und steht vor dem Anmelden als eigene Zeile in der Übersicht. Leer lassen, wenn keine anfällt oder sie im Preis steckt. Ob und wie viel, hängt vom Ort der Con ab: bitte steuerlich klären.'))) : null,
-      examples()),
+      examples(), taxHintBox()),
     payOn() ? tariffCard() : null,
     first ? null : offer,
     draft.meals.offered ? el('div', { class: 'card vw-sec' },
       el('h3', { text: T('Auf der Pinnwand') }),
-      help(T('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Essen › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen. Für den Abreisetag kannst du im Essensplan eine Pflichtfrage für die Anmeldung anlegen, z. B. wer noch zu Mittag isst.')),
-      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensplan' }, T('Essensplan …')), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, T('Küche …')),
-        el('a', { class: 'btn btn-ghost btn-sm', href: '#essensplan' }, T('Mittag am letzten Tag bei der Anmeldung abfragen …')))) : null);
+      help(T('Welche Mahlzeiten es an welchem Tag gibt, legst du im Essensplan fest (Essen › Essensplan). Die Küchenübersicht zählt daraus, wer wann mitisst. Wer die Anmeldung mit der Pinnwand verknüpft, sieht dort sein Essen aus der Anmeldung und muss nichts mehr eintragen.')),
+      el('div', { class: 'actions' }, el('a', { class: 'btn btn-soft btn-sm', href: '#essensplan' }, T('Essensplan …')), el('a', { class: 'btn btn-soft btn-sm', href: '#kueche' }, T('Küche …')))) : null);
+}
+/** Unter „Preise“: Hier stehen Gesamtpreise; ob und wo sie nach Leistungen und Steuersätzen getrennt werden, hängt von Steuer und Rechtsform ab. */
+function taxHintBox() {
+  const x = data.tax, tax = landOf(window.CV_LAND).tax;
+  if (!x || tax.addOn || x.form === 'privat' && x.mode === 'none') return null; // Sales Tax hat hier ihr eigenes Feld
+  const name = T(tax.name), on = mods().rechnung, link = (t, cls = 'btn btn-soft btn-sm') => el('a', on ? { class: cls, href: '#rechnung', onclick: () => openRequest('inv-cfg') } : { class: cls, href: '#module' }, on ? t : T('Modul „Rechnungen“ einschalten'));
+  const box = (cls, title, text, t) => el('div', { class: cls, id: 'preis-steuer', role: 'note' }, el('p', { style: 'margin:0' }, el('b', { text: title }), ' ', text), el('div', { class: 'actions', style: 'margin-top:8px' }, link(t)));
+  if (x.mode === 'margin') return box('note', T('Hier stehen Gesamtpreise.'), T('Bei dieser Con wird nur die Marge versteuert. Kosten und eigene Leistungen trägst du unter „Rechnungen“ ein.'), T('Marge und Leistungen ansehen'));
+  if (x.mode === 'rate') return x.split
+    ? box('note', T('Hier stehen Gesamtpreise.'), T('Unter „Rechnungen“ sind sie nach Leistungen und Steuersätzen aufgeteilt. Änderst du hier einen Preis, prüfe danach die Aufteilung.'), T('Aufteilung prüfen'))
+    : box('note', T('Hier stehen Gesamtpreise.'), T('Gelten für Übernachtung, Essen oder Getränke verschiedene Steuersätze, teilst du die Preise unter „Rechnungen“ nach Leistungen auf. Welche Sätze gelten, klär bitte steuerlich.'), T('Preise nach Leistungen aufteilen'));
+  if (x.status === 'regel') return box('warn', tf('Für diese Con ist noch keine {*} eingestellt.', name), T('Unter „Land & Recht“ steht, dass du sie ausweist. Stell sie unter „Rechnungen“ ein. Dort lassen sich die Preise auch nach Leistungen mit verschiedenen Steuersätzen aufteilen.'), T('Steuer einstellen'));
+  if (x.status === 'klein' || x.status === 'frei') return el('p', { class: 'help', id: 'preis-steuer', text: tf('Laut „Land & Recht“ weist du keine {*} aus. Die Preise müssen deshalb nicht nach Leistungen getrennt werden.', name) });
+  return el('p', { class: 'help', id: 'preis-steuer' }, tf('Hier stehen Gesamtpreise. Weist du {*} aus und gelten verschiedene Steuersätze, trennst du die Preise unter „Rechnungen“ nach Leistungen.', name) + ' ', link(T('Zu den Rechnungen'), ''));
 }
 /** Tarife/Ermäßigungen: frei benannt, beliebig viele (bis 20); jede Person wählt bei der Anmeldung höchstens einen. */
 // Ungültige Betragsfelder der Tarife vergessen, wenn sie beim Neuzeichnen verschwinden (Entfernen, Art gewechselt) – sonst bliebe „Speichern“ gesperrt
@@ -1846,9 +1871,33 @@ function regCard(r, sortable) {
         payOn() && r.status === 'confirmed' && r.over ? overBox(r) : null)),
     r.status === 'waitlist' && payOn() && r.paidMs && !r.refund ? el('div', { class: 'warn', text: tf('Steht auf der Warteliste, hat aber schon {*} bezahlt. Bitte nachrücken lassen oder das Geld zurückzahlen.', euroTxt(r.paidAmount ?? r.amount)) }) : null,
     r.refund ? refundBox(r) : null,
+    billingLine(r),
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));
   return el('div', { class: 'reg-row', 'data-id': r.id }, isAdmin ? pick || el('span') : null, sortable ? waitGrip(r, pos) : null, d); // Platz fürs Kästchen immer freihalten: alle Zeilen gleich breit
+}
+/** Rechnungsadresse: Stand und Knopf zum Eintragen oder Ändern (nur Admins, nur mit Modul „Rechnungen“). */
+function billingLine(r) {
+  if (!list.invoicing || r.status === 'cancelled') return null;
+  const b = r.billing;
+  return el('div', { class: 'mail-line bill-line' }, el('p', { class: 'help', style: 'margin:0' }, el('b', { text: T('Rechnungsadresse') + ': ' }), b ? el('span', { translate: 'no', text: [b.company, b.name, ...b.address.split('\n')].map(x => x.trim()).filter(Boolean).join(', ') }) : T('noch keine')),
+    el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => billingDialog(r) }, b ? T('Ändern') : T('Eintragen')));
+}
+function billingDialog(r) {
+  const p = r.persons[0], d = r.billing ? { ...r.billing } : { name: p ? fullName(p) : '', company: '', address: '', vatId: '', reference: '' };
+  const inp = (key, max, o = {}) => el(o.multi ? 'textarea' : 'input', { type: o.multi ? null : 'text', rows: o.multi ? 3 : null, maxlength: max, placeholder: o.ph, value: d[key], oninput: e => { d[key] = e.target.value; } });
+  const name = inp('name', 120), address = inp('address', 300, { multi: true, ph: T('Straße Nr.\nPLZ Ort\nLand') });
+  const store = async (dlg, btn, billing, ok) => { btn.disabled = true; const res = await act('orga/anmeldung/reg/' + r.id, { billing }, ok); if (res) dlg.close(); else btn.disabled = false; };
+  popup({ title: tf('Rechnungsadresse · {*}', r.ref), foot: dlg => [
+    el('button', { class: 'btn btn-primary', type: 'button', onclick: e => {
+      if (!d.name.trim() && !d.company.trim()) return needField(name, T('Bitte einen Namen oder eine Firma eintragen.'));
+      if (!d.address.trim()) return needField(address, T('Bitte die Anschrift eintragen.'));
+      store(dlg, e.currentTarget, d, T('Rechnungsadresse gespeichert.'));
+    } }, T('Speichern')),
+    r.billing ? el('button', { class: 'btn btn-ghost', type: 'button', onclick: e => store(dlg, e.currentTarget, null, T('Rechnungsadresse entfernt.')) }, T('Entfernen')) : null,
+    el('button', { class: 'btn btn-ghost', type: 'button', onclick: () => dlg.close() }, T('Abbrechen'))].filter(Boolean) },
+  el('p', { class: 'help', text: T('Neue Rechnungen zu dieser Anmeldung übernehmen diese Angaben. Schon erstellte Rechnungen bleiben, wie sie sind. Die Person sieht die Adresse unter „Meine Anmeldung“.') }),
+  field(T('Name'), name), field(T('Firma oder Verein'), inp('company', 120), null, T('optional')), field(T('Anschrift'), address), field(T('USt-IdNr. / VAT-Nr.'), inp('vatId', 30), null, T('optional')), field(T('Referenz (z. B. Bestellnummer)'), inp('reference', 60), null, T('optional')));
 }
 /** Pinnwand-Zugang (Konto): Stand und „Zugang schicken“ – sobald bestätigt und bezahlt (oder kostenlos). */
 function accessBox(r) {
@@ -1960,7 +2009,7 @@ function mealAnswerLine(p) {
   return el('div', { class: 'per-tools' }, rows.map(([q, sl]) => {
     const v = sl.id in a ? String(a[sl.id]) : '';
     return el('label', { class: 'help meal-ans' }, el('span', null, ico('essen'), ' ' + sl.label + (q.active ? '' : T(' (Frage aus)')) + ':'),
-      el('select', { 'aria-label': tf('{*} {*} für {*}', q.title, sl.label, fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/essen', { slotId: sl.id, value: e.target.value === '' ? null : e.target.value === 'true' }, T('Gespeichert.')) },
+      el('select', { 'aria-label': tf('{*} für {*}', sl.label, fullName(p)), onchange: e => act('orga/anmeldung/person/' + p.id + '/essen', { slotId: sl.id, value: e.target.value === '' ? null : e.target.value === 'true' }, T('Gespeichert.')) },
         [['', T('keine Angabe')], ['true', T('isst mit')], ['false', T('isst nicht mit')]].map(([k, t]) => el('option', { value: k, selected: k === v ? true : null, text: t }))));
   }));
 }
@@ -2250,7 +2299,36 @@ const invSkip = new Set();
 const invDraft = { subject: T('Einladung: {Con}'), tpl: '',
   body: T('Hallo {Vorname},\n\nwir laden dich herzlich ein:\n\n{Con}\n{Con-Datum}\n\nWir würden uns freuen, dich wiederzusehen!') };
 /** Vor dem Abschicken: was der Server sicher ablehnen würde, gleich hier melden. */
-const invCheck = () => { const p = problems('einladung', [invDraft.subject, invDraft.body]); if (p.length) { toast(tf('Nicht verschickt: {*}.', p.join('; ')), 8000); return false; } return true; };
+/** Was am Text noch fehlt (leerer Betreff ist erlaubt, der Server setzt dann seinen ein). */
+const invProblems = () => invDraft.body.trim() ? problems('einladung', [invDraft.subject, invDraft.body]) : [T('Bitte einen Einladungstext schreiben.')];
+const invStandard = { subject: invDraft.subject, body: invDraft.body };
+const invCheck = () => {
+  const p = invProblems(); if (!p.length) return true;
+  toast(tf('Nicht verschickt: {*}.', p.map(x => x.replace(/\.$/, '')).join('; ')), 8000);
+  // Karte aufklappen und zum betroffenen Feld
+  const card = $('main').querySelector('[data-fold=invText]'); if (!card) return false; // i18n-ok: Selektor und Tastennamen
+  card.open = true;
+  const field = invDraft.body.trim() && problems('einladung', [invDraft.subject]).length ? card.querySelector('input[type=text]') : card.querySelector('textarea'); // i18n-ok: Selektor und Tastennamen
+  if (field) { field.scrollIntoView({ block: 'center', behavior: window.CV.scrollBehavior() }); field.focus({ preventScroll: true }); }
+  return false;
+};
+/** Kopf der Karte „Einladungstext“: was fehlt, Standardtext oder der Betreff. */
+function invTag(box) {
+  const s = invDraft.subject.trim();
+  box.replaceChildren(invProblems().length ? foldWarn(T('Noch nicht versandfertig'))
+    : invDraft.subject === invStandard.subject && invDraft.body === invStandard.body ? el('span', { class: 'fold-tag', text: T('Standardtext') })
+    : el('span', { class: 'fold-tag', translate: 'no', text: s.length > 40 ? s.slice(0, 39).trimEnd() + '…' : s || T('Einladung: {Con}') }));
+}
+function invTextCard() {
+  const tag = el('span', { class: 'fold-tags' }), paint = () => invTag(tag);
+  const card = foldCard('invText', el('h3', { text: T('Einladungstext') }), '', { keep: true, tag },
+    textEditor({ kind: 'einladung', api, toast, draft: invDraft, rerender: render, subjectPh: T('Einladung: {Con}'),
+      note: T('Unten hängt die App den persönlichen Anmeldelink (Angaben schon eingetragen) und einen Link zum Abmelden an.') }),
+    el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: invitePreviewPopup }, T('Mailvorschau ansehen'))));
+  card.addEventListener('input', paint);
+  paint();
+  return card;
+}
 function loadInv(force) {
   if (invLoading) return invLoading;
   if ((inv || invErr) && !force) return Promise.resolve(inv);
@@ -2291,10 +2369,7 @@ function secInvites() {
   } }, n ? n + (n === 1 ? T(' Einladung prüfen und verschicken …') : T(' Einladungen prüfen und verschicken …')) : T('Niemand mehr einzuladen'));
   return el('div', { class: 'vw-sec' },
     warn.length ? el('div', { class: 'warn', role: 'note' }, el('b', { text: T('Hinweise') }), el('ul', null, warn.map(w => el('li', null, linked(w))))) : null,
-    el('div', { class: 'card vw-sec' }, el('h3', { text: T('Einladungstext') }),
-      textEditor({ kind: 'einladung', api, toast, draft: invDraft, rerender: render, subjectPh: T('Einladung: {Con}'),
-        note: T('Unten hängt die App den persönlichen Anmeldelink (Angaben schon eingetragen) und einen Link zum Abmelden an.') }),
-      el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: invitePreviewPopup }, T('Mailvorschau ansehen')))),
+    invTextCard(),
     manualCard(),
     !inv.admin ? el('p', { class: 'help', text: T('Teilnehmende früherer Cons einladen kann nur der Admin. Dafür braucht es Adressen anderer Cons, die Orga-Links bewusst nicht sehen.') }) :
     el('div', { class: 'card vw-sec' }, el('h3', { text: T('Teilnehmende früherer Cons einladen') }),
@@ -2406,7 +2481,7 @@ function reviewPage() {
     meals.offered ? yes(T('Verpflegung'), tf('Übernachtung: {*}', T({ none: 'keine', optional: 'wählbar', included: 'immer dabei' }[meals.overnight] || 'immer dabei')) + (s.dayGuests ? ' · ' + tf(s.overnight ? 'Tagesgäste: {*}' : 'Teilnahme: {*}', T({ none: 'keine', optional: 'wählbar', required: 'immer dabei' }[meals.dayGuests] || '')) : ''), '#essen') : no(T('Verpflegung'), T('kein Essen über die Anmeldung'), '#essen'),
     meals.offered ? (meals.veg || meals.vegan ? yes(T('Ernährungsform'), tf('{*} zur Auswahl', [meals.veg ? T('vegetarisch') : '', meals.vegan ? T('vegan') : ''].filter(Boolean).join(', ')), '#essen') : no(T('Ernährungsform'), T('vegetarisch/vegan nicht zur Auswahl'), '#essen')) : null,
     yes(T('Allergien, Unverträglichkeiten'), T('freiwilliger Freitext (immer), dazu die Bitte, schwere Allergien direkt mit der Orga abzusprechen'), null),
-    sq.length ? yes(T('Essensfrage bei der Anmeldung'), sq.map(q => q.title + (q.editUntilMs ? ' ' + tf('(änderbar bis {*})', new Date(q.editUntilMs).toLocaleDateString((window.CV?.locale || 'de-DE'))) : T(' (danach nur Orga)'))).join(' · '), '#essensplan') : no(T('Essensfrage bei der Anmeldung'), T('z. B. Mittag am letzten Tag: nicht gestellt'), '#essensplan'),
+    sq.length ? yes(T('Zusätzlich abgefragte Mahlzeiten'), sq.map(q => q.slots.map(x => x.label).join(', ') + (q.editUntilMs ? ' ' + tf('(änderbar bis {*})', new Date(q.editUntilMs).toLocaleDateString((window.CV?.locale || 'de-DE'))) : T(' (danach nur Orga)'))).join(' · '), '#essen') : no(T('Zusätzlich abgefragte Mahlzeiten'), T('keine: Wer mit Essen angemeldet ist, zählt bei allen Mahlzeiten'), '#essen'),
     s.minors ? yes(T('„Unter 18“'), T('mit volljähriger Aufsichtsperson'), '#anmeldung') : no(T('„Unter 18“'), T('wird nicht abgefragt'), '#anmeldung'),
     yes(T('Einladungen zu künftigen Cons'), T('Pflichtfrage ja/nein (immer)'), null),
     priced ? yes(T('Preise'), [s.dayGuests ? tf(s.overnight ? 'Tagesgast {*}/Tag' : 'Teilnahme {*}/Tag', euroTxt(s.prices.dayGuest)) : '', s.overnight ? (s.roomChoice === false || s.priceByType === false ? tf('Übernachtung {*}/Nacht', euroTxt(s.prices.night)) : T('Übernachtung je Zimmerart')) : ''].filter(Boolean).join(' · '), '#essen') : no(T('Preise'), 'alles kostenlos', '#essen'),
@@ -2609,7 +2684,7 @@ async function saveAll() {
     inv = null; // Einladungen zeigen den Stand der Anmeldung – nach dem Speichern neu laden
     const notes = saveNotes.splice(0); syncSave(); render(); toast([T('Gespeichert.'), ...notes].join(' '), notes.length ? 15000 : undefined); return true;
   }
-  catch (e) { saveErr = e.message; syncSave(); render(); return false; } // steht in der Leiste, bis etwas geändert wird
+  catch (e) { saveErr = e.message; if (/Pauschalreise|package/i.test(e.message)) folds.set('travel', true); syncSave(); render(); return false; } // steht in der Leiste, bis etwas geändert wird
   finally { b.disabled = no.disabled = main.inert = false; }
 }
 $('save').addEventListener('click', saveAll);

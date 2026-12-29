@@ -109,7 +109,7 @@ def build():
     y = header(c, logo, 'Guide for admins', 'Using Con-Verwaltung', 'For new admins: from the first sign-in to after the con')
     y -= 8 * mm
     y = text(y, 'Con-Verwaltung organises your board game con in one place: <b>registration</b> (with rooms, meals, costs and waiting list), '
-                'the <b>game table board</b> (open tables, join in, announcements, meal polls, games and flea market) and everything '
+                'the <b>game table board</b> (open tables, join in, announcements, meal questions, games and flea market) and everything '
                 'the organisers need for it. You don\'t need to install anything. It all runs in the browser, on a PC and on a phone. '
                 'This guide explains where to find what and how a con typically runs. The interface can be switched between German and English '
                 'with the language button at the top; as an admin you set the language for everyone under <b>Settings › Appearance › Language</b>.', 10)
@@ -181,7 +181,7 @@ def build():
         ('Set up registration', '<b>Registration</b> (open from–until, places, “Organisers allocate places”, “Who may register?”) · '
                                 '<b>Texts</b> (info, privacy) · <b>Overnight stay &amp; rooms</b> · <b>Meals &amp; prices</b> · <b>Payment</b> (payment options, account, reference) · <b>Legal matters</b>.'),
         ('Participants', '<b>Registrations</b> · <b>Room plan</b> · <b>Arrival</b> · <b>Export &amp; print</b> · <b>Group email</b> · <b>Invitations</b>.'),
-        ('Food', '<b>Meal plan</b> (meals, times, dishes; <b>meal question at registration</b>; <b>self-catering con</b>) · <b>Meal polls</b> · '
+        ('Food', '<b>Meal plan</b> (meals, times, dishes; <b>self-catering con</b>) · '
                  '<b>Kitchen</b> · <b>Cooking &amp; shopping</b> · <b>Recipe collection</b>.'),
         ('Board', '<b>Game rooms &amp; tables</b> (“Open tables from”, join only during the con, fields, rooms) · <b>Quick pick</b> · <b>People &amp; PINs</b> (name rule, who may use the board, '
                   'create person) · <b>Announcements</b> · <b>Programme</b> · <b>Notice &amp; organiser notes</b> · <b>Games &amp; flea market</b> (view, change, remove entries).'),
@@ -197,7 +197,7 @@ def build():
     y = heading(y, 'How a con runs', 50 * mm)
     y = sub(y - 3 * mm, 'Months before: preparing the con')
     y = bullets(y, [
-        'Create the con (draft). Under <b>Con</b>: <b>Location &amp; dates</b> (the location can have several lines, like an address; if <b>{Con-Location}</b> is alone on a line, it keeps them in texts and emails too), <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan, with each meal <b>at a set time</b> or <b>during a time window</b> (start and end, e.g. 12:00 to 13:30).',
+        'Create the con (draft). Under <b>Con</b>: <b>Location &amp; dates</b> (the location can have several lines, like an address; if <b>{Con-Location}</b> is alone on a line, it keeps them in texts and emails too), <b>Name &amp; appearance</b> (logo and favicon as the https address of an image); under <b>Food</b> the meal plan, with each meal <b>at a set time</b> or <b>during a time window</b> (start and end, e.g. 12:00 to 13:30). If you move the dates later, the app asks whether tables, programme and meals should move along, be deleted or stay.',
         'Under <b>Con › Modules</b> decide what the con uses (default: everything): board, rooms &amp; tables, table chat, games, programme, my plan, registration, prices (off: free), '
         'food, cooking &amp; shopping, log and more. Each has a short description; “Quick choice”: everything / board only / lean / registration only. The areas are collapsed at first; the app remembers on each device what you expand. '
         'Switched-off parts disappear from management, board and registration; the data stays. If you switch off a <b>core module</b> such as “Board”, all modules that need it are switched off too. Afterwards you switch them on again one by one. Only an admin may switch.',
@@ -284,7 +284,7 @@ def build():
         'In the <b>Kitchen</b>, at the top you see how many people eat at each meal of each day, and how many of them are vegetarian, vegan or have an allergy; tap a row to see who. Below are the allergies in groups (e.g. “Nuts · 4 people”) and the diets, each with its days; who it is, is under <b>“More”</b>. <b>“Print with names”</b> lists everyone individually, <b>“Print without names”</b> shows the numbers and the wording of the details, but not who it is, e.g. for an external kitchen. Every printout fetches the latest figures first; the time is at the top of the sheet. The groups are built from keywords, what counts is always the wording.',
         'Clarify <b>severe allergies</b> in person with the participant and the kitchen before the con; the registration asks participants to talk to you directly. Under “Meals &amp; prices” you can enter a <b>note from the kitchen</b>, e.g. what it can cook and what it cannot. It appears in the registration next to diet and allergies.',
         'If an allergy or diet says “at most 2 per meal” together with “4 different people in total”, this means: four people eat vegetarian over the whole con, but never more than two at the same meal, for example day guests on different days. Someone with several allergies appears in several rows (“1 of them also: milk”) but counts only once.',
-        'Only admins can change how it counts, under Food › Kitchen. <b>“Exactly by arrival and departure”</b> counts overnight guests from dinner on the day they arrive to breakfast on the day they leave. <b>“Full days”</b> counts everyone who is there on a day for every meal of that day. This is handy if the kitchen needs one fixed number per day. Only people who answer “no” to the <b>meal question at registration</b> are then missing from that meal; meal polls on the board do not count.',
+        'Only admins can change how it counts, under Food › Kitchen. <b>“Full days”</b> is the default: anyone registered with meals counts for all meals in the meal plan on every day they are there. <b>“Exactly by arrival and departure”</b> only counts overnight guests from dinner on the day they arrive to breakfast on the day they leave. With full days, only people who answer “no” to a <b>meal you ask about separately</b> or opt out in a meal question on the board are then missing from that meal.',
     ])
     y = B.breit(y, 'kueche', 'Food › Kitchen: the numbers per meal at the top, below them allergies and diets with their days.', 112 * mm)
     y = bullets(y, [
@@ -307,14 +307,18 @@ def build():
     ])
     y = B.breit(y, 'spiele', 'Board › Games &amp; flea market: check games brought along, wishes and offers in one place.', 86 * mm)
     y = bullets(y, [
-        '<b>Meals are asked about in two places.</b> <b>Registration</b> already asks about the regular meals of the con: who is eating, vegetarian or vegan, allergies. You do not need to create anything else for that.',
-        '<b>Meal polls</b> on the board are for anything extra or different, e.g. “Pizza instead of dinner”, a barbecue together or a visit to a restaurant. Everyone on the board sees them and answers “I\'m eating with you” or “No, thanks”. If you choose a meal that registration already asks about, the form tells you.',
+        '<b>Before the con</b> only <b>registration</b> asks about meals: who is eating, vegetarian or vegan, allergies. Anyone registered with meals counts for all meals. If not everyone is having a certain one, for example dinner on the arrival day or lunch on the departure day, choose it under Set up registration › Meals &amp; prices in <b>“Ask about individual meals”</b>. Everyone who is there that day then answers yes or no.',
     ])
-    y = B.breit(y, 'essensabfragen', 'Food › Meal polls: on the left what registration asks, on the right what the poll on the board is for.', 92 * mm)
+    y = B.breit(y, 'mahlzeiten', 'Set up registration › Meals &amp; prices: choose the meals the registration should ask about.', 78 * mm)
+    y = bullets(y, [
+        '<b>During the con</b> you ask under Board › Announcements with a <b>question about meals</b>. When you create it, you choose what the answer means for the kitchen. <b>“Who is eating?”</b>: “yes” adds, “no” subtracts, without an answer the registration applies. <b>“Something else instead”</b>, e.g. pizza instead of dinner: whoever says yes counts for the pizza and no longer for dinner. <b>“In addition”</b>, e.g. a barbecue or cake: a number of its own, the meals stay as they are.',
+        'The latest answer always applies and nobody is counted twice. In the kitchen, the line below the number shows how it comes about, e.g. “45 from sign-ups, 3 opted out”. Pizza and barbecue have a line of their own. Questions from older versions have no meaning set yet. A note under Announcements asks you to choose one.',
+    ])
+    y = B.breit(y, 'rueckfrage', 'Board › Announcements: question about meals. First you choose what the answer means for the kitchen.', 92 * mm)
     y = sub(y, 'If you cater for yourselves', 70 * mm)
     y = bullets(y, [
         'Under <b>Food › Meal plan</b> switch on “Self-catering con” and choose for each meal: cook together, order or everyone for themselves. '
-        'In the meal polls participants can then say that they help cook or what they order.',
+        'In the meal questions participants can then say that they help cook or what they order.',
         'Under <b>Food › Cooking &amp; shopping</b> choose cooking teams from the confirmed participants (team name or further names as free text), add orders and enter recipes for 1–4 people. '
         'The shopping list scales the quantities up for the respective target group (e.g. vegan only). General purchases keep their fixed quantity.',
         'The <b>Recipe collection</b> (under Food, for all cons) holds 20 templates (with meat, vegetarian, vegan) and your own recipes, with preparation and allergens per ingredient; '
@@ -343,9 +347,9 @@ def build():
     y = sub(y, 'Money, invoices and tax office')
     y = bullets(y, [
         'The <b>currency</b> is set under Settings before the first payment or invoice (EUR, CHF, USD or GBP). Prices are not converted. The currency is then locked.',
-        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. If room, food, drinks or programme have different rates, switch on <b>Split prices by service</b> there: enter the shares per night or day, examples show the result, and the price stays the same. Drinks can be a share in % or a fixed amount. If you buy in rooms or food and resell them in your own name, there is <b>Margin only (travel services)</b> for Germany and Austria: enter your purchase costs, the invoice gets the required note, and “Margin statement” compares planned and actual costs. Ask your tax adviser what applies to you. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
+        '<b>Invoices</b> can be enabled per convention. Under Registration › Invoices set the issuer and tax rates. If room, food, drinks or programme have different rates, switch on <b>Split prices by service</b> there: enter the shares per night or day, examples show the result, and the price stays the same. Drinks can be a share in % or a fixed amount. You can add up to five other services with your own names, such as a shuttle. If you buy in rooms or food and resell them in your own name, there is <b>Margin only (travel services)</b> for Germany and Austria: enter your purchase costs, the invoice gets the required note, and “Margin statement” compares planned and actual costs. Ask your tax adviser what applies to you. For UK VAT in foreign currency enter the GBP exchange rate, date and source. “Preview invoice (PDF)” shows a draft without assigning a number. PDF invoices can be emailed and downloaded under “My registration”. Use the check code to verify the payment details.',
         '<b>View sample invoice</b> shows your settings as a PDF, even before there are registrations and before you save. An invoice needs a confirmed place and an amount, for day guests too. If something is missing, the page says why.',
-        '<b>Sending invoices:</b> with “Create several” you tick everyone who should get one. Every invoice you create is available for download under “My registration” straight away. An email only goes out if you tick “Send by email with PDF right away” or tap “Send by email” later. It also works automatically: on confirmation (invoice with a due date) or when payment arrives (the invoice states the amount paid). The registration needs a billing address for this.',
+        '<b>Sending invoices:</b> with “Create several” you tick everyone who should get one. Every invoice you create is available for download under “My registration” straight away. An email only goes out if you tick “Send by email with PDF right away” or tap “Send by email” later. It also works automatically: on confirmation (invoice with a due date) or when payment arrives (the invoice states the amount paid). The registration needs a billing address for this. If it is missing, add it under Participants › Registrations in the opened registration.',
     ])
     y = B.breit(y, 'rechnungen', 'Set up registration › Invoices: issued invoices, with settings and issuer below.', 92 * mm)
     y = bullets(y, [

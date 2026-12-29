@@ -9,12 +9,14 @@ import { checkLock, clearFails, clientIp, recordFail } from './lock';
 import { type ConRow, EXTRA_KEYS, PLAN_ADMIN_MSG, bump, conFormStamp, logStmt, orgaOf, requireOrga, settingsOf, tableFieldsOf, boardClosed, reauthLive, STALE_LIST, range, endTooSoon, movesIntoPast, PAST_ADMIN_MSG } from './con';
 import { conInput } from './validate';
 import { line, nameKey } from './rules';
-import { whenText, zonedMs, zonedParts } from './tz';
+import { datePlus, whenText, zonedMs } from './tz';
 import type { TableRow } from './module/pinnwand/tables';
-import { changePush } from './module/pinnwand/benachrichtigungen';
+import { changePush, kickReminders, movedPush } from './module/pinnwand/benachrichtigungen';
 import { publicCon } from './module/pinnwand/board';
 import { openSecret, sealSecret } from './mailsend';
 import { autoOf } from './purge';
+import { daysBetween, moveCheck, moveChoice, moveLog, moveStmts } from './umzug';
+import { loadRegSettings } from './module/anmeldung/registration';
 
 const fail = (status: number, msg: string): never => { throw new ApiError(status, msg); };
 const SESSION_MS = 30 * 864e5;
@@ -166,12 +168,16 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
     if (!to || !movedFrom) fail(400, 'Bitte wähle, wohin die Tische umziehen.');
     target.set(movedFrom!.name_key, to!.name);
   }
+  // Eintrag samt seinen kommenden Partien löschen (ausdrücklich gewählt; n = so viele hat die Seite angezeigt)
+  const drop = b.dropTables as { from?: string; n?: number } | undefined, dropKey = drop?.from ? nameKey(String(drop.from)) : '';
   const now = Date.now(), ahead = (await env.DB.prepare("SELECT * FROM game_tables WHERE con_id = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ? ORDER BY start_ms").bind(con.id, now).all<TableRow>()).results;
   const at = (t: TableRow) => nameKey(String((K.col === 'room' ? t.room : t.spot) || ''));
   for (const o of old.filter(o => !target.has(o.name_key))) {
     const n = ahead.filter(t => at(t) === o.name_key).length;
+    if (n && o.name_key === dropKey) { if (n !== Number(drop!.n)) throw new ApiError(409, STALE_LIST, { stale: true }); continue; }
     if (n) fail(409, K.inIt + ' „' + o.name + '“ ' + (n === 1 ? 'ist noch eine Partie' : 'sind noch ' + n + ' Partien') + ' geplant. Bitte erst verlegen.');
   }
+  const dropped = dropKey && !target.has(dropKey) ? ahead.filter(t => at(t) === dropKey) : [];
   // Umzug: Ein Tisch trägt zur selben Zeit nur eine Partie (Dauerspiele zählen nicht) – wie beim Verlegen einer einzelnen Partie
   const moving = movedFrom ? ahead.filter(t => at(t) === movedFrom!.name_key) : [], dest = movedFrom ? target.get(movedFrom.name_key)! : '';
   if (K.col === 'spot') for (const t of moving.filter(t => !t.multi_day)) {
@@ -198,6 +204,7 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
           .bind(tid, con.id, r.name, nameKey(r.name), r.hint, r.sort, room, keep ? prev!.x ?? null : null, keep ? prev!.y ?? null : null);
       })()
       : env.DB.prepare(`INSERT INTO ${K.table} (id, con_id, name, name_key, hint, sort) VALUES (?, ?, ?, ?, ?, ?)`).bind(keepId(r), con.id, r.name, nameKey(r.name), r.hint, r.sort)),
+    ...dropped.flatMap(t => [env.DB.prepare("UPDATE game_tables SET status = 'deleted' WHERE id = ?").bind(t.id), logStmt(env, { con: con.id, table: t.id, action: 'geloescht', actor: 'Orga', game: t.game })]),
     // Partien, Programm und Tische ziehen mit; Tische eines ersatzlos gelöschten Raums stehen danach in „jeder Raum“
     ...follows,
     ...(K.table === 'rooms' ? [
@@ -210,7 +217,8 @@ async function applyPlaces(env: Env, con: ConRow, K: typeof PLACES[keyof typeof 
   ]);
   // Umgezogene Partien: Nachricht an alle, die damit rechnen (Umbenennen allein ist kein Umzug)
   for (const t of moving) await changePush(env, con, t, { ...t, [K.col]: dest, ...(destRoom && t.room ? { room: destRoom } : {}) }, '');
-  return { ok: true, renamed: renamed.length, moved: moving.length };
+  for (const t of dropped) await changePush(env, con, t, null, '');
+  return { ok: true, renamed: renamed.length, moved: moving.length, dropped: dropped.length };
 }
 
 /* ---------- Con-Einstellungen ---------- */
@@ -222,21 +230,6 @@ export async function printContact(req: Request, env: Env, con: ConRow) {
   await env.DB.prepare(`UPDATE cons SET settings = ${kontakt ? "json_set(COALESCE(NULLIF(settings, ''), '{}'), '$.printContact', ?)" : "json_remove(COALESCE(NULLIF(settings, ''), '{}'), '$.printContact')"} WHERE id = ?`)
     .bind(...(kontakt ? [kontakt, con.id] : [con.id])).run();
   return json({ kontakt });
-}
-/** Andere Zeitzone: Was mit Uhrzeit eingetragen ist, behält seine Uhrzeit (14:00 bleibt 14:00) – die gespeicherten Zeitpunkte ziehen um. */
-const ZONED: [table: string, cols: string[], where: string][] = [
-  ['game_tables', ['start_ms'], 'con_id = ?1'], ['programme', ['start_ms', 'end_ms'], 'con_id = ?1'], ['runde_gesucht', ['from_ms', 'until_ms'], 'con_id = ?1'],
-  ['meal_polls', ['open_from_ms', 'edit_until_ms'], 'con_id = ?1'], ['meal_slots', ['deadline_ms'], 'poll_id IN (SELECT id FROM meal_polls WHERE con_id = ?1)'],
-];
-async function zoneStmts(env: Env, conId: string, from: string, to: string) {
-  const out: D1PreparedStatement[] = [];
-  for (const [table, cols, where] of ZONED) {
-    const rows = (await env.DB.prepare(`SELECT ${cols.join(', ')} FROM ${table} WHERE ${where}`).bind(conId).all<Record<string, number | null>>()).results;
-    const map: Record<string, number> = {};
-    for (const r of rows) for (const k of cols) { const ms = r[k]; if (ms && ms > 0) { const p = zonedParts(ms, from); map[ms] = zonedMs(p.date, p.clock, to) + ms % 60e3; } }
-    if (Object.keys(map).length) out.push(env.DB.prepare(`UPDATE ${table} SET ${cols.map(k => `${k} = COALESCE(json_extract(?2, '$."' || ${k} || '"'), ${k})`).join(', ')} WHERE ${where}`).bind(conId, JSON.stringify(map)));
-  }
-  return out;
 }
 /** Orga: Name, Zeitraum, „Mitspielen nur während der Con“, „Tische ab“. Kommende Tische müssen im Zeitraum bleiben. */
 export async function saveSettings(req: Request, env: Env, con: ConRow) {
@@ -252,14 +245,8 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     const m = tablesFrom.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2})$/);
     if (!m) fail(400, 'Bitte Datum und Uhrzeit für „Tische eröffnen ab“ wählen.');
     tablesFrom = m![1] + ' ' + m![2];
-    if (zonedMs(m![1], m![2], c.timeZone) >= zonedMs(c.lastDay, c.endTime, c.timeZone)) fail(400, '„Tische eröffnen ab“ muss vor dem Con-Ende liegen.');
   }
-  // Bestehende Tische stehen noch in der bisherigen Zeitzone (sie ziehen erst unten mit um)
-  const fromMs = zonedMs(c.firstDay, '00:00', con.time_zone), toMs = zonedMs(c.lastDay, '24:00', con.time_zone);
-  const out = await env.DB.prepare(
-    `SELECT game FROM game_tables WHERE con_id = ? AND status != 'deleted' AND start_ms + duration_min * 60000 > ? AND (start_ms < ? OR start_ms > ? OR day < ? OR day > ?)`)
-    .bind(con.id, Date.now(), fromMs, toMs, c.firstDay, c.lastDay).all<{ game: string }>();
-  if (out.results.length) fail(409, (out.results.length === 1 ? '1 Tisch („' : out.results.length + ' Tische (z. B. „') + out.results[0].game + '“) läge' + (out.results.length === 1 ? '' : 'n') + ' außerhalb des neuen Zeitraums. Bitte erst verschieben oder löschen.');
+  const offDays = daysBetween(con.first_day, c.firstDay), oldFrom = settingsOf(con).tablesFrom || '';
   const url = (v: unknown, label: string) => { const u = String(v ?? '').trim(); if (u && (!/^https:\/\/[^\s"'<>]+$/i.test(u) || u.length > 500)) fail(400, label + ': bitte eine vollständige Adresse mit https:// eingeben (oder leer lassen).'); return u; };
   const settings = { ...settingsOf(con), signupOnlyDuring: b.signupOnlyDuring !== false, tablesFrom,
     logoUrl: b.logoUrl === undefined ? settingsOf(con).logoUrl : url(b.logoUrl, 'Logo'), faviconUrl: b.faviconUrl === undefined ? settingsOf(con).faviconUrl : url(b.faviconUrl, 'Favicon'),
@@ -277,6 +264,18 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   const was = settingsOf(con), look = (x: Record<string, unknown>) => JSON.stringify([x.logoUrl, x.faviconUrl, x.place, x.theme]);
   if (!who.admin && (look(settings) !== look(was as unknown as Record<string, unknown>) || c.name !== con.name || c.subtitle !== (con.subtitle || '') || c.firstDay !== con.first_day || c.lastDay !== con.last_day
     || c.startTime !== con.start_time || c.endTime !== con.end_time || c.timeZone !== con.time_zone)) fail(403, PLAN_ADMIN_MSG);
+  // Neuer Zeitraum: Was an den alten Tagen hängt, zieht mit, fällt weg oder bleibt. Die Seite fragt (askMove), ohne Antwort wird nichts gespeichert.
+  const found = await moveCheck(env, con, c), how = found.ask ? moveChoice(b.move, found.ask) : {};
+  if (found.ask && !how) {
+    if (b.askMove === true) throw new ApiError(409, 'Zu den bisherigen Con-Tagen gibt es schon Einträge. Bitte wähle, was damit geschehen soll.', { move: found.ask });
+    const { n, game } = found.must;
+    if (n) fail(409, (n === 1 ? '1 Tisch („' : n + ' Tische (z. B. „') + game + '“) läge' + (n === 1 ? '' : 'n') + ' außerhalb des neuen Zeitraums. Bitte erst verschieben oder löschen.');
+  }
+  // „Tische eröffnen ab“ zieht mit, wenn es niemand geändert hat und die Tische mitziehen oder es sonst nach dem Con-Ende läge
+  const tooLate = (v: string) => !!v && zonedMs(v.slice(0, 10), v.slice(11), c.timeZone) >= zonedMs(c.lastDay, c.endTime, c.timeZone);
+  const dragFrom = !!offDays && !!tablesFrom && tablesFrom === oldFrom && (how?.tables === 'shift' || tooLate(tablesFrom));
+  if (dragFrom) settings.tablesFrom = tablesFrom = datePlus(tablesFrom.slice(0, 10), offDays) + tablesFrom.slice(10);
+  if (tooLate(tablesFrom)) fail(400, '„Tische eröffnen ab“ muss vor dem Con-Ende liegen.');
   // Pinnwand nur für Angemeldete: true/false fest, null = automatisch
   if (b.boardClosed !== undefined) { if (b.boardClosed === null) delete settings.boardClosed; else settings.boardClosed = b.boardClosed === true; }
   if (b.nameMode !== undefined) { if (b.nameMode === 'nick') settings.nameMode = 'nick'; else delete settings.nameMode; } // nur für neue Einträge
@@ -292,12 +291,13 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
   }
   if (newEnd >= now) delete (settings as Record<string, unknown>).endMovedMs;
   else if (Math.abs(newEnd - oldEnd) > 60e3) settings.endMovedMs = now;
-  const moved = c.timeZone === con.time_zone ? [] : await zoneStmts(env, con.id, con.time_zone, c.timeZone);
+  const zoned = c.timeZone !== con.time_zone, { stmts: moved, gone } = await moveStmts(env, con, c, found, how || {}, settings);
   await env.DB.batch([
     env.DB.prepare('UPDATE cons SET name = ?, subtitle = ?, first_day = ?, last_day = ?, start_time = ?, end_time = ?, settings = ?, time_zone = ? WHERE id = ?')
       .bind(c.name, c.subtitle, c.firstDay, c.lastDay, c.startTime, c.endTime, JSON.stringify(settings), c.timeZone, con.id),
     ...moved,
-    logStmt(env, { con: con.id, action: 'con-einstellungen', actor: 'Orga', details: c.firstDay + '–' + c.lastDay + ' ' + c.startTime + '–' + c.endTime + (moved.length ? ', Zeitzone ' + con.time_zone + ' → ' + c.timeZone : '') }),
+    logStmt(env, { con: con.id, action: 'con-einstellungen', actor: 'Orga', details: c.firstDay + '–' + c.lastDay + ' ' + c.startTime + '–' + c.endTime + (zoned ? ', Zeitzone ' + con.time_zone + ' → ' + c.timeZone : '')
+      + (found.ask && how ? moveLog(found.ask, how) : '') }),
     bump(env, con.id),
   ]);
   // fürs Protokoll: was sich geändert hat
@@ -305,6 +305,17 @@ export async function saveSettings(req: Request, env: Env, con: ConRow) {
     { name: c.name, subtitle: c.subtitle, firstDay: c.firstDay, lastDay: c.lastDay, startTime: c.startTime, endTime: c.endTime, status, ...settings, endMovedMs: undefined }, CON_LABELS);
   const fresh = await env.DB.prepare('SELECT * FROM cons WHERE id = ?').bind(con.id).first<ConRow>();
   const warnings: string[] = [];
+  if (dragFrom) warnings.push(tf('„Tische eröffnen ab“ ist mit umgezogen: {*}.', await langOf(req, env), whenText(zonedMs(tablesFrom.slice(0, 10), tablesFrom.slice(11), c.timeZone), c.timeZone, await langOf(req, env))));
+  if (offDays) {
+    const rs = await loadRegSettings(env, con);
+    if (rs.enabled && [rs.opensAt, rs.closesAt, rs.editUntil, rs.publicFrom, rs.freeCancelUntil].some(Boolean))
+      warnings.push(tf('Die Termine der Anmeldung (Offen ab, Anmeldeschluss, Ändern und Stornieren) sind gleich geblieben. Bitte prüfe sie unter Anmeldung einrichten › Anmeldung.', await langOf(req, env)));
+  }
+  if (how?.tables && how.tables !== 'keep') {
+    const soon = found.tables.some(x => !x.over && (how.tables === 'shift' || gone.includes(x.id)));
+    if (soon && fresh!.status === 'active') await movedPush(env, fresh!, how.tables === 'shift', gone.length > 0);
+    await kickReminders(env, con.id);
+  }
   if (c.firstDay !== con.first_day || c.lastDay !== con.last_day) { // Zeitraum geändert: Wer hat Tage oder Nächte, die es nicht mehr gibt?
     const { results } = await env.DB.prepare(`SELECT DISTINCT g.id, (SELECT TRIM(first_name || ' ' || last_name) FROM registrants WHERE registration_id = g.id ORDER BY sort LIMIT 1) AS name
       FROM registrations g JOIN registrants p ON p.registration_id = g.id, json_each(p.days) d

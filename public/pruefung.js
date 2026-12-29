@@ -27,13 +27,21 @@ export async function loadChecks(slug, token, reg) {
  * Dialog zeigen. action: Text des Knopfs (z. B. „Veröffentlichen“) – dann Promise<boolean> „weitermachen?“;
  * ohne action nur zum Ansehen (Promise<false> beim Schließen). Ohne Funde und mit action: sofort true.
  */
+/** Manche Punkte meinen eine zugeklappte Karte: jetzt öffnen oder für die Zielseite vormerken. */
+export function openCard(text) {
+  if (!/Pauschalreise/.test(text)) return;
+  const card = document.querySelector('[data-fold=travel]'); // i18n-ok: Selektor und Tastennamen
+  if (card) card.open = true;
+  else try { sessionStorage.setItem('cv.openFold', 'travel'); } catch { /* privat: dann bleibt die Karte zu */ }
+}
+
 export function showChecks(checks, { action, title = T('Vorabprüfung') } = {}) {
   if (action && !checks.length) return Promise.resolve(true);
   return new Promise(resolve => {
     const crit = checks.filter(c => c.level === 'kritisch'), tips = checks.filter(c => c.level !== 'kritisch');
     let result = false;
     const item = c => el('li', null, el('span', { text: T(c.text) }), ' ',
-      el('a', { href: c.link, class: 'pf-link', onclick: () => { result = false; d.close(); } }, '→ ', el('span', { text: T(c.label) }))); // eigener Textknoten: wird als Überschrift übersetzt
+      el('a', { href: c.link, class: 'pf-link', onclick: () => { result = false; d.close(); openCard(c.text); } }, '→ ', el('span', { text: T(c.label) }))); // eigener Textknoten: wird als Überschrift übersetzt
     const ok = action ? el('button', { class: 'btn btn-primary', type: 'button', disabled: crit.length > 0,
       onclick: () => { result = true; d.close(); } }, crit.length ? tf('{*} (trotzdem)', action) : action) : null;
     const confirmBox = action && crit.length ? el('label', { class: 'pf-confirm' },

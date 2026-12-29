@@ -1,6 +1,6 @@
 // Jede Seite einmal öffnen: keine Skriptfehler, kein „null“ im Text, nichts ragt über den Rand, das iPhone zoomt nicht hinein.
 import { expect, inspect, test } from './umgebung.mjs';
-const CON = 'ueberblick con aussehen module historie anmeldung texte zimmer essen zahlung rechtliches meldungen rechnung anmeldungen zimmerplan ankunft export rundmail einladungen essensplan essensabfragen kueche kochen rezepte raeume schnellauswahl personen infos programm druck spiele ausgaben orgalinks datenschutz protokoll'.split(' ');
+const CON = 'ueberblick con aussehen module historie anmeldung texte zimmer essen zahlung rechtliches meldungen rechnung anmeldungen zimmerplan ankunft export rundmail einladungen essensplan kueche kochen rezepte raeume schnellauswahl personen infos programm druck spiele ausgaben orgalinks datenschutz protokoll'.split(' ');
 const SETTINGS = 'allgemein sprache impressum zugang admins konten auskunft guv finanzamt zahlungen statistik kennzahlen mail sicherung stoerungen updates verbrauch leistung archiv protokoll'.split(' ');
 const PAGES = [['gast', '/'], ['gast', '/c/demo'], ['gast', '/c/demo/anmeldung'], ['gast', '/impressum'], ['person', '/c/demo'], ['admin', '/'], ['admin', '/c/demo'], ['admin', '/c/demo/verwaltung'], ['admin', '/#/einstellungen'], ['admin', '/#/einrichtung'],
   ...CON.map(x => ['admin', '/c/demo/verwaltung#' + x]), ...SETTINGS.map(x => ['admin', '/#/einstellungen/' + x])];

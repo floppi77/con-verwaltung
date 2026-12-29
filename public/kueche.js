@@ -65,7 +65,7 @@ function extra(day, c) {
   }
   return out;
 }
-const table = days => K.overview(el, { days, today: today(), time: (day, meal) => (d.essen[day] || {})[meal], dishes: (day, meal) => K.dishTxt(d.menu, day, meal), extra, open: opened });
+const table = days => K.overview(el, { days, today: today(), time: (day, meal) => (d.essen[day] || {})[meal], dishes: (day, meal) => K.dishTxt(d.menu, day, meal), extra, open: opened, notes: c => [K.breakdown(c)] });
 function allergies() {
   const a = d.kitchen.allergies, ds = d.kitchen.diets, gs = groupAllergies(a), cs = combos(gs), sick = new Set(a.map(x => x.who));
   const by = x => el('li', null, el('span', { class: 'al-name', translate: 'no', text: x.name }), x.text ? el('b', { translate: 'no', text: ' ' + x.text }) : null, el('small', { text: ' ' + K.eatsOn(x) }));
@@ -74,7 +74,7 @@ function allergies() {
     a.length ? el('section', { class: 'allergy-list' }, el('h2', { text: K.alTitle(a) }),
       el('ul', { class: 'al' }, gs.map(g => row(K.gName(g), g.n, K.among(g.items), K.alsoTxt(g, cs), d.names ? el('ul', { class: 'kue-who' }, g.items.map(by)) : K.wording(g) ? el('small', { class: 'kue-txt' }, T('Angegeben: '), el('span', { translate: 'no', text: K.wording(g) })) : null, !!g.text))),
       d.names ? null : el('p', { class: 'al-note', text: T('Zusammengefasst nach Stichworten. Entscheidend ist der Wortlaut unter „Angegeben“.') }))
-      : el('p', { class: 'help', text: T('🌾 Keine Allergien angegeben (Anmeldung und Essensabfragen).') }),
+      : el('p', { class: 'help', text: T('🌾 Keine Allergien angegeben (Anmeldung und Rückfragen zum Essen).') }),
     ds.length ? el('section', { class: 'allergy-list diet-list' }, el('ul', { class: 'al' }, [['vegan', T('🌱 Vegan')], ['veg', T('🥕 Vegetarisch')]].map(([k, t]) => { const l = ds.filter(x => x.diet === k), s = persons(l.filter(x => sick.has(x.who))); /* i18n-ok: Datenwert */
       return l.length ? row(t, persons(l), K.DIET[k], s ? [tf('{*} davon mit Allergie', s)] : [], d.names ? el('ul', { class: 'kue-who' }, l.map(by)) : null) : null; }))) : null];
 }
@@ -96,7 +96,7 @@ function draw() {
     main ? el('div', { class: 'card kue-card' }, main, el('p', { class: 'help' }, K.sumTxt() + ' ' + K.countTxt()), K.leftTxt() ? el('p', { class: 'warn', text: K.leftTxt() }) : null) : null,
     ...allergies(),
     old ? el('details', { class: 'kue-past' }, el('summary', { text: T('Vergangene Tage') }), el('div', { class: 'card kue-card' }, old)) : null,
-    d.kitchen.days.some(x => x.meals.some(c => c.offered || c.total)) ? null : el('p', { class: 'help', text: T('Noch kein Essen geplant.') }),
+    d.kitchen.days.some(x => x.meals.some(c => c.offered || c.total) || x.extras.length) ? null : el('p', { class: 'help', text: T('Noch kein Essen geplant.') }),
     el('p', { class: 'help', text: T('Nur zum Ansehen. Fehlt etwas oder stimmt etwas nicht? Bitte bei der Orga melden.') })].filter(Boolean));
   for (const x of document.querySelectorAll('#main details:not(.ko-d)')) if (open.has(x.querySelector('summary').textContent)) x.open = true;
   scrollTo(0, y);
