@@ -2,6 +2,23 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.14 – 30 December 2026
+
+### New
+
+- When you correct the amount received, you can see which payments will be reduced and by how much before you save.
+- Admins can see which cons use the same payment reference prefix.
+
+### Fixed
+
+- After a price change, “Paid” checks each registration separately and shows the amount recorded.
+- Reversing a refund restores each instalment to its original position so a later reduction affects the correct year.
+- You can correct the date of a single transfer again after reversing a refund.
+- If reversing a refund changes VAT on payments received, the app asks for confirmation and shows the change for each month.
+- If the payment term or a manually entered tax point changes, you have to review the invoice again.
+
+<br>
+
 ## 0.98.13 – 30 December 2026
 
 ### New

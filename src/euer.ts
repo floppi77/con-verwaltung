@@ -281,14 +281,23 @@ export async function taxOfPart(env: Env, con: ConRow, regId: string): Promise<(
   const pieces = own.flatMap(f => piecesOf(f, x)), covered = x.billed.has(regId) ? Infinity : x.advanceAt.has(regId) ? x.advance.get(regId)?.to ?? 0 : 0;
   return (from, to) => [{ until: Number.MAX_SAFE_INTEGER, part: true, ...(from < covered ? { doc: x.numbers.get(regId)! } : {}), groups: between(pieces, from, to).map(({ rate, gross, tax }) => ({ rate, gross, tax })) }];
 }
-/** Abgetrennte Rückzahlung aufheben (records: ihre Kennungen): Um wie viel ändert sich je Jahr die Umsatzsteuer der wieder mitgezählten Zahlungen (Cent)? Ein Cent je Zahlung ist Rundung. */
-export async function taxIfBack(env: Env, con: ConRow, regId: string, records: string[]): Promise<[string, number][]> {
-  const { flows, cons, past } = await moneyFlows(env), gone = records.flatMap(id => flows.filter(f => f.kind === 'pay' && f.id === id)) as PayFlow[], mine = flows.filter(f => f.kind !== 'cost' && f.id === regId) as PayFlow[];
-  let sum = mine.reduce((a, f) => a + (f.kind === 'pay' ? f.amount : 0), 0);
-  const back = gone.map(f => ({ ...f, id: regId, live: true, before: sum, after: sum += f.amount })) as PayFlow[], cache = new Map();
-  const was = taxParts(gone, await taxGroups(env, gone, cons, past, { cache })), now = taxParts([...mine, ...back], await taxGroups(env, [...mine, ...back], cons, past, { cache })), years = new Map<string, { diff: number; n: number }>();
-  gone.forEach((f, i) => { const y = f.day.slice(0, 4), v = years.get(y) || { diff: 0, n: 0 }; v.diff += sumTax(now.get(back[i])!) - sumTax(was.get(f)!); v.n++; years.set(y, v); });
-  return [...years].filter(([, v]) => Math.abs(v.diff) > v.n).map(([y, v]) => [y, v.diff] as [string, number]).sort();
+/** Steuer auf die Eingänge vor und nach dem Aufheben vergleichen. Auch spätere Raten können durch die alte Reihenfolge anders aufgeteilt sein. */
+export async function taxIfBack(env: Env, con: ConRow, regId: string, records: string[], parts: { ms: number; amount: number }[]): Promise<[string, number][]> {
+  const { flows, cons, past } = await moneyFlows(env), ids = new Set([regId, ...records]);
+  const prior = flows.filter(f => f.kind === 'pay' && ids.has(f.id)) as PayFlow[];
+  let sum = 0;
+  const restored: PayFlow[] = parts.map(({ ms, amount }) => ({ ...prior[0], id: regId, live: true, ms, day: zonedParts(ms, con.time_zone).date,
+    amount, before: sum, after: sum += amount }));
+  // Gegenläufige Änderungen in zwei Voranmeldungszeiträumen dürfen sich nicht gegenseitig aufheben.
+  const cache = new Map(), months = new Map<string, number>();
+  for (const list of [prior, restored]) {
+    const tax = taxParts(list, await taxGroups(env, list, cons, past, { cache }));
+    for (const f of list) {
+      const month = f.day.slice(0, 7), value = sumTax(tax.get(f)!);
+      months.set(month, (months.get(month) ?? 0) + (list === prior ? -value : value));
+    }
+  }
+  return [...months].filter(([, diff]) => diff !== 0).sort();
 }
 /** Vor dem Löschen von Anmeldungen: Aufteilung der Zahlungen festhalten. Klappt das nicht, wird trotzdem gelöscht (der Betrag steht dann als „offen“ da). */
 export async function rememberSplit(env: Env, con: Pick<ConRow, 'id' | 'slug'>, regId: string | null = null) {

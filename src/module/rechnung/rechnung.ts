@@ -466,7 +466,11 @@ export async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput): Pr
   return d;
 }
 /** Fingerabdruck der geprüften Rechnung ohne die Angaben, die sich allein durch das Datum ändern. Dazu die Rechnungsadresse der Anmeldung: Hat sie sich geändert, steht im offenen Formular noch die alte. */
-const draftCheck = (d: InvoiceDraft) => { const { issueDate: _i, dueDate: _d, taxPoint: _t, ...snap } = d.snap; void [_i, _d, _t]; return shortHash({ ...snap, billing: d.billing }); };
+const draftCheck = (d: InvoiceDraft) => {
+  const { issueDate, dueDate, taxPoint: _auto, ...snap } = d.snap;
+  const dueDays = (Date.parse(dueDate) - Date.parse(issueDate)) / 86_400_000;
+  return shortHash({ ...snap, dueDays, taxPoint: d.manualTaxPoint, billing: d.billing });
+};
 
 /** Was an einer Rechnung einen zweiten Blick verdient. „look“: gehört in jedem Fall vorher angesehen, auch bei eingeschalteter Automatik. Hinweise, die für alle Rechnungen gelten, zählen nicht dazu, sie stehen schon bei den Einstellungen. */
 export type Flag = 'fixed' | 'prices' | 'over' | 'zero' | 'discount' | 'advance' | 'final' | 'company';
@@ -571,7 +575,7 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     paid = paidOf(received, con.time_zone, prior.gross);
   }
   const gross = groups.reduce((n,g) => n+g.gross,0), tax = groups.reduce((n,g) => n+g.tax,0);
-  const taxPoint = invoiceDate(o.taxPoint) || (o.advance ? (paid!.parts ? '' : paid!.date) : ukVat(variant) ? [periodTo, issueDate, paid?.date || issueDate].sort()[0] : '');
+  const manualTaxPoint = invoiceDate(o.taxPoint), taxPoint = manualTaxPoint || (o.advance ? (paid!.parts ? '' : paid!.date) : ukVat(variant) ? [periodTo, issueDate, paid?.date || issueDate].sort()[0] : '');
   const snap: Omit<Snapshot, 'number'> = { v: 1, currency: currency(), variant, kind: 'invoice', issueDate, conName: con.name, ref: d.ref, periodFrom, periodTo, dueDate: datePlus(issueDate, cfg.dueDays),
     phase: o.advance ? 'advance' : prior ? 'final' : 'regular', advanceNumber: prior?.number, taxPoint, groups,
     jurisdiction: variant === 'en-US' ? cfg.jurisdiction : undefined,
@@ -587,7 +591,7 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
     land() !== 'US' && groups.some(g => g.rate === 0) && !shows(cfg.zeroNote) && !needsZeroNote(cfg) ? 'Eine Position steht mit 0 % auf der Rechnung, der Grund dafür fehlt. Er gehört dazu, zum Beispiel die Steuerbefreiung. Trag ihn in den Rechnungseinstellungen unter „Steuer“ ein.' : '',
     unprintable(lines.map(l => l.desc).join(' ')).length ? 'In den Positionen stehen Schriftzeichen, die das PDF nicht darstellen kann. Dort erscheinen Fragezeichen.' : '',
   ].filter(Boolean); // nur für diese Rechnung, der Rest gilt für alle
-  return { snap, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, hints, warnings: [...invoiceWarnings(variant, cfg, issuer, status), ...hints], account: accountHint(issuer, !!d.ways || (!!paid && paid.amount >= gross)) };
+  return { snap, manualTaxPoint, registrationId: o.registrationId, prefix: issuer.numberPrefix, email: d.reg.email, hints, warnings: [...invoiceWarnings(variant, cfg, issuer, status), ...hints], account: accountHint(issuer, !!d.ways || (!!paid && paid.amount >= gross)) };
 }
 
 export async function issueDraft(env: Env, con: ConRow, draft: ReturnType<typeof invoiceDraft>) {

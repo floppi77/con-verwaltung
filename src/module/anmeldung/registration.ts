@@ -104,9 +104,10 @@ export function remindList(v: unknown): number[] {
   return [...new Set(a.map(Number).filter(n => n !== 0))].sort((x, y) => y - x);
 }
 export type RegAccess = 'all' | 'invite' | 'phase';
+const defaultRefPrefix = (slug: string) => slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase();
 export const defaultRegSettings = (con: Pick<ConRow, 'slug'>): RegSettings => ({
   enabled: false, opensAt: '', closesAt: '', editUntil: '', maxDayGuests: null, nightPlaces: null, maxWaitlist: null, roomChoice: true, priceByType: true, genderDiverse: false, roommateWish: true, askGender: true, askSmoker: true,
-  infoText: '', privacyText: '', paymentText: '', refPrefix: con.slug.replace(/[^a-z0-9]/gi, '').slice(0, 8).toUpperCase(), refName: false,
+  infoText: '', privacyText: '', paymentText: '', refPrefix: defaultRefPrefix(con.slug), refName: false,
   dayGuests: true, overnight: true, minors: true,
   meals: { offered: false, overnight: 'included', dayGuests: 'optional', veg: false, vegan: false, kitchenNote: '' },
   prices: { dayGuest: 0, dayGuestMeals: 0, night: 0, nightMeals: 0 },
@@ -404,19 +405,35 @@ async function taxHint(env: Env, con: ConRow) {
   const r = (settingsOf(con) as unknown as { rechnung?: { taxMode?: string; split?: unknown } }).rechnung || {}, f = await loadForm(env);
   return { mode: r.taxMode === 'rate' || r.taxMode === 'margin' ? r.taxMode : 'none', split: splitOn(r.split) as boolean, form: f?.form || '', status: f?.steuer || '' };
 }
+/** Nur für Admins. Auch Cons ohne gespeicherte Einstellungen haben schon eine Vorsilbe. */
+async function prefixWarnings(env: Env, con: ConRow, prefix: string, lang: Lang): Promise<string[]> {
+  const { results } = await env.DB.prepare(`SELECT c.name, c.slug,
+      CASE WHEN json_valid(r.data) THEN json_extract(r.data, '$.refPrefix') END AS prefix
+    FROM cons c LEFT JOIN reg_settings r ON r.con_id = c.id WHERE c.id != ? ORDER BY c.name, c.slug`)
+    .bind(con.id).all<{ name: string; slug: string; prefix: string | null }>();
+  return results.filter(c => (c.prefix ?? defaultRefPrefix(c.slug)) === prefix)
+    .map(c => tf('Bei {*} ist der Anfang des Verwendungszwecks gleich. Prüfe bei Überweisungen, zu welcher Con sie gehören.', lang, c.name + ' (' + c.slug + ')'));
+}
+
 /** Orga: alles für die Einstellungen der Anmeldung auf einen Blick. */
 export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
   const { admin } = await requireOrga(req, env, con);
-  const [settings, types, counts] = await Promise.all([
-    loadRegSettings(env, con, true), typesWithRooms(env, con),
+  const [row, types, counts, lang] = await Promise.all([
+    env.DB.prepare('SELECT data, updated_ms FROM reg_settings WHERE con_id = ?').bind(con.id).first<{ data: string; updated_ms: number }>(),
+    typesWithRooms(env, con),
     env.DB.prepare(`SELECT g.status, COUNT(*) AS n FROM registrants r JOIN registrations g ON g.id = r.registration_id WHERE r.con_id = ? GROUP BY g.status`).bind(con.id).all<{ status: string; n: number }>(),
+    langOf(req, env),
   ]);
   const r = range(con), days = r.days.map(d => d.date);
+  // Einstellungen, Hinweise und Zeitstempel müssen auch bei gleichzeitiger Bearbeitung zusammenpassen.
+  const settings = regSettingsFrom(con, row, true), effective = regSettingsFrom(con, row);
+  const warnings = regWarnings(effective, types);
+  if (admin) warnings.push(...await prefixWarnings(env, con, settings.refPrefix, lang));
   return json({ demo: isDemo(env),
-    stamp: await regStamp(env, con.id), // Stand der Einstellungen: beim Speichern mitschicken (veraltete Seiten abweisen)
+    stamp: row?.updated_ms || 0, // Stand der Einstellungen: beim Speichern mitschicken (veraltete Seiten abweisen)
     con: { name: con.name, slug: con.slug, logoUrl: settingsOf(con).logoUrl, begin: con.first_day + ' ' + (con.start_time || '00:00'), status: con.status },
     // Hinweise nach den wirksamen Einstellungen: Modul „Übernachtung & Zimmer“ aus → keine Zimmerwarnung, „Preise & Zahlung“ aus → keine Preiswarnung
-    settings, lodgingTypes: types, warnings: regWarnings(await loadRegSettings(env, con), types),
+    settings, lodgingTypes: types, warnings,
     days, nights: days.slice(0, -1), timeZone: con.time_zone,
     counts: Object.fromEntries(counts.results.map(c => [c.status, c.n])),
     // Erinnerung vor „für alle offen“: wann, wie viele Eingeladene ohne Anmeldung noch offen, wie viele schon erinnert
@@ -426,7 +443,7 @@ export async function getRegAdmin(req: Request, env: Env, con: ConRow) {
     // wirksame Module: die Verwaltung blendet Bereiche ausgeschalteter Module aus
     modules: modulesOf(con),
     // was Teilnehmende gerade sehen (gespeicherter Stand, mit Modulen und Zeitraum)
-    regStatus: regStatusOf(await loadRegSettings(env, con), con, await langOf(req, env)),
+    regStatus: regStatusOf(effective, con, lang),
   });
 }
 
@@ -485,7 +502,9 @@ export async function saveRegSettings(req: Request, env: Env, con: ConRow) {
   await off(old.dayGuests, s.dayGuests, "p.stay != 'night'", 'Tagesgäste sind jetzt aus. Eine Person ist aber schon so angemeldet. Ihre Anmeldung bleibt, wie sie ist.', 'Tagesgäste sind jetzt aus. {*} Personen sind aber schon so angemeldet. Ihre Anmeldungen bleiben, wie sie sind.');
   const over = await overNights(env, con, await loadRegSettings(env, con), lang);
   if (over) warnings.push(over);
-  return warnings.length ? json({ ...(await res.json() as object), warnings }) : res;
+  if (!warnings.length) return res;
+  const data = await res.json() as { warnings: string[] };
+  return json({ ...data, warnings: [...warnings, ...data.warnings] });
 }
 
 /** Mehr zugesagte Übernachtungen als Plätze? Nur ein Hinweis: Zusagen bleiben, neue Anmeldungen kommen auf die Warteliste. */

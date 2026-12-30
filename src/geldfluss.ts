@@ -17,25 +17,83 @@ export type Flow = { con: string; conName: string; day: string; ms: number; amou
   | { kind: 'pay' | 'refund'; before: number; after: number; live: boolean }
   | { kind: 'cost'; category: Category; tax: number });
 
+interface BookingDetails { received?: number; at?: number; undo?: { recorded: number } }
+function detailsOf(details: EventRow['details']): BookingDetails {
+  try { return JSON.parse(details || '{}') || {}; } catch { return {}; }
+}
 /** „Eingegangen am“ einer einzelnen Zahlung. */
-export const receivedOf = (details: string | null | undefined): number | null => { try { const x = JSON.parse(details || '{}').received; return Number.isSafeInteger(x) && x > 0 ? x : null; } catch { return null; } };
+export function receivedOf(details: EventRow['details'] | BookingDetails): number | null {
+  const x = (details && typeof details === 'object' ? details : detailsOf(details)).received;
+  return x && Number.isSafeInteger(x) && x > 0 ? x : null;
+}
+
+interface Cut { at?: number; ms: number }
+interface Fragment { ms: number; amount: number; source: number; cut: Cut | null }
+
+/** Abgetrennte Teile bleiben an ihrer Stelle. Eine aufgehobene Rückzahlung gibt genau diese Teile wieder frei. */
+function restore(all: Fragment[], received: number, recorded: number, left: number) {
+  let hit: Cut | null = null, distance = 60_000;
+  for (const p of all) {
+    if (!p.cut || p.ms !== received) continue;
+    if (p.cut.at === recorded) { hit = p.cut; break; }
+    // Bis 0.98.13 fehlt die Kennung. Der Trigger schrieb den Eintrag kurz nach dem Anlegen der Rückzahlung.
+    const delta = Math.abs(p.cut.ms - recorded);
+    if (p.cut.at == null && delta < distance) { hit = p.cut; distance = delta; }
+  }
+  if (!hit) return left;
+  // Mehrere Überweisungen am selben Tag: zuerst nach einem passenden Einzelbetrag suchen.
+  for (const exact of [true, false]) for (let i = 0; i < all.length && left; i++) {
+    const p = all[i];
+    if (p.cut !== hit || p.ms !== received || (exact && p.amount !== left)) continue;
+    const back = Math.min(p.amount, left); left -= back;
+    if (back === p.amount) p.cut = null;
+    else { p.amount -= back; all.splice(i, 0, { ...p, amount: back, cut: null }); }
+  }
+  return left;
+}
+
+/** Nur Teile derselben Überweisung wieder zusammenfassen, auch wenn mehrere Zahlungen am selben Tag eingingen. */
+function liveParts(all: Fragment[]) {
+  const out: { ms: number; amount: number }[] = [];
+  let source = -1;
+  for (const p of all) if (!p.cut) {
+    const last = out.at(-1);
+    if (last && source === p.source && last.ms === p.ms) last.amount += p.amount;
+    else out.push({ ms: p.ms, amount: p.amount });
+    source = p.source;
+  }
+  return out;
+}
 
 /**
  * Einzelne Zahlungen einer Anmeldung aus ihrem Verlauf: Bei Teilzahlungen zählt jede an ihrem Tag. Eine Korrektur nach unten nimmt von der
  * letzten Zahlung weg. Passt der Verlauf nicht zum jetzigen Betrag (z. B. gelöscht), zählt alles am gespeicherten Zahlungsdatum.
  */
 export function paymentParts(amount: number, paidMs: number, events: EventRow[]): { ms: number; amount: number }[] {
-  let parts: { ms: number; amount: number }[] = [], before: number | null = null; // before: paid_ms des vorigen Eintrags
-  for (const e of events) {
-    let diff = e.paid - parts.reduce((a, p) => a + p.amount, 0);
-    if (!e.paid) { parts = []; before = null; continue; }
-    // paid_ms ist der Tag der ersten Zahlung und bleibt bei weiteren stehen: Eine Rate zählt an ihrem genannten Tag, sonst an dem Tag, an dem sie eingetragen wurde
-    const received = receivedOf(e.details), own = !parts.length || e.paid_ms !== before ? e.paid_ms : null;
-    if (diff > 0) parts.push({ ms: received ?? own ?? e.recorded_ms, amount: diff });
-    else if (!diff && parts.length === 1 && e.paid_ms && e.paid_ms !== before) parts[0].ms = received ?? e.paid_ms; // nur das Datum berichtigt; steht derselbe Tag da, war es etwas anderes, z. B. eine Rückzahlung
-    before = e.paid_ms;
-    while (diff < 0) { const p = parts[parts.length - 1], cut = Math.min(p.amount, -diff); p.amount -= cut; diff += cut; if (!p.amount) parts.pop(); }
+  const all: Fragment[] = [];
+  let before: number | null = null, balance = 0;
+  for (const [source, e] of events.entries()) {
+    const d = detailsOf(e.details), received = receivedOf(d);
+    let diff = e.paid - balance;
+    if (diff < 0) {
+      const cut = { at: d.at, ms: e.recorded_ms };
+      for (let i = all.length - 1; i >= 0 && diff < 0; i--) {
+        const p = all[i]; if (p.cut) continue;
+        const take = Math.min(p.amount, -diff); diff += take;
+        if (take === p.amount) p.cut = cut;
+        else { p.amount -= take; all.splice(i + 1, 0, { ...p, amount: take, cut }); }
+      }
+    } else if (diff > 0) {
+      if (d.undo && received) diff = restore(all, received, d.undo.recorded, diff);
+      // paid_ms bleibt bei weiteren Raten meist stehen. Ohne genannten Tag zählt dann der Tag der Eintragung.
+      const own = !balance || e.paid_ms !== before ? e.paid_ms : null;
+      if (diff) all.push({ ms: received ?? own ?? e.recorded_ms, amount: diff, source, cut: null });
+    } else if (e.paid_ms && e.paid_ms !== before && liveParts(all).length === 1) {
+      for (const p of all) if (!p.cut) p.ms = received ?? e.paid_ms;
+    }
+    balance = e.paid; before = balance ? e.paid_ms : null;
   }
+  const parts = liveParts(all);
   return parts.reduce((a, p) => a + p.amount, 0) === amount ? parts : [{ ms: paidMs, amount }];
 }
 

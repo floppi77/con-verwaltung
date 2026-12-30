@@ -35,7 +35,10 @@ for (const lang of ['de', 'en']) test('Vor der ersten Rechnung steht der Hinweis
   await expect(card).toContainText(lang === 'en' ? 'Before you use the finance features' : 'Bevor du die Finanzfunktionen nutzt'); await expect(p.locator('#inv-new')).toHaveCount(0); await expect(go).toBeDisabled(); await clean(p); await shot(p, info, 'hinweis-' + lang, card);
   // Umfang, Grenzen und Fehlerliste stehen in der App, der Haken bleibt dabei stehen
   await card.locator('#fin-notice-ok').check(); await card.locator('.fin-link').click(); const win = p.locator('#fin-limits');
-  await expect(win.locator('.fin-text h3').first()).toHaveText(lang === 'en' ? 'What the app does' : 'Was die App macht'); await expect(win.locator('.fin-rows li').first()).toContainText(lang === 'en' ? /up to 0\.98/ : /bis 0\.98/); await expect(win).not.toContainText('**'); await expect(win).not.toContainText('](');
+  await expect(win.locator('.fin-text h3').first()).toHaveText(lang === 'en' ? 'What the app does' : 'Was die App macht');
+  const only = lang === 'en' ? '0.98.13 only' : 'nur 0.98.13', until = lang === 'en' ? 'up to 0.98.13' : 'bis 0.98.13';
+  await expect(win.locator('.fin-rows li')).toContainText([only, only, until]);
+  await expect(win).not.toContainText('**'); await expect(win).not.toContainText('](');
   await clean(p); await shot(p, info, 'lesen-' + lang, win); await win.getByRole('button', { name: lang === 'en' ? 'Close' : 'Schließen' }).click(); await expect(win).toHaveCount(0); await expect(card.locator('.fin-link')).toBeFocused();
   await expect(go).toBeEnabled(); await go.click(); await expect(p.locator('#inv-new')).toBeVisible(); await expect(card).toHaveCount(0); expect(st.sent).toEqual([{ ok: true, v: 2 }]);
   const line = p.locator('.fin-line'); await expect(line).toBeVisible(); await expect(line).toContainText(lang === 'en' ? 'confirmed by lea' : 'bestätigt von lea');

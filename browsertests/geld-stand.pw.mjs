@@ -3,15 +3,18 @@ import { admin, api, expect, inspect, test } from './umgebung.mjs';
 const TAG = off => new Date(Date.now() + off * 864e5).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
 const clean = async p => expect(await p.evaluate(inspect)).toEqual({ text: [], wide: 0, out: [], zoom: [] });
 const shot = async (p, info, name) => { if (process.env.CV_SHOTS) await p.screenshot({ path: process.env.CV_SHOTS + '/st-' + name + '-' + info.project.name + '.png' }); };
-async function setup(status = 'active') {
+async function setup(status = 'active', names = ['Testa']) {
   const slug = 'st-' + Math.random().toString(36).slice(2, 9), c = 'c/' + slug + '/', orga = (path, b) => api(c + 'orga/' + path, b, admin());
   await api('cons', { name: 'Stand-Con ' + slug.slice(3), slug, firstDay: TAG(40), lastDay: TAG(42), startTime: '14:00', endTime: '13:00', status: 'active' }, admin());
   await orga('anmeldung/einstellungen', { enabled: true, refPrefix: 'ST', privacyOff: true, dayGuests: true, admission: 'orga', prices: { dayGuest: 11900 } }); await orga('module', { modules: { rechnung: true } });
   await orga('rechnungen/aussteller', { name: 'Brettspielverein Beispiel e. V.', address: 'Weg 1\n12345 Ort', taxNo: '12/345/678', numberPrefix: 'ST' + slug.slice(3, 7) + '-' }); await orga('rechnungen/einstellungen', { variant: 'de', taxMode: 'rate', taxRate: 19, dueDays: 14, auto: 'off' });
-  await api(c + 'anmeldung', { email: 'testa@example.invalid', inviteOk: false, persons: [{ firstName: 'Testa', lastName: 'Erfunden', stay: 'day', days: [TAG(40)] }] });
-  const reg = async () => (await orga('anmeldung/liste')).registrations[0], r = await reg(), book = b => orga('anmeldung/reg/' + r.id, b); await book({ status: 'confirmed', notify: false }); if (status !== 'active') await api('cons/status', { slug, status }, admin());
-  const mehr = async days => { const x = await reg(); await orga('anmeldung/reg/' + r.id + '/buchung', { updatedMs: x.updatedMs, email: x.email, persons: x.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, stay: 'day', days: days.map(TAG) })) }); };
-  return { slug, id: r.id, reg, book, mehr, orga, rechnungen: async () => (await orga('rechnungen')).invoices };
+  for (const firstName of names) await api(c + 'anmeldung', { email: firstName.toLowerCase() + '@example.invalid', inviteOk: false, persons: [{ firstName, lastName: 'Erfunden', stay: 'day', days: [TAG(40)] }] });
+  const regs = async () => (await orga('anmeldung/liste')).registrations.sort((a, b) => a.refNo - b.refNo);
+  const ids = (await regs()).map(x => x.id), reg = async (id = ids[0]) => (await regs()).find(x => x.id === id), book = b => orga('anmeldung/reg/' + ids[0], b);
+  for (const id of ids) await orga('anmeldung/reg/' + id, { status: 'confirmed', notify: false });
+  if (status !== 'active') await api('cons/status', { slug, status }, admin());
+  const mehr = async (days, id = ids[0]) => { const x = await reg(id); await orga('anmeldung/reg/' + id + '/buchung', { updatedMs: x.updatedMs, email: x.email, persons: x.persons.map(p => ({ id: p.id, firstName: p.firstName, lastName: p.lastName, stay: 'day', days: days.map(TAG) })) }); };
+  return { slug, id: ids[0], ids, reg, book, mehr, orga, rechnungen: async () => (await orga('rechnungen')).invoices };
 }
 const zeile = async (p, id) => { const row = p.locator('.reg-row[data-id="' + id + '"]'); await row.locator('summary').first().click(); return row; };
 
@@ -23,6 +26,59 @@ test('„Bezahlt“ zeigt den Betrag und bucht keinen anderen', async ({ open },
   // Eigene Änderung des Betrags, gleich danach „Bezahlt“: kein Alarm
   await label.click(); await expect.poll(async () => (await reg()).paidMs).toBeNull(); await expect(sw).toBeEnabled();
   const amount = row.getByLabel('Betrag', { exact: true }).first(); await amount.fill('50'); await amount.press('Tab'); await label.click(); await expect.poll(async () => (await reg()).paidAmount).toBe(5000);
+  await expect(p.locator('#toast')).toContainText('Als bezahlt markiert: 50,00');
+});
+
+test('Gleiche Beträge: Der Festbetrag gilt nur für die eigene Anmeldung und den nächsten Klick', async ({ open }) => {
+  const { slug, ids: [a, b, c], reg, book, mehr } = await setup('active', ['Testa', 'Testb', 'Testc']);
+  const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen', { allow: [409] }), toast = p.locator('#toast');
+  const A = await zeile(p, a), B = await zeile(p, b), C = await zeile(p, c), amount = A.getByLabel('Betrag', { exact: true }).first();
+  const label = row => row.locator('label.switch', { hasText: 'Bezahlt' });
+  // Die Antwort mit der neuen Liste anhalten, bis B gebucht ist. Der alte Stand von A ist dann noch im Speicher.
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  await p.route('**/orga/anmeldung/liste', async route => { await wait; await route.continue(); }, { times: 1 });
+  try {
+    await amount.fill('238'); await amount.press('Tab'); await expect(toast).toContainText('Betrag festgesetzt.');
+    await label(B).click(); await expect(toast).toContainText('Als bezahlt markiert: 119,00');
+    expect((await reg(b)).paidAmount).toBe(11900);
+  } finally { release(); }
+  await expect(B.getByRole('switch', { name: 'Bezahlt' })).toBeEnabled(); await expect(label(A)).toContainText('238,00');
+  await amount.fill('357'); await amount.press('Tab'); await expect(label(A)).toContainText('357,00');
+  // Von außen A auf den ersten Festbetrag zurücksetzen und C auf den zweiten verlängern.
+  await book({ amountOverride: 23800 }); await mehr([40, 41, 42], c);
+  await expect(label(C)).toContainText('119,00'); await label(C).click(); await expect(toast).toContainText('wurde inzwischen geändert');
+  expect((await reg(c)).paidMs).toBeNull(); await expect(label(C)).toContainText('357,00');
+  await expect(label(A)).toContainText('238,00'); await label(A).click(); await expect(toast).toContainText('Als bezahlt markiert: 238,00');
+  expect((await reg(a)).paidAmount).toBe(23800);
+});
+
+test('Festbetrag eingeben und „Bezahlt“ bis nach dem Laden der Liste gedrückt halten', async ({ open }) => {
+  const { slug, id, reg } = await setup(), p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen'), row = await zeile(p, id);
+  const label = row.locator('label.switch', { hasText: 'Bezahlt' }), amount = row.getByLabel('Betrag', { exact: true }).first();
+  await amount.fill('67,89');
+  await label.hover();
+  const loads = ['/orga/anmeldung/liste', '/orga/people'].map(path => p.waitForResponse(r => r.url().endsWith(path)).then(r => r.finished()));
+  await p.mouse.down(); await amount.blur(); await Promise.all(loads); await p.mouse.up();
+  await expect(p.locator('#toast')).toContainText('Als bezahlt markiert: 67,89');
+  expect((await reg()).paidAmount).toBe(6789);
+});
+
+test('Berichtigung nach aufgehobener Rückzahlung zeigt Kürzung je Zahlungstag', async ({ open }, info) => {
+  const { slug, id, reg, book } = await setup();
+  await book({ paid: true, paidAmount: 20000, paidOn: '2022-12-31' }); await book({ overRefund: 8100 });
+  const at = (await reg()).returned[0].at;
+  await book({ paid: true, paidAmount: 16900, paidOn: '2023-01-02' }); await book({ paid: true, paidAmount: 17900, paidOn: '2023-01-02' });
+  await book({ undoRefund: at, taxOk: true });
+  const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen', { view: { timezoneId: 'Pacific/Kiritimati' } }), row = await zeile(p, id);
+  await row.locator('summary', { hasText: 'Zahlung mit Betrag erfassen' }).click();
+  const sum = row.getByLabel('Insgesamt erhalten'), note = row.getByRole('note').filter({ hasText: 'Weniger als bisher' }), cuts = note.locator('li');
+  await sum.fill('220'); await expect(cuts).toHaveText(['Zahlung vom 2.1.2023 um 40,00 € kürzen.']);
+  await sum.fill('260'); await expect(note).toBeHidden();
+  await sum.fill('190'); await expect(cuts).toHaveText(['Zahlung vom 2.1.2023 um 60,00 € kürzen.', 'Zahlung vom 31.12.2022 um 10,00 € kürzen.']);
+  await clean(p); await shot(p, info, 'kuerzen'); await row.getByRole('button', { name: 'Zahlung speichern' }).click();
+  await expect(p.locator('#toast')).toContainText('Zahlung gespeichert.');
+  expect((await reg()).paymentParts.map(x => [new Date(x.ms).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }), x.amount])).toEqual([['2022-12-31', 19000]]);
 });
 
 test('Einzelrechnung: nach der Vorschau geändert, ohne Vorschau erst gefragt', async ({ open }, info) => {

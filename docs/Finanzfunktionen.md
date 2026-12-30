@@ -65,7 +65,7 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 3. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag und Steuer, dazu auf Wunsch die Vorschau als PDF. Ändert sich danach etwas, entsteht keine Rechnung, bis du sie noch einmal angesehen hast.
 4. Lass automatische Rechnungen auf deine Freigabe warten. Das ist die empfohlene Einstellung.
 5. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht. Gibt es eine Schlussrechnung, storniere sie vor der Anzahlungsrechnung. Berichtigst du eine Zahlung, die schon auf einer Anzahlungsrechnung steht, storniere diese vor der Schlussrechnung. Ein Storno überweist kein Geld zurück.
-6. War eine Rückzahlung doppelt oder falsch eingetragen, hebt ein Admin sie bei der Anmeldung mit **War falsch eingetragen** auf. Der Betrag zählt dann wieder als eingegangen, an dem Tag, an dem er kam. Der Zahlungsverlauf hält die Berichtigung fest. Hebst du von mehreren Rückzahlungen zuerst eine ältere auf, kann durch Rundung ein Cent Umsatzsteuer das Jahr wechseln.
+6. War eine Rückzahlung doppelt oder falsch eingetragen, hebt ein Admin sie bei der Anmeldung mit **War falsch eingetragen** auf. Der Betrag zählt dann wieder als eingegangen, an dem Tag, an dem er kam. Der Zahlungsverlauf hält die Berichtigung fest. Ändert sich dadurch die Umsatzsteuer auf die Eingänge, zeigt die App vor dem Speichern die Änderung je Monat und fragt nach deiner Zustimmung.
 7. Auch Zahlungen und Rechnungen einer Con im Entwurf zählen. Zum Ausprobieren nimm die Beispielrechnung.
 
 ### Preise nachträglich ändern
@@ -103,6 +103,9 @@ Ein Update behebt den Fehler für die Zukunft. Gespeicherte Angaben, ausgestellt
 
 | Betroffen | Fehler | Was du prüfen solltest |
 | - | - | - |
+| nur 0.98.13 | Nach einer Betragsänderung konnte „Bezahlt“ bei einer anderen, ursprünglich gleich teuren Anmeldung einen inzwischen geänderten Betrag buchen. | Bei gleich teuren Anmeldungen die vermerkten Eingänge mit dem Konto vergleichen |
+| nur 0.98.13 | Nach dem Aufheben einer Rückzahlung konnte eine spätere Kürzung die falsche Rate und damit das falsche Jahr treffen. | Bei solchen Berichtigungen die Beträge je Zahlungstag mit dem Konto abgleichen und die betroffenen Monate und Jahre in GuV, EÜR und Exporten prüfen |
+| bis 0.98.13 | Eine nach der Vorschau geänderte Zahlungsfrist oder ein geänderter manuell eingetragener Steuerzeitpunkt konnte unbemerkt auf die Rechnung gelangen. | Fälligkeit und Steuerzeitpunkt ausgestellter Rechnungen mit den vorgesehenen Angaben vergleichen |
 | bis 0.98.12 | Wurde eine Buchung teurer oder storniert, während die Anmeldeliste noch offen war, vermerkte „Bezahlt“ den neuen Betrag als eingegangen, ohne ihn zu zeigen. | Zahlungen mit dem Konto vergleichen, vor allem bei Anmeldungen, die nach der Zusage geändert wurden |
 | bis 0.98.12 | „Rechnung erstellen“ konnte eine Rechnung über einen anderen Betrag ausstellen als in der Vorschau, wenn sich die Buchung dazwischen geändert hatte. | Einzeln erstellte Rechnungen mit der Anmeldung vergleichen |
 | bis 0.98.12 | Eine Seite, die schon vor dem Update auf 0.98.12 offen war, umging den Schutz vor veralteten Zahlungen und Preisen. | Zahlungen und Anmeldungen vom Tag des Updates |

@@ -235,10 +235,24 @@ function partialPayment(r) {
   const sofar = r.paidMs ? r.paidAmount ?? r.amount : 0, stored = r.paidMs ? paidDay(r) : '', details = bookingFields(), amount = el('input', { type: 'text', inputmode: 'decimal', value: sofar ? euro(sofar) : '' });
   const today = conToday(), on = el('input', { type: 'date', value: stored || today, max: today, min: '2020-01-01' });
   const day = field(T('Eingegangen am'), on, sofar ? T('Tag des neuen Eingangs laut Kontoauszug. Bleibt der Betrag gleich, berichtigst du hier den Tag. Er zählt für Gewinn & Verlust.') : T('Tag laut Kontoauszug. Er zählt für Gewinn & Verlust.'));
-  const less = el('p', { class: 'warn', hidden: true, role: 'note', text: tf('Weniger als bisher eingetragen ({*}): Die App kürzt die zuletzt eingetragenen Zahlungen, die Tage der übrigen bleiben. Nutze das nur für Berichtigungen, nicht für zurücküberwiesenes Geld.', euroTxt(sofar)) });
+  const cuts = el('ul'), less = el('div', { class: 'warn', hidden: true, role: 'note' },
+    tf('Weniger als bisher eingetragen ({*}): Die App kürzt die zuletzt eingetragenen Zahlungen, die Tage der übrigen bleiben. Nutze das nur für Berichtigungen, nicht für zurücküberwiesenes Geld.', euroTxt(sofar)), cuts);
   // Der angezeigte Tag ist immer der, der gespeichert wird: bei gleichem Betrag der bisherige, bei einer neuen Rate heute, bis jemand einen anderen wählt
   let chosen = false; on.addEventListener('input', () => { chosen = true; });
-  const sync = () => { const c = parseEuro(amount.value), lower = !!c && c < sofar; day.hidden = lower; less.hidden = !lower; if (!chosen) on.value = sofar && (!c || c === sofar) ? stored : today; };
+  const sync = () => {
+    const c = parseEuro(amount.value), lower = !!c && c < sofar;
+    day.hidden = lower; less.hidden = !lower;
+    if (!chosen) on.value = sofar && (!c || c === sofar) ? stored : today;
+    if (!lower) return;
+    // Wie beim Speichern von hinten kürzen. Mehrere Eingänge am selben Tag zusammenfassen.
+    const parts = r.paymentParts || [], byDay = new Map();
+    for (let rest = sofar - c, i = parts.length - 1; rest > 0 && i >= 0; i--) {
+      const { ms, amount } = parts[i], cut = Math.min(rest, amount);
+      const date = new Date(ms).toLocaleDateString(window.CV?.locale || 'de-DE', { timeZone: list.timeZone });
+      byDay.set(date, (byDay.get(date) || 0) + cut); rest -= cut;
+    }
+    cuts.replaceChildren(...Array.from(byDay, ([date, cut]) => el('li', { text: tf('Zahlung vom {*} um {*} kürzen.', date, euroTxt(cut)) })));
+  };
   amount.addEventListener('input', sync);
   return el('details', null, el('summary', null, T('Zahlung mit Betrag erfassen')),
     field(T('Insgesamt erhalten') + ' (' + window.CV.currency + ')', amount, T('Bei Nachzahlungen den neuen Gesamtbetrag eintragen: Nach 80 und weiteren 30 trägst du 110 ein. Auch Teilzahlungen gelten als Zahlung für den Zugang.')),
@@ -251,7 +265,7 @@ function partialPayment(r) {
       // Ein Tippfehler im Jahr verschiebt die Zahlung in ein anderes Steuerjahr: nachfragen, wenn der Tag in einem früheren Jahr und vor der Anmeldung liegt
       const since = new Date(r.createdMs).toLocaleDateString('sv-SE', { timeZone: list?.timeZone }); // i18n-ok: Datumsform
       if (send && on.value < since && on.value.slice(0, 4) < today.slice(0, 4) && !confirm(tf('Der Zahlungstag {*} liegt vor der Anmeldung vom {*}. Die Zahlung zählt dann im Jahr {*}. Stimmt das?', dayTxt(on.value), dayTxt(since), on.value.slice(0, 4)))) return on.focus();
-      bookMoney(r, { paid: true, paidAmount, ...(send ? { paidOn: on.value } : {}), ...details.values() },
+      bookMoney(r, { paid: true, paidAmount, ...(paidAmount < sofar ? { partsSeen: r.paymentParts } : {}), ...(send ? { paidOn: on.value } : {}), ...details.values() },
         send ? tf('Gespeichert: insgesamt {*}, eingegangen am {*}.', euroTxt(paidAmount), dayTxt(on.value)) : T('Zahlung gespeichert.'), go);
     } }, T('Zahlung speichern')));
 }
@@ -1464,7 +1478,7 @@ const calm = f => (pressed ? afterPress.push(f) : f());
 const paying = new Map();
 async function setPaid(r, on) {
   paying.set(r.id, on); render();
-  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on, moneySeen: r.moneySeen }, on ? tf('Als bezahlt markiert: {*}, eingegangen am {*}.', euroTxt(r.amount), dayTxt(conToday())) : T('Nicht mehr bezahlt.'));
+  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on, moneySeen: r.moneySeen }, on ? saved => tf('Als bezahlt markiert: {*}, eingegangen am {*}.', euroTxt(saved.paidAmount), dayTxt(conToday())) : T('Nicht mehr bezahlt.'));
   paying.delete(r.id); if (ok) render(); else await loadList(true).catch(() => {}); // abgelehnt: den Stand des Servers zeigen
 }
 let listNext = null;
@@ -1476,7 +1490,11 @@ function loadList(force) {
   const from = current()?.id;
   // Pinnwand-Personen für „verknüpfen“ gleich mitladen (Fehler dort sind nicht schlimm)
   listLoading = Promise.all([api('orga/anmeldung/liste'), api('orga/people').catch(() => ({ people: [] }))])
-    .then(([d, pp]) => { list = d; boardPeople = pp.people || []; return d; })
+    .then(async ([d, pp]) => {
+      // Bis zum Loslassen gehört der angeklickte Schalter noch zur alten Liste.
+      if (pressed) await new Promise(resolve => calm(resolve));
+      list = d; ownState.clear(); boardPeople = pp.people || []; return d;
+    })
     .catch(e => { listErr = e.message; throw e; }).finally(() => { listLoading = null; calm(() => { if (current()?.id === from) render(); else renderQuiet(); }); });
   return listLoading;
 }
@@ -1497,14 +1515,19 @@ const loading = () => listErr
   ? el('div', { class: 'warn', role: 'alert' }, el('p', { style: 'margin:0 0 8px', text: listErr }), el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => loadList(true).catch(() => {}) }, T('Neu laden')))
   : (loadList().catch(() => {}), el('p', { class: 'help', text: T('Lädt …') }));
 let lastAct = Promise.resolve(); // nacheinander speichern: Die zweite Änderung soll die erste schon vorfinden
-/** Eigene Änderung des Betrags: gesehener Stand → neuer Stand. So scheitert ein Klick auf „Bezahlt“ gleich danach nicht an ihr. */
+/** Eigene Änderung des Betrags je Anmeldung bis zur nächsten Liste. So klappt „Bezahlt“ direkt nach der Eingabe. */
 const ownState = new Map();
 async function act(path, body, ok) {
   try {
-    const newest = b => { if (!b?.moneySeen) return b; let s = b.moneySeen; while (ownState.has(s)) s = ownState.get(s); return { ...b, moneySeen: s }; };
-    const call = lastAct.then(() => api(path, newest(body))); lastAct = call.catch(() => {});
+    const key = state => path + ':' + state;
+    const call = lastAct.then(() => {
+      let seen = body?.moneySeen;
+      while (seen && ownState.has(key(seen))) seen = ownState.get(key(seen));
+      if (seen) body = { ...body, moneySeen: seen };
+      return api(path, body);
+    }); lastAct = call.catch(() => {});
     const r = await call;
-    if (r.moneySeen && body.moneySeen && r.moneySeen !== body.moneySeen) { ownState.delete(r.moneySeen); ownState.set(body.moneySeen, r.moneySeen); }
+    if (r.moneySeen && body.moneySeen && r.moneySeen !== body.moneySeen) { ownState.delete(key(r.moneySeen)); ownState.set(key(body.moneySeen), r.moneySeen); }
     const msg = [ok ? (typeof ok === 'function' ? ok(r) : ok) : '', ...(r.warnings || []).map(T)].filter(Boolean).join(' ');
     if (msg) toast(msg, r.warnings && r.warnings.length ? 8000 : 3500);
     await loadList(true);

@@ -65,7 +65,7 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 3. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount and tax, plus a PDF preview if you like. If anything changes after that, no invoice is created until you have looked at it again.
 4. Let automatic invoices wait for your approval. This is the recommended setting.
 5. If something is wrong, cancel the invoice and issue a new one. It cannot be changed. If there is a final invoice, cancel it before the advance invoice. If you correct a payment that is already on an advance invoice, cancel that invoice before creating the final one. Cancelling an invoice does not transfer any money back.
-6. If a refund was entered twice or by mistake, an admin reverses it on the registration with **Entered by mistake**. The amount then counts as received again, on the day it came in. The payment history records the correction. If you reverse an older one of several refunds first, rounding can move one cent of VAT to another year.
+6. If a refund was entered twice or by mistake, an admin reverses it on the registration with **Entered by mistake**. The amount then counts as received again, on the day it came in. The payment history records the correction. If this changes VAT on payments received, the app shows the change for each month and asks for your approval before saving.
 7. Payments and invoices of a con in draft count too. To try things out, use the sample invoice.
 
 ### Changing prices later
@@ -103,6 +103,9 @@ An update fixes the error from then on. It does not change saved details, issued
 
 | Affected | Error | What to check |
 | - | - | - |
+| 0.98.13 only | After an amount was edited, “Paid” could record a changed amount for another registration that originally cost the same. | Compare receipts for registrations that cost the same with your bank statement |
+| 0.98.13 only | After a refund was reversed, a later reduction could affect the wrong instalment and year. | Check the amounts for each payment date against your bank statement and review the affected months and years in profit and loss, the cash basis report and exports |
+| up to 0.98.13 | Changes to the payment term or a manually entered tax point after preview could go unnoticed when the invoice was issued. | Compare the due date and tax point on issued invoices with the intended values |
 | up to 0.98.12 | If a booking became more expensive or was cancelled while the registration list was still open, “Paid” recorded the new amount as received without showing it. | Compare payments with your account, especially for registrations changed after confirmation |
 | up to 0.98.12 | “Create invoice” could issue an invoice for a different amount than the preview if the booking had changed in between. | Compare invoices created one at a time with the registration |
 | up to 0.98.12 | A page that was already open before the update to 0.98.12 bypassed the protection against outdated payments and prices. | Payments and registrations from the day of the update |

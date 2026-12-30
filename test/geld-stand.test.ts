@@ -2,6 +2,7 @@
 // Dateien für die Buchhaltung bei widersprüchlicher Steuer. Dazu das Aufheben einer falsch eingetragenen Rückzahlung.
 import { env, exports } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
+import { paymentParts } from '../src/geldfluss';
 import { C, DB, call, day, gast } from './hilfen-anmeldung';
 import { Y, alt, satz, start } from './hilfen-steuer';
 
@@ -16,11 +17,28 @@ it('„Bezahlt“ bucht nur den Betrag, der im Fenster stand', async () => {
   const { T, neu, tun } = await boot(), id = await neu('b1@example.org'), s = (await reg(T, id)).moneySeen;
   await mehr(T, id); const r = await tun(id, { paid: true, moneySeen: s }); expect([r.status, r.data.stale]).toEqual([409, true]); expect((await reg(T, id)).paidMs).toBeNull();
   // Mit dem neuen Stand und dem Betrag, der wirklich da ist: Rest bleibt offen
-  await ok(tun(id, { paid: true, paidAmount: 11900, moneySeen: (await reg(T, id)).moneySeen })); expect(await reg(T, id)).toMatchObject({ paidAmount: 11900, open: 11900 });
+  expect((await ok(tun(id, { paid: true, paidAmount: 11900, moneySeen: (await reg(T, id)).moneySeen }))).paidAmount).toBe(11900); expect(await reg(T, id)).toMatchObject({ paidAmount: 11900, open: 11900 });
   // Inzwischen storniert, auf die Warteliste gesetzt oder anderer Betrag
   for (const b of [{ status: 'cancelled', notify: false }, { status: 'waitlist' }, { amountOverride: 5000 }]) { const x = await neu('b' + JSON.stringify(b).length + '@example.org'), alt = (await reg(T, x)).moneySeen; await ok(tun(x, b)); expect((await tun(x, { paid: true, moneySeen: alt })).status).toBe(409); expect((await reg(T, x)).paidMs).toBeNull(); }
   // Zwei Admins setzen verschiedene Beträge: Der zweite sieht erst den neuen
   const y = await neu('b9@example.org'), alt2 = (await reg(T, y)).moneySeen; await ok(tun(y, { amountOverride: 5000, moneySeen: alt2 })); expect((await tun(y, { amountOverride: 6000, moneySeen: alt2 })).status).toBe(409); expect((await reg(T, y)).amount).toBe(5000);
+  expect((await ok(tun(y, { paid: true, moneySeen: (await reg(T, y)).moneySeen }))).paidAmount).toBe(5000);
+}, 60_000);
+
+it('Kürzen nach einer Änderung im zweiten Fenster braucht die aktuellen Raten, auch bei gleicher Gesamtsumme', async () => {
+  const { T, neu, tun } = await boot(), id = await neu('ratenwechsel@example.org');
+  await ok(tun(id, { paid: true, paidAmount: 11900, paidOn: (alt - 2) + '-12-01' }));
+  await ok(tun(id, { paid: true, paidAmount: 15900, paidOn: (alt - 1) + '-12-01' }));
+  const offen = await reg(T, id), zweit = { token: (await ok(call('admin/login', { password: 'geheim-genug-123' }))).token };
+  await ok(call(C + 'orga/anmeldung/reg/' + id, { paid: true, paidAmount: 11900 }, zweit));
+  await ok(call(C + 'orga/anmeldung/reg/' + id, { paid: true, paidAmount: 15900, paidOn: alt + '-01-02' }, zweit));
+  const neuGelesen = await reg(T, id);
+  expect(neuGelesen.moneySeen).toBe(offen.moneySeen); expect(neuGelesen.paymentParts).not.toEqual(offen.paymentParts);
+  const kuerzen = (r: typeof offen) => tun(id, { paid: true, paidAmount: 12900, moneySeen: r.moneySeen, partsSeen: r.paymentParts });
+  expect(await kuerzen(offen)).toMatchObject({ status: 409, data: { stale: true } });
+  expect((await reg(T, id)).paymentParts).toEqual(neuGelesen.paymentParts);
+  await ok(kuerzen(neuGelesen));
+  expect((await reg(T, id)).paymentParts).toEqual([offen.paymentParts[0], { ms: Date.parse(alt + '-01-02T11:00Z'), amount: 1000 }]);
 }, 60_000);
 
 it('Seiten von vor dem Update müssen neu laden', async () => {
@@ -47,7 +65,123 @@ it('Einzelrechnung: Es entsteht nur, was in der Vorschau oder Rückfrage stand',
   const c3 = await vorschau(); expect((await cfg({ taxMode: 'rate', taxRate: '7' })).status).toBe(409); await ok(cfg({ taxMode: 'rate', taxRate: '7', taxFor: 'new' })); expect((await mach({ check: c3 })).status).toBe(409); await ok(cfg({ taxMode: 'rate', taxRate: '19', taxFor: 'all' }));
   expect((await mach({}, { headers: seite })).data.reload).toBe(true); expect(await n()).toBe(start); // Seite von vor dem Update
   const c4 = await vorschau(); expect((await mach({ ask: true, check: c4, recipient: { ...p.recipient, name: 'Andere' } })).status).toBe(409); // andere Eingaben als in der Vorschau
-  const r = await ok(mach({ ask: true, check: c4 }), 201); expect(JSON.parse((await DB().prepare('SELECT data FROM invoices WHERE id = ?').bind(r.id).first()).data).gross).toBe(23800); expect(await n()).toBe(start + 1);
+  await ok(cfg({ taxMode: 'rate', taxRate: '19', dueDays: 90 }));
+  expect(await mach({ check: c4 })).toMatchObject({ status: 409, data: { changed: true } }); // Vorschau mit 14 Tagen
+  const taxPoint = day(-2), check = await vorschau({ taxPoint });
+  for (const datum of [day(-1), '']) expect(await mach({ check, taxPoint: datum })).toMatchObject({ status: 409, data: { changed: true } });
+  expect(await n()).toBe(start);
+  const r = await ok(mach({ ask: true, check, taxPoint }), 201), snap = JSON.parse((await DB().prepare('SELECT data FROM invoices WHERE id = ?').bind(r.id).first()).data);
+  expect(snap).toMatchObject({ gross: 23800, taxPoint }); expect(Date.parse(snap.dueDate) - Date.parse(snap.issueDate)).toBe(90 * 864e5); expect(await n()).toBe(start + 1);
+  await ok(cfg({ taxMode: 'rate', taxRate: '19', dueDays: 14 }));
+}, 60_000);
+
+it('Nach dem Aufheben und Kürzen stimmen Raten, GuV und EÜR in beiden Jahren mit der fehlerfreien Buchung überein', async () => {
+  const { T, neu, tun, euer } = await boot(), dez = (alt - 1) + '-12-29', maerz = alt + '-03-05';
+  const teile = (rest: number) => [{ ms: Date.parse(dez + 'T11:00Z'), amount: 39500 }, { ms: Date.parse(maerz + 'T11:00Z'), amount: rest }];
+  const jahr = async (y: number) => {
+    const e = await euer(y), g = (await ok(call('admin/guv?von=' + y + '-01-01&bis=' + y + '-12-31&nach=zahlung', undefined, T))).cons[0];
+    return [g?.paid || 0, g?.refunded || 0, e.incomeSum, e.vatIn];
+  };
+  for (const [i, fall] of ['Kontrolle', 'früh', 'älteste zuerst', 'neueste zuerst', 'erneute Zusage'].entries()) {
+    const id = await neu('raten' + i + '@example.org'), buche = (b: object) => ok(tun(id, b));
+    const vor = await jahr(alt - 1), nach = await jahr(alt);
+    const pruefe = async (rest: number, steuer: number) => {
+      expect((await reg(T, id)).paymentParts, fall).toEqual(teile(rest));
+      expect((await jahr(alt - 1)).map((v, j) => v - vor[j]), fall).toEqual([39500, 0, 39500, 6307]);
+      expect((await jahr(alt)).map((v, j) => v - nach[j]), fall).toEqual([rest, 0, rest, steuer]);
+    };
+    await buche({ paid: true, paidAmount: 39500, paidOn: dez });
+    const frueh = fall === 'früh' || fall === 'erneute Zusage';
+    if (fall === 'früh') await buche({ overRefund: 4000, refundedOn: alt + '-02-01' });
+    if (fall === 'erneute Zusage') {
+      await buche({ status: 'cancelled', notify: false });
+      await buche({ refunded: true, refundAmount: 4000, refundedOn: alt + '-02-01' });
+    }
+    // Bei erneuter Zusage kommt die nächste Zahlung im selben Aufruf. Beide Einträge brauchen ihre eigenen Angaben.
+    await buche({ ...(fall === 'erneute Zusage' ? { status: 'confirmed', notify: false } : {}), paid: true, paidAmount: frueh ? 39000 : 43000, paidOn: maerz });
+    if (fall === 'älteste zuerst' || fall === 'neueste zuerst') {
+      await buche({ overRefund: 4000, refundedOn: alt + '-05-07' });
+      await new Promise(r => setTimeout(r, 5));
+      await buche({ overRefund: 4000, refundedOn: alt + '-05-07' });
+    }
+    const rueck = (await reg(T, id)).returned;
+    expect(rueck, fall).toHaveLength(fall === 'Kontrolle' ? 0 : frueh ? 1 : 2);
+    const ereignisse = (await DB().prepare('SELECT details FROM payment_events WHERE registration_id = ? ORDER BY seq').bind(id).all()).results.map((x: any) => JSON.parse(x.details || '{}'));
+    expect(ereignisse.filter((d: any) => d.back).map((d: any) => [d.at, d.back]), fall).toEqual(rueck.map((x: any) => [x.at, x.ms]));
+    for (const x of fall === 'neueste zuerst' ? rueck.reverse() : rueck) await buche({ undoRefund: x.at });
+    await pruefe(3500, 559);
+    await buche({ paid: true, paidAmount: 40000 });
+    await pruefe(500, 80);
+  }
+}, 120_000);
+
+it('Altbestand ohne at: Die zeitlich nächste Kürzung gehört zur aufgehobenen Rückzahlung', () => {
+  const a = Date.UTC(2024, 11, 29), b = Date.UTC(2025, 2, 5), jetzt = Date.UTC(2025, 5, 1);
+  const eintrag = (paid: number, ms: number, details: object) => ({ registration_id: 'a', paid, paid_ms: a, recorded_ms: jetzt + ms, details: JSON.stringify(details) });
+  // Zwei Rückzahlungen mit gleichem Betrag und Zahlungstag. Dazwischen liegt eine Rate aus einem anderen Jahr.
+  const verlauf = [eintrag(39500, 0, { received: a }), eintrag(35500, 1500, { back: jetzt }), eintrag(39000, 2000, { received: b }),
+    eintrag(43000, 3000, { received: a }), eintrag(39000, 5500, { back: jetzt })];
+  const aufheben = (ms: number) => paymentParts(40000, a, [...verlauf,
+    eintrag(43000, 7000, { received: a, undo: { amount: 4000, refunded: jetzt, recorded: jetzt + ms } }), eintrag(40000, 8000, {})]);
+  expect(aufheben(1000)).toEqual([{ ms: a, amount: 39500 }, { ms: b, amount: 500 }]);
+  expect(aufheben(5000)).toEqual([{ ms: a, amount: 35500 }, { ms: b, amount: 3500 }, { ms: a, amount: 1000 }]);
+});
+
+it('Nach dem Aufheben kann die Orga den Tag einer einzelnen Überweisung berichtigen', async () => {
+  const { T, neu, tun } = await boot(), id = await neu('datum@example.org');
+  await ok(tun(id, { paid: true, paidAmount: 15900, paidOn: alt + '-12-01' }));
+  await ok(tun(id, { overRefund: 4000 })); await ok(tun(id, { undoRefund: (await reg(T, id)).returned[0].at }));
+  await ok(tun(id, { paid: true, paidAmount: 15900, paidOn: alt + '-12-02' }));
+  const ms = Date.parse(alt + '-12-02T11:00Z');
+  expect(await reg(T, id)).toMatchObject({ paidMs: ms, paymentParts: [{ ms, amount: 15900 }] });
+  // Zwei echte Überweisungen am selben Tag bleiben zwei.
+  await ok(tun(id, { paid: true, paidAmount: 15901, paidOn: alt + '-12-02' }));
+  expect((await tun(id, { paid: true, paidAmount: 15901, paidOn: alt + '-12-03' })).status).toBe(409);
+}, 60_000);
+
+it('Steuerrückfrage nach erneuter Zusage rechnet die alte Rate vor der neuen und stimmt centgenau mit der EÜR überein', async () => {
+  const { T, cfg, neu, tun, euer } = await boot(), id = await neu('steuerfrage@example.org');
+  await ok(tun(id, { paid: true, paidAmount: 4000, paidOn: alt + '-12-01' }));
+  await ok(tun(id, { status: 'cancelled', notify: false })); await ok(tun(id, { refunded: true }));
+  await ok(tun(id, { status: 'confirmed', notify: false })); const at = (await reg(T, id)).returned[0].at;
+  await ok(cfg({ taxMode: 'rate', taxRate: '7', taxFor: 'new' }));
+  await ok(tun(id, { paid: true, paidAmount: 3509, paidOn: day(0) }));
+  const vorher = await euer(alt), frage = await tun(id, { undoRefund: at });
+  expect([frage.status, frage.data.confirm]).toEqual([409, 'taxOk']);
+  // 40 € enthalten bisher 6,39 €, danach 2,62 € Steuer. Hinter 35,09 € wären es nur 2,61 €.
+  expect(frage.data.error.replace(/\u00a0/g, ' ')).toContain(alt + '-12: −3,77 €');
+  expect(satz(await euer(alt))).toEqual(satz(vorher));
+  await ok(tun(id, { undoRefund: at, taxOk: true }));
+  expect((await euer(alt)).vatIn - vorher.vatIn).toBe(-377);
+  await ok(cfg({ taxMode: 'rate', taxRate: '19', taxFor: 'all' }));
+}, 60_000);
+
+it('Aufheben fragt auch bei einem Cent Steuer zwischen zwei Monaten und unveränderter Jahressumme nach', async () => {
+  const { T, neu, tun, euer } = await boot(), id = await neu('monatswechsel@example.org');
+  const steuer = async () => {
+    const werte: number[] = [];
+    for (const m of [1, 2, 3]) {
+      const bis = new Date(Date.UTC(alt, m, 0)).toISOString().slice(0, 10);
+      werte.push((await ok(call('admin/euer?von=' + alt + '-0' + m + '-01&bis=' + bis, undefined, T))).vatIn);
+    }
+    return [...werte, (await euer(alt)).vatIn];
+  };
+  const basis = await steuer(), differenz = async () => (await steuer()).map((x, i) => x - basis[i]);
+  await ok(tun(id, { amountOverride: 2 }));
+  await ok(tun(id, { paid: true, paidAmount: 4, paidOn: alt + '-01-15' }));
+  await ok(tun(id, { overRefund: 2, refundedOn: day(0) }));
+  await ok(tun(id, { paid: true, paidAmount: 4, paidOn: alt + '-02-15' }));
+  await ok(tun(id, { paid: true, paidAmount: 8, paidOn: alt + '-03-15' }));
+  // Vorher 2, 4, 8 Cent mit kumuliert 0, 1, 1 Cent Steuer. Der abgetrennte Teil trägt im Januar einen weiteren Cent.
+  expect(await differenz()).toEqual([1, 1, 0, 2]);
+  const at = (await reg(T, id)).returned[0].at, frage = await tun(id, { undoRefund: at });
+  expect([frage.status, frage.data.confirm]).toEqual([409, 'taxOk']);
+  const text = frage.data.error.replace(/\u00a0/g, ' ');
+  expect(text).toContain(alt + '-02: −0,01 €'); expect(text).toContain(alt + '-03: +0,01 €');
+  expect(await differenz()).toEqual([1, 1, 0, 2]);
+  await ok(tun(id, { undoRefund: at, taxOk: true }));
+  // Danach 4, 6, 10 Cent mit kumuliert 1, 1, 2 Cent Steuer.
+  expect(await differenz()).toEqual([1, 0, 1, 2]);
 }, 60_000);
 
 it('Doppelte Rückzahlung aufheben: Eingänge, Rückzahlungen und Steuer beider Jahre wie ohne den Fehler, der Verlauf hält es fest', async () => {

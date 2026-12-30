@@ -63,7 +63,13 @@ const refOf = (prefix: string, n: number) => (prefix ? prefix + '-' : '') + Stri
 /** Orga: alle Anmeldungen mit Personen, Zimmern und Summen. */
 export async function regList(req: Request, env: Env, con: ConRow) {
   const who = await requireOrga(req, env, con);
-  const [s, d, accts, missed] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id), failedAccess(env, con.id)]);
+  const [s, d, accts, missed, events] = await Promise.all([loadRegSettings(env, con), loadAll(env, con), accountsOfCon(env, con.id), failedAccess(env, con.id),
+    env.DB.prepare('SELECT registration_id, paid, paid_ms, recorded_ms, details FROM payment_events WHERE con_id = ? ORDER BY seq').bind(con.id).all<EventRow>()]);
+  const history = new Map<string, EventRow[]>();
+  for (const e of events.results) {
+    if (!history.has(e.registration_id)) history.set(e.registration_id, []);
+    history.get(e.registration_id)!.push(e);
+  }
   const statusOf = new Map(d.regs.map(r => [r.id, r.status]));
   const typeName = new Map(d.types.map(t => [t.id, t.name])), roomLabel = new Map(d.rooms.map(r => [r.id, r.label]));
   const tariffName = new Map((s.tariffs || []).map(t => [t.id, t.label + ' (' + tariffEffect(t) + ')']));
@@ -92,6 +98,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
     waitKey: r.wait_sort ?? r.created_ms, // Platz auf der Warteliste: nach Anmeldezeitpunkt, außer ein Admin hat umsortiert
     payWay: byReg.get(r.id)?.[0]?.pay_way || '', payWayName: wayName(byReg.get(r.id)?.[0]?.pay_way || '', 'de'), note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
+    paymentParts: r.paid_ms ? paymentParts(paidSoFar(r), r.paid_ms, history.get(r.id) || []) : [],
     paidMs: r.paid_ms, paidAmount: r.paid_amount, moneySeen: moneyState(r), returned: returned.get(r.id) || [],
     // bezahlt und seitdem teurer bzw. billiger geworden
     open: r.paid_ms ? openAmount(r) : 0, over: r.paid_ms && r.paid_amount !== null ? Math.max(0, r.paid_amount - (r.amount_override ?? r.amount)) : 0, inviteOk: !!r.invite_ok, helper: !!r.helper, waived: r.waived || 0, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
@@ -276,17 +283,21 @@ async function undoRefund(env: Env, con: ConRow, reg: Reg, at: unknown, taxOk: b
   const { results } = await env.DB.prepare('SELECT id, amount, paid_ms, refund_ms, created_ms FROM payment_records WHERE con_id = ? AND registration_id = ? AND created_ms = ? AND refund_ms IS NOT NULL AND refund_amount = amount ORDER BY rowid DESC') // takeBack nimmt von der letzten Zahlung an rückwärts: umgekehrt stehen sie wieder in der alten Reihenfolge, kein Cent Steuer verrutscht
     .bind(con.id, reg.id, Number(at)).all<{ id: string; amount: number; paid_ms: number; refund_ms: number; created_ms: number }>();
   if (!results.length) fail(409, STALE, { stale: true });
-  const ids = JSON.stringify(results.map(x => x.id)), years = taxOk ? [] : await taxIfBack(env, con, reg.id, results.map(x => x.id));
-  if (years.length) fail(409, 'Dadurch ändert sich die Umsatzsteuer, die auf dieser Zahlung lag (' + yearSums(years) + '), weil die Steuer der Con seither anders eingestellt ist. Hast du diese Zeit schon gemeldet, klär das vorher mit deiner Steuerberatung. Trotzdem berichtigen?', { confirm: 'taxOk' });
+  const ids = results.map(x => x.id), events = await eventsOf(env, reg.id);
   const stmts: D1PreparedStatement[] = []; let paid = before, ms = first;
   for (const x of results) {
     paid += x.amount; ms = ms === null ? x.paid_ms : Math.min(ms, x.paid_ms);
-    stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(JSON.stringify({ received: x.paid_ms, undo: { amount: x.amount, refunded: x.refund_ms, recorded: x.created_ms } }), reg.id),
+    const details = JSON.stringify({ received: x.paid_ms, undo: { amount: x.amount, refunded: x.refund_ms, recorded: x.created_ms } });
+    events.push({ registration_id: reg.id, paid, paid_ms: ms, recorded_ms: Date.now(), details });
+    stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(details, reg.id),
       env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(ms, paid, reg.id));
   }
+  // Steuer und vorhandene Rechnungen mit genau dem Verlauf prüfen, den der Trigger gleich schreiben wird.
+  const parts = paymentParts(paid, ms!, events), years = taxOk ? [] : await taxIfBack(env, con, reg.id, ids, parts);
+  if (years.length) fail(409, 'Dadurch ändert sich die Umsatzsteuer auf bereits erfasste Zahlungen (' + yearSums(years) + '). Hast du diese Zeit schon gemeldet, klär das vorher mit deiner Steuerberatung. Trotzdem berichtigen?', { confirm: 'taxOk' });
   stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = NULL, updated_ms = ? WHERE id = ?').bind(Date.now(), reg.id));
-  for (const t of ['payment_records', 'payment_tax', 'payment_tax_fixed']) stmts.push(env.DB.prepare('DELETE FROM ' + t + ' WHERE id IN (SELECT value FROM json_each(?))').bind(ids));
-  return { stmts, paid, ms: ms!, parts: results.map(x => ({ ms: x.paid_ms, amount: x.amount })) };
+  for (const t of ['payment_records', 'payment_tax', 'payment_tax_fixed']) stmts.push(env.DB.prepare('DELETE FROM ' + t + ' WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(ids)));
+  return { stmts, paid, ms: ms!, parts };
 }
 
 /**
@@ -302,7 +313,7 @@ const OTHER_MONEY = 'Die Rechnung {*} nennt andere Zahlungen, als jetzt vermerkt
 export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
   const who = await requireOrga(req, env, con), lang = await langOf(req, env);
   const b = await readBody(req);
-  const { reg, warnings } = await guarded(env, con.id, BUSY, async guard => {
+  const { reg, warnings, saved } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regRow(env, con, id), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
     // Stand der Zahlung nach den schon geprüften Schritten dieses Aufrufs: Ein Aufruf kann mehreres auf einmal ändern (Status, Betrag, Zahlung, Rückzahlung)
     const books = b.paid !== undefined || b.refunded !== undefined || b.overRefund !== undefined || b.undoRefund !== undefined;
@@ -311,6 +322,8 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       if ((b.moneySeen !== undefined && b.moneySeen !== null && b.moneySeen !== moneyState(reg)) || (b.settle === true && b.openSeen !== undefined && b.openSeen !== openAmount(reg)))
         fail(409, STALE, { stale: true });
     }
+    let history: EventRow[] | undefined;
+    const historyOf = async () => history ??= await eventsOf(env, reg.id);
     const cur = { amount: reg.amount, amount_override: reg.amount_override, paid_ms: reg.paid_ms, paid_amount: reg.paid_amount, refund_ms: reg.refund_ms, refund_amount: reg.refund_amount };
     // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
     if (b.status !== undefined && b.status !== reg.status && b.status !== 'cancelled' && !who.admin) fail(403, DECIDE_ADMIN_MSG);
@@ -327,10 +340,16 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
           // Den erstatteten Anteil abschließen. Nur der verbleibende Anteil gehört zur neuen Zusage.
           const paid = reg.paid_amount ?? reg.amount_override ?? reg.amount;
           const returned = reg.refund_amount ?? paid, balance = Math.max(0, paid - returned);
-          const parts = paymentParts(paid, reg.paid_ms, await eventsOf(env, reg.id)), first = firstDay(parts, balance);
-          if (returned > 0) stmts.push(...await takeBack(env, con, reg, Math.min(returned, paid), parts, reg.refund_ms, now));
+          const events = await historyOf(), parts = paymentParts(paid, reg.paid_ms, events), first = firstDay(parts, balance);
+          if (returned > 0) {
+            const details = JSON.stringify({ back: reg.refund_ms, at: now });
+            stmts.push(...await takeBack(env, con, reg, Math.min(returned, paid), parts, reg.refund_ms, now),
+              env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(details, reg.id));
+            events.push({ registration_id: reg.id, paid: balance, paid_ms: first, recorded_ms: now, details });
+          }
           stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, refund_ms = NULL, refund_amount = NULL WHERE id = ?')
             .bind(first, balance || null, reg.id));
+          if (returned > 0) stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE id = ?').bind(reg.id));
           cur.paid_ms = first; cur.paid_amount = balance || null;
         } else if (reg.refund_ms) stmts.push(env.DB.prepare('UPDATE registrations SET refund_ms = NULL, refund_amount = NULL WHERE id = ?').bind(reg.id)); // Rückzahlung ohne Zahlung (Altbestand): zählt nicht gegen eine neue Zahlung
         cur.refund_ms = cur.refund_amount = null;
@@ -381,17 +400,24 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       const sofar = paidSoFar(cur), due = cur.amount_override ?? cur.amount;
       if (b.paid && amt === 0 && due > 0) fail(400, 'Bitte trag ein, wie viel eingegangen ist. Ist noch nichts da, lass „Bezahlt“ aus.');
       if (received && cur.paid_ms && (amt === null || amt === sofar)) { // nur das Datum berichtigen: geht bei genau einer Zahlung
-        if (paymentParts(sofar, cur.paid_ms, await eventsOf(env, reg.id)).length > 1) fail(409, 'Hier gab es mehrere Zahlungen. Welches Datum soll sich ändern? Bitte schalte „Bezahlt“ aus und erfasse die Zahlungen einzeln neu.');
+        if (paymentParts(sofar, cur.paid_ms, await historyOf()).length > 1) fail(409, 'Hier gab es mehrere Zahlungen. Welches Datum soll sich ändern? Bitte schalte „Bezahlt“ aus und erfasse die Zahlungen einzeln neu.');
       }
       // Ohne genannten Betrag: der schon gespeicherte, sonst der jetzige Betrag („settle“ = Nachzahlung erhalten: jetziger Betrag)
       const next = amt ?? (b.settle === true || !cur.paid_ms ? due : sofar);
       if (b.paid && backStays && cur.refund_amount != null && next < cur.refund_amount) fail(400, 'Zurückgezahlt sind schon ' + euro(cur.refund_amount) + '. Weniger kann nicht eingegangen sein. Bitte berichtige zuerst die Rückzahlung.');
       // Weniger als bisher: Der Tag einer weggefallenen Zahlung darf nicht stehen bleiben, sonst verschöbe er später die übrigen
-      const less = b.paid && cur.paid_ms && next < sofar ? firstDay(paymentParts(sofar, cur.paid_ms, await eventsOf(env, reg.id)), next) : null;
+      let less: number | null = null;
+      if (b.paid && cur.paid_ms && next < sofar) {
+        const parts = paymentParts(sofar, cur.paid_ms, await historyOf()), seen = b.partsSeen;
+        // Auch bei gleicher Summe und gleichem ersten Tag kann eine spätere Rate inzwischen anders gebucht sein.
+        if (seen !== undefined && (!Array.isArray(seen) || seen.length !== parts.length ||
+          parts.some((p, i) => p.ms !== seen[i]?.ms || p.amount !== seen[i]?.amount))) fail(409, STALE, { stale: true });
+        less = firstDay(parts, next);
+      }
       const paidMs = !b.paid ? null : !cur.paid_ms ? received ?? now : less ?? (received === null ? cur.paid_ms : amt === null || amt === sofar ? received : Math.min(cur.paid_ms, received));
       stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(paidMs, b.paid ? next : null, reg.id));
       // Rechnungen, die schon Zahlungen nennen: Passen Betrag und Tage nach dieser Buchung noch?
-      const events = [...await eventsOf(env, reg.id), { registration_id: reg.id, paid: b.paid ? next : 0, paid_ms: paidMs, recorded_ms: now, details }];
+      const events = [...await historyOf(), { registration_id: reg.id, paid: b.paid ? next : 0, paid_ms: paidMs, recorded_ms: now, details }];
       for (const no of await staleInvoices(env, con, reg.id, paidMs ? paymentParts(next, paidMs, events) : []))
         warnings.push(tf(OTHER_MONEY, lang, no));
       cur.paid_ms = paidMs; cur.paid_amount = b.paid ? next : null;
@@ -404,10 +430,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       if (reg.status !== 'confirmed' || b.status !== undefined || b.paid !== undefined || over <= 0) fail(409, 'Hier wurde nichts zu viel gezahlt.');
       if (back <= 0 || back > over) fail(400, 'Zurückgezahlt werden kann höchstens, was zu viel gezahlt wurde: ' + euro(over) + '.');
       const sent = b.refundedOn !== undefined && b.refundedOn !== '' ? receivedMs(b.refundedOn, con.time_zone, now) : now;
-      const parts = paymentParts(paid, cur.paid_ms!, await eventsOf(env, reg.id));
+      const parts = paymentParts(paid, cur.paid_ms!, await historyOf());
       for (let rest = back, i = parts.length - 1; rest > 0; rest -= parts[i--].amount) notBefore(con, sent, [parts[i]], 0);
       stmts.push(...await takeBack(env, con, reg, back, parts, sent, now));
-      stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(JSON.stringify({ back: sent }), reg.id), // der Verlauf sagt, warum es weniger wird
+      stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(JSON.stringify({ back: sent, at: now }), reg.id), // der Verlauf sagt, warum es weniger wird
         env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, updated_ms = ? WHERE id = ?').bind(firstDay(parts, paid - back), paid - back || null, now, reg.id),
         env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE id = ?').bind(reg.id));
       cur.paid_ms = firstDay(parts, paid - back); cur.paid_amount = paid - back || null;
@@ -417,10 +443,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       if (!who.admin) fail(403, 'Eine vermerkte Rückzahlung berichtigen nur Admins.');
       if (b.status !== undefined || b.paid !== undefined || b.refunded !== undefined || b.overRefund !== undefined) fail(400, 'Bitte berichtige die Rückzahlung einzeln.');
       if (cur.refund_ms) fail(409, 'Hier ist noch eine andere Rückzahlung vermerkt. Bitte nimm zuerst bei „Zurückgezahlt“ den Haken weg.');
-      const old = paidSoFar(cur), parts = cur.paid_ms ? paymentParts(old, cur.paid_ms, await eventsOf(env, reg.id)) : [];
+      const old = paidSoFar(cur);
       const u = await undoRefund(env, con, reg, b.undoRefund, b.taxOk === true, old, cur.paid_ms);
       stmts.push(...u.stmts); cur.paid_ms = u.ms; cur.paid_amount = u.paid;
-      for (const no of await staleInvoices(env, con, reg.id, [...parts, ...u.parts])) warnings.push(tf(OTHER_MONEY, lang, no));
+      for (const no of await staleInvoices(env, con, reg.id, u.parts)) warnings.push(tf(OTHER_MONEY, lang, no));
     }
     // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
     if (b.refunded !== undefined) {
@@ -436,7 +462,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
     }
     // Geld kann erst zurück, wenn es da war: auch dann prüfen, wenn sich nur der Tag der Zahlung verschiebt. Ein Datum von früher, das niemand anfasst, bleibt.
     if (cur.refund_ms && cur.paid_ms && (b.refunded || b.paid === true)) {
-      const events = await eventsOf(env, reg.id), paid = paidSoFar(cur);
+      const events = await historyOf(), paid = paidSoFar(cur);
       if (b.paid === true) events.push({ registration_id: reg.id, paid, paid_ms: cur.paid_ms, recorded_ms: now, details }); // diese Zahlung steht noch nicht im Verlauf
       notBefore(con, cur.refund_ms, paymentParts(paid, cur.paid_ms, events), cur.refund_amount ?? paid);
     }
@@ -444,7 +470,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       stmts.push(env.DB.prepare('UPDATE registrations SET booking_details=NULL WHERE id=?').bind(reg.id));
     if (!stmts.length) fail(400, 'Nichts zu ändern.');
     await env.DB.batch([...guard, ...stmts]);
-    return { reg, warnings };
+    return { reg, warnings, saved: { ...cur, status: (b.status ?? reg.status) as Reg['status'] } };
   });
   let mailed: boolean | null = null;
   if (b.status === 'confirmed' && reg.status !== 'confirmed' && b.notify !== false) {
@@ -457,7 +483,8 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   if (b.status === 'confirmed' && reg.status !== 'confirmed') await fireAuto(env, con, reg.id, 'confirm', new URL(req.url).origin);
   if (b.paid === true && (!reg.paid_ms || openAmount(reg) > 0)) await fireAuto(env, con, reg.id, 'paid', new URL(req.url).origin);
   // Eigene Änderung des Betrags: neuer Stand, damit ein Klick auf „Bezahlt“ gleich danach nicht an ihr scheitert
-  return json({ ok: true, warnings, mailed, ...(b.amountOverride !== undefined ? { moneySeen: moneyState(await regRow(env, con, reg.id)) } : {}) });
+  return json({ ok: true, warnings, mailed, ...(b.paid !== undefined ? { paidAmount: saved.paid_amount } : {}),
+    ...(b.amountOverride !== undefined ? { moneySeen: moneyState(saved) } : {}) });
 }
 
 /** Spam oder Testeintrag löschen: liegt noch 30 Tage im Papierkorb. */

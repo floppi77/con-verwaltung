@@ -2,6 +2,23 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.14 – 30. Dezember 2026
+
+### Neu
+
+- Wenn du den eingegangenen Betrag berichtigst, siehst du vor dem Speichern, welche Zahlungen die App um wie viel kürzt.
+- Admins sehen, welche Cons denselben Anfang des Verwendungszwecks nutzen.
+
+### Behoben
+
+- Nach einer Preisänderung prüft „Bezahlt“ jede Anmeldung für sich und zeigt den gebuchten Betrag.
+- Hebst du eine Rückzahlung auf, behält jede Rate ihren Platz und eine spätere Kürzung trifft das richtige Jahr.
+- Nach dem Aufheben lässt sich der Tag einer einzelnen Überweisung wieder berichtigen.
+- Ändert das Aufheben die Umsatzsteuer auf Eingänge, fragt die App mit den Beträgen je Monat nach.
+- Bei einer geänderten Zahlungsfrist oder einem geänderten manuell gewählten Steuerzeitpunkt musst du die Rechnung erneut prüfen.
+
+<br>
+
 ## 0.98.13 – 30. Dezember 2026
 
 ### Neu
