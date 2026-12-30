@@ -2,6 +2,22 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.11 – 30 December 2026
+
+### New
+
+- If you extend a registration and prices have changed since then, the app tells you before you save.
+
+### Fixed
+
+- If someone pays too much and gets the rest back, that part no longer counts as “deleted” and can no longer be deleted.
+- “Tax data” counts a registration with such a refund only once.
+- In curly brackets, the invoice number prefix now only accepts {JJJJ}.
+- The app rejects names and receipt details made up only of invisible characters. It also spots duplicate receipts that contain them.
+- An incomplete request to the invoice settings no longer sets the tax to “none”.
+
+<br>
+
 ## 0.98.10 – 29 December 2026
 
 ### New

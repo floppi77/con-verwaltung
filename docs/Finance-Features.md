@@ -1,6 +1,6 @@
 # Finance features: scope, limits and known errors
 
-[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.10, 29 December 2026
+[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.11, 30 December 2026
 
 Con-Verwaltung is event software with supporting finance features. It calculates with the details you enter.
 
@@ -101,6 +101,8 @@ An update fixes the error from then on. It does not change saved details, issued
 
 | Affected | Error | What to check |
 | - | - | - |
+| up to 0.98.10 | When an overpayment was returned, or a registration was confirmed again after a partial refund, the refunded part appeared as “deleted” in the payment list and under “Payment records”. Deleting it there changed the income and tax of the years concerned. | Whether you deleted anything under “Payment records” while the con still existed. If so, compare income and VAT of those years with your account. The update does not restore deleted records |
+| up to 0.98.10 | The invoice number prefix accepted unknown placeholders such as {NNNN} and printed them unchanged in the number. | The prefix under the invoice issuer |
 | up to 0.98.9 | Invoices could state a wrong payment day and tax point after a payment was corrected or an overpayment was returned. With several instalments, the invoice only gave the day of the last one. The payment list and the report were correct. | Payment day on invoices for registrations with instalments or corrected payments, especially on advance invoices |
 | up to 0.98.9 | When a registration was confirmed again after a partial refund, the app could calculate the tax of the refunded part with today's settings. This moved VAT between two years. Cons whose tax rate changed after the invoice are affected. | VAT of the years concerned for re-confirmed registrations. The update does not correct registrations that were already confirmed again. |
 | up to 0.98.9 | Choosing today's date when correcting a payment did not change the saved payment day. If the date on your computer differed from the date at the location of the con, a wrong day could be saved. | Payments whose day you corrected to the day of entry, and entries around midnight |

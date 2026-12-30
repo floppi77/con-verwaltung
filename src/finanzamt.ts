@@ -14,6 +14,7 @@ import { modulesOf } from './modulkatalog';
 import { A4, Pdf, type Page, wrap } from './pdf';
 import { type MarginReport, marginReport } from './marge';
 import { zonedParts } from './tz';
+import { GONE } from './zahlungen';
 import { type InvRow, archivedPdf, cancelInvoice, cfgOf, pdfName } from './module/rechnung/rechnung';
 import type { Snapshot, Variant } from './module/rechnung/layout';
 
@@ -42,7 +43,7 @@ export async function financeOverview(env: Env) {
   return json({ groups: await financeGroups(env), retention: { years, due: await retentionDue(env, years) } });
 }
 async function financeGroups(env: Env) {
-  const pay = await all<{ conId: string; conName: string; count: number; sum: number; back: number; toMs: number }>(env, 'SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(amount) AS sum, SUM(CASE WHEN refund_ms IS NOT NULL THEN COALESCE(refund_amount, amount) ELSE 0 END) AS back, MAX(paid_ms) AS toMs FROM payment_records WHERE NOT EXISTS (SELECT 1 FROM registrations WHERE registrations.id=payment_records.id AND paid_ms IS NOT NULL) GROUP BY con_id');
+  const pay = await all<{ conId: string; conName: string; count: number; sum: number; back: number; toMs: number }>(env, `SELECT con_id AS conId, con_name AS conName, COUNT(DISTINCT CASE WHEN EXISTS (SELECT 1 FROM registrations g WHERE g.id = payment_records.registration_id AND g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0) THEN NULL ELSE COALESCE(registration_id, id) END) AS count, SUM(amount) AS sum, SUM(CASE WHEN refund_ms IS NOT NULL THEN COALESCE(refund_amount, amount) ELSE 0 END) AS back, MAX(paid_ms) AS toMs FROM payment_records WHERE NOT EXISTS (SELECT 1 FROM registrations WHERE registrations.id=payment_records.id AND paid_ms IS NOT NULL) GROUP BY con_id`); // eine Anmeldung zählt einmal, auch mit abgetrennten Rückzahlungen
   const inv = await all<{ conId: string; conName: string; count: number; credits: number; sum: number; toMs: number }>(env, "SELECT con_id AS conId, con_name AS conName, COUNT(*) AS count, SUM(kind = 'cancellation') AS credits, SUM(total) AS sum, MAX(issued_ms) AS toMs FROM invoices GROUP BY con_id");
   const live = await all<{ conId: string; conName: string; count: number; sum: number; back: number; toMs: number }>(env, "SELECT c.id AS conId, c.name AS conName, COUNT(*) AS count, SUM(COALESCE(g.paid_amount, g.amount_override, g.amount)) AS sum, SUM(CASE WHEN g.refund_ms IS NOT NULL THEN COALESCE(g.refund_amount, g.paid_amount, g.amount_override, g.amount) ELSE 0 END) AS back, MAX(g.paid_ms) AS toMs FROM registrations g JOIN cons c ON c.id = g.con_id WHERE g.paid_ms IS NOT NULL AND COALESCE(g.paid_amount, g.amount_override, g.amount) > 0 GROUP BY c.id");
   const sample = isDemo(env);
@@ -99,7 +100,7 @@ export async function retentionDue(env: Env, years: number) {
   if (!years) return { invoices: 0, payments: 0, keepFrom: 0 };
   const from = keepFromYear(years);
   const i = await env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from).first<{ n: number }>();
-  const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from).first<{ n: number }>();
+  const p = await env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND ${GONE} AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from).first<{ n: number }>();
   const expenses = await env.DB.prepare(`SELECT COUNT(*) AS n FROM expenses WHERE ${EXPIRED}`).bind(from).first<number>('n');
   return { invoices: i?.n ?? 0, payments: p?.n ?? 0, expenses: expenses || 0, keepFrom: from };
 }
@@ -110,11 +111,11 @@ export async function retentionSweep(env: Env, nowMs = Date.now()) {
   const from = keepFromYear(years, nowMs);
   const [i, p, e] = await env.DB.batch<{n:number}>([
     env.DB.prepare('SELECT COUNT(*) AS n FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from),
-    env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
+    env.DB.prepare(`SELECT COUNT(*) AS n FROM payment_records WHERE ${YEAR_PAY} < ? AND ${GONE} AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
     env.DB.prepare(`SELECT COUNT(*) AS n FROM expenses WHERE ${EXPIRED}`).bind(from),
     env.DB.prepare(`DELETE FROM expenses WHERE ${EXPIRED}`).bind(from),
     env.DB.prepare('DELETE FROM invoices WHERE year < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)').bind(from),
-    env.DB.prepare(`DELETE FROM payment_records WHERE ${YEAR_PAY} < ? AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
+    env.DB.prepare(`DELETE FROM payment_records WHERE ${YEAR_PAY} < ? AND ${GONE} AND con_id NOT IN (SELECT con_id FROM finance_holds)`).bind(from),
     env.DB.prepare(`DELETE FROM payment_events WHERE con_id NOT IN (SELECT con_id FROM finance_holds)
       AND registration_id NOT IN (SELECT id FROM registrations UNION SELECT id FROM payment_records)
       AND registration_id IN (SELECT registration_id FROM payment_events GROUP BY registration_id HAVING MAX(recorded_ms) < ?)`)
@@ -140,7 +141,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
     .bind(conId).first<{con_name:string;tz:string;currency:import('./currency').Currency}>();
   const tz = con?.time_zone || history?.tz || 'Europe/Berlin', day = (ms: number | null) => ms ? zonedParts(ms, tz).date : '';
   // Zahlungen: aufbewahrte (bleiben nach dem Löschen) und noch vorhandene bezahlte Anmeldungen
-  const kept = await all<{ id: string; currency: import('./currency').Currency; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null }>(env, 'SELECT * FROM payment_records WHERE con_id = ?', conId);
+  const kept = await all<{ id: string; currency: import('./currency').Currency; con_name: string; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null; registration_id: string | null; reg_status: string | null }>(env, "SELECT *, (SELECT g.status FROM registrations g WHERE g.id = payment_records.registration_id AND g.status != 'purged') AS reg_status FROM payment_records WHERE con_id = ?", conId);
   const live = con ? await all<{ id: string; currency: import('./currency').Currency; ref: string; name: string; amount: number; paid_ms: number; refund_ms: number | null; refund_amount: number | null; status: string }>(env,
     `SELECT g.id, g.paid_currency AS currency, COALESCE(NULLIF(json_extract(rs.data, '$.refPrefix'), '') || '-', '') || printf('%04d', g.ref_no) AS ref,
        TRIM(COALESCE(p.first_name, '') || ' ' || COALESCE(p.last_name, '')) AS name, COALESCE(g.paid_amount, g.amount_override, g.amount) AS amount, g.paid_ms, g.refund_ms, g.refund_amount, g.status
@@ -162,7 +163,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   const payments: Pay[] = [];
   const seen = new Set<string>();
   for (const r of live) { seen.add(r.id); payments.push({ ref: r.ref, name: r.name, amount: r.amount, paidMs: r.paid_ms, refundMs: r.refund_ms, refundAmount: r.refund_ms ? (r.refund_amount ?? r.amount) : null, live: true, status: r.status, invoices: invByReg.get(r.id) || [], billed: billed.has(r.id), parts: partsOf(r, true) }); }
-  for (const r of kept) if (!seen.has(r.id)) payments.push({ ref: r.ref, name: r.name, amount: r.amount, paidMs: r.paid_ms, refundMs: r.refund_ms, refundAmount: r.refund_ms ? (r.refund_amount ?? r.amount) : null, live: false, status: 'deleted', invoices: invByReg.get(r.id) || docs.get(r.id) || [], billed: billed.has(r.id) || docs.has(r.id), parts: partsOf(r, false) });
+  for (const r of kept) if (!seen.has(r.id)) payments.push({ ref: r.ref, name: r.name, amount: r.amount, paidMs: r.paid_ms, refundMs: r.refund_ms, refundAmount: r.refund_ms ? (r.refund_amount ?? r.amount) : null, live: !!r.reg_status, status: r.reg_status || 'deleted', invoices: invByReg.get(r.id) || docs.get(r.id) || [], billed: billed.has(r.id) || docs.has(r.id), parts: partsOf(r, false) });
   payments.sort((a, b) => a.paidMs - b.paidMs || a.ref.localeCompare(b.ref));
   const invoices: Inv[] = invRows.map(r => {
     const s = JSON.parse(r.data) as Snapshot;
@@ -198,7 +199,7 @@ export async function collect(env: Env, conId: string): Promise<Report> {
   return {
     con: { id: conId, name: con?.name || kept[0]?.con_name || invRows[0]?.con_name || history?.con_name || expenses[0]?.conName || conId, from: con?.first_day || days[0] || '', to: con?.last_day || days[days.length - 1] || '', exists: !!con, tz, sample: isDemo(env) }, currency: units.values().next().value ?? currency(), variant, madeMs: Date.now(), issuer, payments, invoices, expenses,
     sum: { ...totals, cashBalance:paid-refunded-totals.spent, helpers:helperInfo?.n ?? 0, waived:helperInfo?.waived ?? 0,
-      payCount: payments.length, paid, refundCount: refunds.length, refunded, balance: paid - refunded, openCount: open.n, open: open.s, noInvoiceCount: noInv.length, noInvoice: noInv.reduce((a, p) => a + p.amount - (p.refundAmount ?? 0), 0),
+      payCount: new Set([...live.map(r => r.id), ...kept.map(r => r.registration_id || r.id)]).size, paid, refundCount: refunds.length, refunded, balance: paid - refunded, openCount: open.n, open: open.s, noInvoiceCount: noInv.length, noInvoice: noInv.reduce((a, p) => a + p.amount - (p.refundAmount ?? 0), 0),
       invCount: invoices.filter(i => i.kind === 'invoice').length, creditCount: invoices.filter(i => i.kind === 'cancellation').length, invGross: invoices.reduce((a, i) => a + i.gross, 0), byTax: [...tax.values()] },
   };
 }

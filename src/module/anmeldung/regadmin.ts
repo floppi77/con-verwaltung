@@ -239,9 +239,9 @@ export async function personHelper(req: Request, env: Env, con: ConRow, id: stri
 /** Eingegangen und wieder zurückgezahlt: ein abgeschlossener Vorgang in den Zahlungsunterlagen (tax: Aufteilung auf Steuersätze, sofern nötig). */
 async function returnedStmts(env: Env, con: ConRow, reg: Reg, amount: number, paidMs: number, refundMs: number, now: number, tax: string | null, layers: string | null) {
   const id = crypto.randomUUID();
-  return [env.DB.prepare(`INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency)
-      VALUES (?, ?, ?, ?, COALESCE((SELECT TRIM(first_name || ' ' || last_name) FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?, ?)`)
-      .bind(id, con.id, con.name, refOf((await loadRegSettings(env, con)).refPrefix, reg.ref_no), reg.id, amount, paidMs, refundMs, amount, now, currency()),
+  return [env.DB.prepare(`INSERT INTO payment_records (id, con_id, con_name, ref, name, amount, paid_ms, refund_ms, refund_amount, created_ms, currency, registration_id)
+      VALUES (?, ?, ?, ?, COALESCE((SELECT TRIM(first_name || ' ' || last_name) FROM registrants WHERE registration_id = ? ORDER BY sort LIMIT 1), ''), ?, ?, ?, ?, ?, ?, ?)`)
+      .bind(id, con.id, con.name, refOf((await loadRegSettings(env, con)).refPrefix, reg.ref_no), reg.id, amount, paidMs, refundMs, amount, now, currency(), reg.id),
     ...(tax ? [env.DB.prepare('INSERT INTO payment_tax (id, con_id, groups) VALUES (?, ?, ?)').bind(id, con.id, tax)] : []),
     // Anzahlungsrechnung oder festgehaltene Steuer: Der abgeschlossene Teil behält genau die Steuer, mit der er einging
     ...(layers ? [env.DB.prepare('INSERT INTO payment_tax_fixed (id, con_id, layers) VALUES (?, ?, ?)').bind(id, con.id, layers)] : [])];

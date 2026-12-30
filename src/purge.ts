@@ -71,7 +71,7 @@ export async function purgeOverview(req: Request, env: Env, old: ConRow) {
     regs: {
       purgedMs: s.purgedMs || 0,
       // bezahlte Anmeldungen bzw. schon festgehaltene Zahlungen: bleiben unter Einstellungen › Zahlungsunterlagen
-      payments: await n('SELECT COUNT(*) AS n FROM (SELECT id FROM registrations WHERE con_id = ?1 AND paid_ms IS NOT NULL AND COALESCE(paid_amount, amount_override, amount) > 0 UNION SELECT id FROM payment_records WHERE con_id = ?1)'),
+      payments: await n('SELECT COUNT(*) AS n FROM (SELECT id FROM registrations WHERE con_id = ?1 AND paid_ms IS NOT NULL AND COALESCE(paid_amount, amount_override, amount) > 0 UNION SELECT COALESCE(registration_id, id) FROM payment_records WHERE con_id = ?1)'),
       total: await n('SELECT COUNT(*) AS n FROM registrations WHERE con_id = ?'),
       open: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND status != 'purged'"),
       keep: await n("SELECT COUNT(*) AS n FROM registrations WHERE con_id = ? AND invite_ok = 1 AND status IN ('confirmed', 'waitlist', 'pending', 'purged')"),

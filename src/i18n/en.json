@@ -8744,5 +8744,8 @@
 "Bei Nachzahlungen den neuen Gesamtbetrag eintragen: Nach 80 und weiteren 30 trägst du 110 ein. Auch Teilzahlungen gelten als Zahlung für den Zugang.": "For additional payments, enter the new total: after 80 and another 30 you enter 110. Partial payments also count as payment for access.",
 "Gespeichert: insgesamt {*}, eingegangen am {*}.": "Saved: {1} in total, received on {2}.",
 "Als bezahlt markiert, eingegangen am {*}.": "Marked as paid, received on {1}.",
-"Nachzahlung vermerkt, eingegangen am {*}.": "Additional payment recorded, received on {1}."
+"Nachzahlung vermerkt, eingegangen am {*}.": "Additional payment recorded, received on {1}.",
+"Vorsilbe der Rechnungsnummer: In geschweiften Klammern geht nur {JJJJ} für das Jahr. Bitte ändere sie beim Rechnungsaussteller, zum Beispiel in RE-{JJJJ}-.": "Invoice number prefix: in curly brackets, only {JJJJ} for the year is allowed. Please change it under the invoice issuer, for example to INV-{JJJJ}-.",
+"Diese Steuerart gibt es nicht.": "This type of tax does not exist.",
+"In geschweiften Klammern geht nur {JJJJ} für das Jahr, zum Beispiel RE-{JJJJ}-.": "In curly brackets, only {JJJJ} for the year is allowed, for example INV-{JJJJ}-."
 }

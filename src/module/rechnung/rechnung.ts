@@ -234,6 +234,11 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
     candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing), ...(waiting.has(c.id) ? { waiting: waiting.get(c.id)!.advance ? 'advance' : 'whole' } : {}) })) });
 }
 
+/** Ersetzt wird nur {JJJJ}. Alles andere in Klammern stünde für immer in der Nummer; geprüft wird auch vor jeder Rechnung, weil ältere Versionen es angenommen haben. */
+function needPrefix(prefix: string) {
+  if (/[{}]/.test(prefix.replace(/\{(JJJJ|YYYY)\}/g, ''))) throw new ApiError(400, 'Vorsilbe der Rechnungsnummer: In geschweiften Klammern geht nur {JJJJ} für das Jahr. Bitte ändere sie beim Rechnungsaussteller, zum Beispiel in RE-{JJJJ}-.');
+}
+
 /** Grober Aufbau einer USt-IdNr.: bekanntes Länderkürzel und passende Länge – ob es sie gibt, prüft die App nicht. */
 const VAT_LANDS = 'AT BE BG CY CZ DE DK EE EL ES FI FR HR HU IE IT LT LU LV MT NL PL PT RO SE SI SK XI GB CHE NO'.split(' '); // i18n-ok: Länderkürzel
 export function vatIdOk(v: string): boolean {
@@ -257,7 +262,7 @@ function issuerFrom(b: Record<string, unknown>, draft = false): IssuerCfg {
   if (next.email && !EMAIL.test(next.email)) throw new ApiError(400, 'Bitte eine gültige E-Mail-Adresse eingeben (z. B. kasse@example.org) oder das Feld leer lassen.');
   if (next.vatId && !vatIdOk(next.vatId)) throw new ApiError(400, 'Die USt-IdNr. passt nicht: Sie beginnt mit dem Länderkürzel, z. B. „DE123456789“ (neun Ziffern) oder „ATU12345678“. Ohne USt-IdNr. das Feld leer lassen.');
   if (!/^[A-Za-z0-9\-_/{}ÄÖÜäöü]{0,20}$/.test(next.numberPrefix)) throw new ApiError(400, 'Die Vorsilbe der Rechnungsnummer darf nur Buchstaben, Ziffern, - _ / und {JJJJ} enthalten (höchstens 20 Zeichen).');
-  return next;
+  needPrefix(next.numberPrefix); return next;
 }
 
 /** Abrechnung der Margenbesteuerung (nur Admins: enthält Einkaufskosten). */
@@ -298,7 +303,10 @@ export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
   return json({ ok: true, cfg: next });
 }
 /** Einstellungen der Con prüfen (Speichern und Beispielrechnung). */
-async function cfgFrom(env: Env, con: ConRow, b: Record<string, unknown>): Promise<InvoiceCfg> {
+async function cfgFrom(env: Env, con: ConRow, sent: Record<string, unknown>): Promise<InvoiceCfg> {
+  // Was in der Anfrage fehlt, bleibt, wie es ist: Sonst stellte eine unvollständige Anfrage die Steuer still auf „keine“
+  const b: Record<string, unknown> = { ...cfgOf(con), ...Object.fromEntries(Object.entries(sent).filter(([, v]) => v !== undefined)) };
+  if (!['none', 'rate', 'margin'].includes(b.taxMode as string)) throw new ApiError(400, 'Diese Steuerart gibt es nicht.');
   const variant = VARIANTS.includes(b.variant as Variant) ? b.variant as Variant : 'de';
   const taxed = b.taxMode === 'rate' || b.taxMode === 'margin', rate = taxed ? optionalRate(b.taxRate) : undefined;
   if (taxed && rate === undefined) throw new ApiError(400, 'Bitte einen Steuersatz zwischen 0 und 30 % eintragen.');
@@ -340,7 +348,7 @@ const sign = (n: number) => -n;
 /** Neue Rechnung (oder Stornorechnung) anlegen: Nummer vergeben und Schnappschuss speichern – in einem Schritt. */
 async function insertInvoice(env: Env, con: Pick<ConRow, 'id' | 'name'>, o: { registrationId: string | null; snap: Omit<Snapshot, 'number'>; kind: 'invoice' | 'cancellation'; cancels?: InvRow; prefix: string; recipient: string; also?: D1PreparedStatement[] }) {
   const id = crypto.randomUUID(), now = Date.now(), year = Number(o.snap.issueDate.slice(0, 4));
-  const prefix = o.prefix.replace(/\{(JJJJ|YYYY)\}/g, String(year));
+  needPrefix(o.prefix); const prefix = o.prefix.replace(/\{(JJJJ|YYYY)\}/g, String(year));
   const stmts = [
     // Weitergezählt wird ab dem höchsten Stand aus Zähler des Jahres und vorhandenen Nummern mit dieser Vorsilbe. Ohne {JJJJ}
     // („RE-“, „RE-2026-“) beginnt die Zählung im neuen Jahr nicht von vorn – sonst wäre RE-0001 schon vergeben.
@@ -390,6 +398,7 @@ function paidOf(list: { ms: number; amount: number }[], tz: string, skip = 0): S
 async function prepareInvoices(env: Env, con: ConRow, list: InvoiceInput[]): Promise<(InvoiceDraft | ApiError)[]> {
   const issuer = await loadIssuer(env), cfg = cfgOf(con);
   if (!issuerReady(issuer)) throw new ApiError(400, 'Bitte zuerst die Angaben zum Rechnungsaussteller eintragen (Name und Anschrift).');
+  needPrefix(issuer.numberPrefix);
   const ids = JSON.stringify(list.map(o => o.registrationId)), IN = '(SELECT value FROM json_each(?))'; // i18n-ok: SQL
   const [regs, made, events, form, kept] = await Promise.all([registrationsForInvoice(env, con, list.map(o => o.registrationId)),
     env.DB.prepare(`SELECT number, registration_id, advance_for, CASE WHEN advance_for IS NOT NULL THEN data END AS data FROM invoices WHERE kind = 'invoice' AND cancelled_by IS NULL AND (registration_id IN ${IN} OR advance_for IN ${IN})`)

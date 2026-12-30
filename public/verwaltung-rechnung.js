@@ -102,6 +102,7 @@ export function rechnungSection(k) {
     const i = issuerOf(), problems = [];
     if (!String(i.name || '').trim()) problems.push(['iss.name', T('Bitte den Namen des Ausstellers eingeben.')]);
     if (!String(i.address || '').trim()) problems.push(['iss.address', T('Bitte die Anschrift des Ausstellers eintragen.')]);
+    if (/[{}]/.test(String(i.numberPrefix || '').replace(/\{(JJJJ|YYYY)\}/g, ''))) problems.push(['iss.numberPrefix', T('In geschweiften Klammern geht nur {JJJJ} für das Jahr, zum Beispiel RE-{JJJJ}-.')]);
     if (problems.length) { fail('issuer', problems); throw new Error(problems[0][1]); }
     const r = await api('orga/rechnungen/aussteller', i); st.issuer = r.issuer; st.ready = r.ready; issuerDraft = null; marks.issuer = null;
   }

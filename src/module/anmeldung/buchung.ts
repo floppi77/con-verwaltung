@@ -189,7 +189,8 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
 
     const warnings: string[] = [], W = (x: string, ...a: (string | number)[]) => warnings.push(tf(x, lang, ...a));
     if (booking && payOn && fixed !== null) W('Der Betrag ist von Hand festgelegt und bleibt {*}.', euroL(fixed, lang));
-    const oldCost = wayNew && !places ? costOf(s, types, old) : null, drift = 'drift' in sums ? sums.drift : !!oldCost && oldCost.total + oldCost.waived !== reg.amount + (reg.waived || 0);
+    // Dieselbe Buchung wie bisher, mit den jetzigen Preisen gerechnet: Weicht sie ab, haben sich die Preise geändert
+    const oldCost = places || wayNew ? costOf(s, types, old) : null, drift = 'drift' in sums ? sums.drift : !!oldCost && oldCost.total + oldCost.waived !== reg.amount + (reg.waived || 0);
     if (payOn && fixed === null && drift) W('Die Preise haben sich seit der Anmeldung geändert. Gerechnet wurde mit den jetzigen.');
     for (const p of next) if (booking && p.tariffId && !(s.tariffs || []).some(t => t.id === p.tariffId)) W('Den Tarif von {*} gibt es nicht mehr. Gerechnet wird mit dem Normalpreis.', nameOf(p));
     // Fürs Zimmer nötig: Teilnehmende müssen es angeben, beim Bearbeiten fällt es sonst niemandem auf

@@ -1,7 +1,7 @@
 import type { Env } from './env';
 import { ApiError } from './http';
 import { type ConRow, type PersonRow, settingsOf } from './con';
-import { NAME_MAX, nameKey, nickname as nickIn, personName } from './rules';
+import { clean, NAME_MAX, nameKey, nickname as nickIn, personName } from './rules';
 
 /**
  * Namen auf der Pinnwand – je Con einstellbar (Pinnwand › Personen & PINs):
@@ -15,7 +15,6 @@ export const nameModeOf = (c: ConRow): NameMode => { const m = settingsOf(c).nam
 export const FIRST_MAX = 20, LAST_MAX = 30, NICKNAME_NAME_MAX = 12;
 
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
-const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
 export const NEED_FULL = 'Bitte gib Vor- und Nachnamen ein. Daraus wird der Name auf der Pinnwand (z. B. „Anna Al.“).';
 
 /** Vorschlag für den Pinnwand-Namen (höchstens 12 Zeichen): „Vorname N.“, sonst der Vorname gekürzt. */

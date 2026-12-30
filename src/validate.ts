@@ -1,11 +1,12 @@
 import { zonedMs, zonedParts } from './tz';
 import { ApiError } from './http';
+import { clean } from './rules';
 
 const bad = (msg: string): never => { throw new ApiError(400, msg); };
 
 /** Einzeiliger Text: Steuerzeichen raus, Leerraum zusammenfassen. */
 export function text(value: unknown, max: number, label: string, required = true): string {
-  const v = String(value ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  const v = clean(value);
   if (!v && required) bad('Bitte ' + label + ' eingeben.');
   if ([...v].length > max) bad('Bitte ' + label + ' kürzen (höchstens ' + max + ' Zeichen).');
   return v;

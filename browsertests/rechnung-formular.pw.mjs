@@ -233,3 +233,14 @@ test('Grund für 0 %: Feld nur, wenn eine Leistung 0 % hat; Übersicht kennzeich
   await zero.fill('Kurtaxe: durchlaufender Posten'); await clean(p); await narrow(p); await shot(p, info, 'null-prozent', card); await p.locator('#save').click();
   await expect(p.locator('main .warn', { hasText: 'mit 0 %' })).toHaveCount(0); expect((await api(c + 'orga/rechnungen', undefined, admin())).cfg.zeroNote).toBe('Kurtaxe: durchlaufender Posten');
 });
+
+test('Aussteller: falscher Platzhalter in der Vorsilbe steht direkt am Feld', async ({ open }, info) => {
+  const { slug } = await setup([], []), p = await open('admin', '/c/' + slug + '/verwaltung#rechnung'), issuer = p.locator('#inv-issuer'), at = k => issuer.locator('[data-split="iss.' + k + '"]');
+  const sent = []; p.on('request', r => { if (r.method() === 'POST' && r.url().endsWith('/orga/rechnungen/aussteller')) sent.push(r.url()); });
+  await expect(issuer).toBeVisible(); if (!await at('name').isVisible()) await issuer.locator('summary').first().click();
+  await at('name').fill('Brettspielverein Beispiel e. V.'); await at('address').fill('Weg 1\n12345 Ort'); await at('numberPrefix').fill('FB-{NNNN}-');
+  await issuer.getByRole('button', { name: 'Aussteller speichern' }).click();
+  await expect(at('numberPrefix')).toHaveAttribute('aria-invalid', 'true'); await expect(at('numberPrefix')).toBeFocused();
+  await expect(issuer.locator('.f-err')).toHaveText(['In geschweiften Klammern geht nur {JJJJ} für das Jahr, zum Beispiel RE-{JJJJ}-.']);
+  expect(sent).toEqual([]); await clean(p); await narrow(p); await shot(p, info, 'vorsilbe', issuer); // Der Aussteller gilt für alle Tests: hier nichts speichern
+});

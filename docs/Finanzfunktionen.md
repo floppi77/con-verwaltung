@@ -1,6 +1,6 @@
 # Finanzfunktionen: Umfang, Grenzen und bekannte Fehler
 
-[English version](Finance-Features.md) · Stand: Version 0.98.10, 29. Dezember 2026
+[English version](Finance-Features.md) · Stand: Version 0.98.11, 30. Dezember 2026
 
 Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfunktionen. Sie rechnet mit den Angaben, die du einträgst.
 
@@ -101,6 +101,8 @@ Ein Update behebt den Fehler für die Zukunft. Gespeicherte Angaben, ausgestellt
 
 | Betroffen | Fehler | Was du prüfen solltest |
 | - | - | - |
+| bis 0.98.10 | Wurde zu viel gezahltes Geld zurückgegeben oder eine Anmeldung nach einer Teilrückzahlung wieder zugesagt, stand der zurückgezahlte Teil als „gelöscht“ in der Zahlungsliste und unter „Zahlungsunterlagen“. Wer ihn dort löschte, änderte Einnahmen und Steuer der betroffenen Jahre. | Ob du unter „Zahlungsunterlagen“ etwas gelöscht hast, während die Con noch bestand. Dann Einnahmen und Umsatzsteuer dieser Jahre mit dem Konto vergleichen. Gelöschtes stellt das Update nicht wieder her |
+| bis 0.98.10 | Die Vorsilbe der Rechnungsnummer nahm unbekannte Platzhalter wie {NNNN} an und druckte sie unverändert in die Nummer. | Die Vorsilbe beim Rechnungsaussteller |
 | bis 0.98.9 | Rechnungen konnten einen falschen Zahlungstag und Steuerzeitpunkt nennen, wenn eine Zahlung berichtigt oder zu viel gezahltes Geld zurückgegeben wurde. Bei mehreren Raten stand nur der Tag der letzten auf der Rechnung. Zahlungsliste und Auswertung waren richtig. | Zahlungstag auf Rechnungen zu Anmeldungen mit Raten oder berichtigten Zahlungen, vor allem auf Anzahlungsrechnungen |
 | bis 0.98.9 | Wurde eine Anmeldung nach einer Teilrückzahlung wieder zugesagt, konnte die App die Steuer des zurückgezahlten Teils mit den heutigen Einstellungen rechnen. Das verschob Umsatzsteuer zwischen zwei Jahren. Betroffen sind Cons, deren Steuersatz sich nach der Rechnung geändert hat. | Umsatzsteuer der betroffenen Jahre bei wieder zugesagten Anmeldungen. Schon wieder zugesagte Anmeldungen berichtigt das Update nicht. |
 | bis 0.98.9 | Wer beim Berichtigen den heutigen Tag wählte, änderte den gespeicherten Zahlungstag nicht. War am eigenen Rechner schon oder noch ein anderer Tag als am Ort der Con, konnte ein falscher Tag gespeichert werden. | Zahlungen, deren Tag du auf den Tag der Eingabe berichtigt hast, und Eingaben rund um Mitternacht |

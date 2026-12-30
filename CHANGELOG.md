@@ -2,6 +2,22 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.11 – 30. Dezember 2026
+
+### Neu
+
+- Verlängerst du eine Anmeldung und haben sich die Preise seither geändert, weist die App vor dem Speichern darauf hin.
+
+### Behoben
+
+- Zahlt jemand zu viel und bekommt den Rest zurück, gilt dieser Teil nicht mehr als „gelöscht“ und lässt sich nicht mehr löschen.
+- „Daten für die Steuer“ zählt eine Anmeldung mit solcher Rückzahlung nur noch einmal.
+- Die Vorsilbe der Rechnungsnummer nimmt in geschweiften Klammern nur noch {JJJJ} an.
+- Namen und Belegangaben nur aus unsichtbaren Zeichen lehnt die App ab. Doppelte Belege erkennt sie auch damit.
+- Eine unvollständige Anfrage an die Rechnungseinstellungen stellt die Steuer nicht mehr auf „keine“.
+
+<br>
+
 ## 0.98.10 – 29. Dezember 2026
 
 ### Neu

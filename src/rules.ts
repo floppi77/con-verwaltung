@@ -12,7 +12,13 @@ export function nameKey(s: string): string {
 /** Spieletitel vergleichen: wie nameKey, dazu Umlaute ausgeschrieben = ohne Punkte („Löwe“ = „Loewe“ = „Lowe“) und ß = ss = s.
  *  Nur ein Vergleichsschlüssel – angezeigt wird immer der eingegebene Titel. Migration 0040 stellt gespeicherte Schlüssel um (gleiche Ersetzungen). */
 export const gameKey = (s: string) => nameKey(s).replace(/ae/g, 'a').replace(/oe/g, 'o').replace(/ue/g, 'u').replace(/ß/g, 'ss').replace(/ss/g, 's');
-const clean = (v: unknown) => String(v ?? '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+/** Unsichtbare Zeichen ohne Nutzen (Breite null, Schreibrichtung): Damit sähen zwei verschiedene Namen gleich aus. Die Verbinder in Emojis (U+200C/D) bleiben. */
+const HIDDEN = /[\u00AD\u061C\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\uFEFF\uFFF9-\uFFFB]/g;
+/** Einzeiliger Text ohne Steuer- und unsichtbare Zeichen; leer, wenn nichts zu sehen wäre. */
+export const clean = (v: unknown) => {
+  const t = String(v ?? '').replace(HIDDEN, '').replace(/[\u0000-\u001F\u007F]/g, ' ').replace(/\s+/g, ' ').trim();
+  return /[^\p{C}\p{Z}\p{M}\s\u115F\u1160\u17B4\u17B5\u2800\u3164\uFFA0]/u.test(t) ? t : '';
+};
 export const NAME_MAX = 12, NICK_MAX = 8;
 /** Bestätigungswort zum Löschen: LÖSCHEN, auf der englischen Oberfläche DELETE – beides gilt. */
 export const isDeleteWord = (v: unknown) => /^(LÖSCHEN|DELETE)$/.test(String(v ?? '').trim().toUpperCase());
@@ -30,7 +36,7 @@ export function nickname(v: unknown): string {
   return n;
 }
 export function multiline(v: unknown, max: number): string {
-  const t = String(v ?? '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+  const t = String(v ?? '').replace(HIDDEN, '').replace(/\r\n?/g, '\n').replace(/[\u0000-\u0009\u000B-\u001F\u007F]/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
   if ([...t].length > max) bad('Der Text ist zu lang (max. ' + max + ' Zeichen).');
   return t;
 }
