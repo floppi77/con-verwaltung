@@ -2,6 +2,26 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.13 – 30 December 2026
+
+### New
+
+- A refund entered twice or by mistake can be reversed on the registration. The payment history records it.
+- The “Paid” switch shows the amount it records.
+- If the con is still a draft, the app reminds you that invoices and payments count anyway.
+- Before archiving, the app tells you that attendees can no longer download their invoice afterwards.
+
+### Fixed
+
+- “Paid” no longer records an amount that has changed since the list was opened.
+- A single invoice is only created the way you saw it in the preview or the confirmation.
+- Pages opened before the update must reload before they save payments, prices or invoices.
+- If tax status and invoice settings do not match, the app asks before the transaction list and DATEV file.
+- The finance documentation explains correctly how to fix a duplicate refund.
+- The note on archived cons says what you can still edit there.
+
+<br>
+
 ## 0.98.12 – 30 December 2026
 
 ### New

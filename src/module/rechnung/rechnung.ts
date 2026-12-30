@@ -12,7 +12,7 @@ import { currency, money } from '../../currency';
  */
 import type { Env } from '../../env';
 import { sha256Hex } from '../../crypto';
-import { ApiError, json, readBody } from '../../http';
+import { ApiError, json, needSeen, readBody } from '../../http';
 import { type ConRow, orgaOf, requireOrga } from '../../con';
 import { line, multiline } from '../../rules';
 import { datePlus, zonedParts } from '../../tz';
@@ -232,7 +232,7 @@ export async function rechnungOverview(req: Request, env: Env, con: ConRow) {
     FROM registrations r WHERE con_id = ?`).bind(con.id).first<{ zero: number; invoiced: number; open: number }>();
   return json({ canEdit: who.admin, notice: await noticeState(env), taxKept: who.admin ? await keptTax(env, con.id) : 0, issuer, cfg: who.admin ? cfg : { ...cfg, margin: undefined }, prices, offers: offersOf(regs, prices), why: { ...why, payOff: regs.payment === false }, land: landChosen() ? land() : '', salesTax: addedTax(regs), warnings, ready: issuerReady(issuer), defaults: { intro: INTRO }, autoState: state, invoices: results.map(i => ({ ...summary(i), ...mismatch(i) })), mailReady: !!(await mailCfg(env)),
     fingerprint: who.admin ? await certFingerprint(env, issuer.name || 'Con-Verwaltung').catch(() => '') : '',
-    candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing), ...(waiting.has(c.id) ? { waiting: waiting.get(c.id)!.advance ? 'advance' : 'whole' } : {}) })) });
+    draft: con.status === 'draft', candidates: regs.payment === false ? [] : cand.results.map(c => ({ id: c.id, partial: c.partial, ref: refText(regs, c.ref_no), email: c.email, amount: c.amount, name: c.name || '', billing: billingOf(c.billing), ...(waiting.has(c.id) ? { waiting: waiting.get(c.id)!.advance ? 'advance' : 'whole' } : {}) })) });
 }
 
 /** Ersetzt wird nur {JJJJ}. Alles andere in Klammern stünde für immer in der Nummer; geprüft wird auch vor jeder Rechnung, weil ältere Versionen es angenommen haben. */
@@ -277,7 +277,7 @@ const withCfg = (con: Pick<ConRow, 'settings'>, cfg: InvoiceCfg) => JSON.stringi
 /** Der Teil der Einstellungen, aus dem sich Steuerbeträge ergeben. */
 const taxOf = (c: InvoiceCfg) => canon(c.taxMode === 'none' ? 'none' : [c.taxMode, ratesFor(c)]);
 const taxNote = (years: [string, number][]) => 'Neue Steuer gilt auch für bisherige Zahlungen ohne Rechnung' + (years.length ? ' (Umsatzsteuer ' + yearSums(years) + ')' : '');
-const yearSums = (years: [string, number][]) => years.map(([y, c]) => y + ': ' + (c < 0 ? '−' : '+') + money(Math.abs(c))).join(', ');
+export const yearSums = (years: [string, number][]) => years.map(([y, c]) => y + ': ' + (c < 0 ? '−' : '+') + money(Math.abs(c))).join(', ');
 export async function rechnungSaveCfg(req: Request, env: Env, con: ConRow) {
   if (!(await orgaOf(req, env, con)).admin) throw new ApiError(403, 'Die Rechnungs-Einstellungen ändert nur ein Admin.');
   const b = await readBody(req);
@@ -444,7 +444,7 @@ async function prepareInvoices(env: Env, con: ConRow, list: InvoiceInput[]): Pro
       if (d.reg.paid_ms) d.parts = paymentParts(d.reg.paid_amount ?? d.amount, d.reg.paid_ms, events.results.filter(e => e.registration_id === regId));
       const row = made.results.find(i => i.advance_for === regId), prior: Snapshot | null = row?.data ? JSON.parse(row.data) : null;
       const draft = invoiceDraft(con, o, d, cfg, issuer, prior, isDemo(env), form?.steuer); needReason(cfg, draft.snap);
-      return { ...draft, exact: d.exact, fixed: d.reg.amount_override !== null, prior };
+      return { ...draft, exact: d.exact, fixed: d.reg.amount_override !== null, prior, billing: d.reg.billing || '' };
     } catch (e) { if (e instanceof ApiError) return e; throw e; }
   });
   // Die Steuer dieser Rechnung gilt auch für Geld, das schon da ist. Weicht sie von der bisherigen Auswertung ab, ändern sich vielleicht gemeldete Zeiträume: vorher sagen.
@@ -459,14 +459,14 @@ async function prepareInvoices(env: Env, con: ConRow, list: InvoiceInput[]): Pro
   }
   return drafts;
 }
-type InvoiceDraft = ReturnType<typeof invoiceDraft> & { exact: boolean; fixed: boolean; prior: Snapshot | null };
+type InvoiceDraft = ReturnType<typeof invoiceDraft> & { exact: boolean; fixed: boolean; prior: Snapshot | null; billing: string };
 export async function prepareInvoice(env: Env, con: ConRow, o: InvoiceInput): Promise<InvoiceDraft> {
   const [d] = await prepareInvoices(env, con, [o]);
   if (d instanceof ApiError) throw d;
   return d;
 }
-/** Fingerabdruck der geprüften Rechnung ohne die Angaben, die sich allein durch das Datum ändern. */
-const draftCheck = (d: InvoiceDraft) => { const { issueDate: _i, dueDate: _d, taxPoint: _t, ...snap } = d.snap; void [_i, _d, _t]; return shortHash(snap); };
+/** Fingerabdruck der geprüften Rechnung ohne die Angaben, die sich allein durch das Datum ändern. Dazu die Rechnungsadresse der Anmeldung: Hat sie sich geändert, steht im offenen Formular noch die alte. */
+const draftCheck = (d: InvoiceDraft) => { const { issueDate: _i, dueDate: _d, taxPoint: _t, ...snap } = d.snap; void [_i, _d, _t]; return shortHash({ ...snap, billing: d.billing }); };
 
 /** Was an einer Rechnung einen zweiten Blick verdient. „look“: gehört in jedem Fall vorher angesehen, auch bei eingeschalteter Automatik. Hinweise, die für alle Rechnungen gelten, zählen nicht dazu, sie stehen schon bei den Einstellungen. */
 export type Flag = 'fixed' | 'prices' | 'over' | 'zero' | 'discount' | 'advance' | 'final' | 'company';
@@ -597,9 +597,10 @@ export async function issueDraft(env: Env, con: ConRow, draft: ReturnType<typeof
   return { ...r, email, warnings };
 }
 
+const CHANGED = 'Seit der Prüfung hat sich etwas geändert, zum Beispiel der Betrag, eine Zahlung oder die Einstellungen. Bitte sieh dir diese Rechnung noch einmal an.';
 export async function createInvoice(env: Env, con: ConRow, o: InvoiceInput) {
   const draft = await prepareInvoice(env, con, o);
-  if (o.check && o.check !== await draftCheck(draft)) throw new ApiError(409, 'Seit der Prüfung hat sich etwas geändert, zum Beispiel der Betrag, eine Zahlung oder die Einstellungen. Bitte sieh dir diese Rechnung noch einmal an.');
+  if (o.check && o.check !== await draftCheck(draft)) throw new ApiError(409, CHANGED, { changed: true });
   return issueDraft(env, con, draft);
 }
 
@@ -610,9 +611,9 @@ async function invoiceInput(req: Request): Promise<InvoiceInput> {
 
 export async function rechnungPreview(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con);
-  const { snap } = await prepareInvoice(env, con, await invoiceInput(req));
-  const number = snap.variant === 'de' ? 'ENTWURF' : 'DRAFT';
-  return previewPdf({ ...snap, number });
+  const draft = await prepareInvoice(env, con, await invoiceInput(req)), res = previewPdf({ ...draft.snap, number: draft.snap.variant === 'de' ? 'ENTWURF' : 'DRAFT' });
+  res.headers.set('x-cv-check', await draftCheck(draft)); // beim Erstellen zurückgeschickt: Es entsteht nur die Rechnung, die in der Vorschau stand
+  return res;
 }
 
 /**
@@ -654,7 +655,12 @@ function previewPdf(snap: Snapshot) {
 export async function rechnungCreate(req: Request, env: Env, con: ConRow) {
   await requireOrga(req, env, con); await requireNotice(env);
   const o = await invoiceInput(req);
-  if (o.ask) { const { hints } = await prepareInvoice(env, con, o); if (hints.length) return json({ ok: false, ask: hints }); } // erst nachfragen: Eine erstellte Rechnung lässt sich nicht mehr ändern
+  if (o.ask) { // erst nachfragen: Eine erstellte Rechnung lässt sich nicht mehr ändern
+    const d = await prepareInvoice(env, con, o), check = await draftCheck(d);
+    if (o.check && o.check !== check) throw new ApiError(409, CHANGED, { changed: true });
+    // Ohne Vorschau dieser Fassung zeigt die Seite erst Betrag, Steuer und Empfänger
+    if (d.hints.length || !o.check) return json({ ok: false, ask: d.hints, sum: { gross: d.snap.gross, tax: d.snap.tax, to: [d.snap.recipient.company, d.snap.recipient.name].filter(Boolean).join(', ') }, check });
+  } else needSeen(req, o.check);
   const r = await createInvoice(env, con, o);
   return json({ ok: true, id: r.id, number: r.number, warnings: r.warnings }, 201);
 }

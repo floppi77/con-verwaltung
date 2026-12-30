@@ -1,7 +1,7 @@
 // Anzahlungsrechnung: Ihr Anteil steht nach Betrag und Steuersatz fest. Was danach eingeht, zählt mit dem Rest der Anmeldung, vor und nach der Schlussrechnung und nach jedem Storno gleich.
 import { expect, it } from 'vitest';
 import { C, call, con, day, gast } from './hilfen-anmeldung';
-import { Y, alt } from './hilfen-steuer';
+import { Y, alt, erstellen } from './hilfen-steuer';
 
 it('Anteil der Anzahlung bleibt fest: neue Übernachtung, rückdatierter Rest, eigene Positionen, Rückzahlung', async () => {
   const T = { token: await con({ overnight: true, nightPlaces: 40, admission: 'orga', prices: { dayGuest: 23800, night: 10700 } }) };
@@ -12,7 +12,7 @@ it('Anteil der Anzahlung bleibt fest: neue Übernachtung, rückdatierter Rest, e
   const tun = async (id: string, b: object) => { const r = await call(C + 'orga/anmeldung/reg/' + id, b, T); expect(r.status, JSON.stringify(r.data)).toBe(200); };
   const neu = async (mail: string) => { const r = await call(C + 'anmeldung', { email: mail, inviteOk: false, persons: [gast('Anna')] }); expect(r.status, JSON.stringify(r.data)).toBe(201); const id = (await liste()).find(x => x.email === mail).id as string; await tun(id, { status: 'confirmed', notify: false }); return { id, reg: r.data.token as string }; };
   const dazu = async (x: { id: string; reg: string }, mail: string) => { const p = (await liste()).find(r => r.id === x.id).persons[0]; const r = await call(C + 'anmeldung/meine', { email: mail, inviteOk: false, persons: [{ ...gast('Anna'), id: p.id }, nacht] }, { reg: x.reg }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
-  const rechnung = async (id: string, extra = {}) => { const r = await call(C + 'orga/rechnungen/erstellen', { registrationId: id, recipient: { name: 'Anna', address: 'Weg 2' }, ask: true, ...extra }, T); expect(r.status, JSON.stringify(r.data)).toBe(201); return r.data.id as string; }; // 201 heißt auch: keine Rückfrage, es verschiebt sich nichts
+  const rechnung = async (id: string, extra = {}) => { const r = await erstellen({ registrationId: id, recipient: { name: 'Anna', address: 'Weg 2' }, ask: true, ...extra }, T); expect(r.status, JSON.stringify(r.data)).toBe(201); return r.data.id as string; }; // 201 heißt auch: keine Rückfrage, es verschiebt sich nichts
   const storno = async (id: string) => expect((await call(C + 'orga/rechnungen/' + id + '/stornieren', {}, T)).status).toBe(201);
   let grund: Record<string, Record<string, number[]>> = {};
   const roh = async () => Object.fromEntries(await Promise.all([alt, Y].map(async y => [y, Object.fromEntries((await call('admin/euer?von=' + y + '-01-01&bis=' + y + '-12-31', undefined, T)).data.income.map((x: any) => [x.rate, [x.gross, x.tax]]))])));

@@ -2,6 +2,26 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.13 – 30. Dezember 2026
+
+### Neu
+
+- Eine doppelt oder falsch eingetragene Rückzahlung lässt sich bei der Anmeldung aufheben. Der Zahlungsverlauf hält es fest.
+- Der Schalter „Bezahlt“ nennt den Betrag, den er vermerkt.
+- Ist die Con noch ein Entwurf, erinnert die App daran, dass Rechnungen und Zahlungen trotzdem zählen.
+- Vor dem Archivieren sagt die App, dass Teilnehmende ihre Rechnung danach nicht mehr herunterladen können.
+
+### Behoben
+
+- „Bezahlt“ vermerkt keinen Betrag mehr, der sich seit dem Öffnen der Liste geändert hat.
+- Eine Einzelrechnung entsteht nur so, wie du sie in der Vorschau oder der Rückfrage gesehen hast.
+- Seiten, die vor dem Update geöffnet wurden, müssen neu laden, bevor sie Zahlungen, Preise oder Rechnungen speichern.
+- Passen Steuerstatus und Rechnungseinstellungen nicht zusammen, fragt die App vor Buchungsliste und DATEV-Datei nach.
+- Die Finanzdoku erklärt richtig, wie du eine doppelte Rückzahlung berichtigst.
+- Der Hinweis bei archivierten Cons sagt, was sich dort weiter bearbeiten lässt.
+
+<br>
+
 ## 0.98.12 – 30. Dezember 2026
 
 ### Neu

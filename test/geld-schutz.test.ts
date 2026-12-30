@@ -13,7 +13,7 @@ it('Anmelden: Nur der angezeigte Preis wird gespeichert', async () => {
   await preis(T, 0); const vorher = await n(); await preis(T, 15000);
   const r = await an('p1@example.org', { priceSeen: 0 }); expect([r.status, r.data.priceChanged, r.data.amount]).toEqual([409, true, 15000]); expect(await n()).toBe(vorher);
   expect((await an('p1@example.org', { priceSeen: 14999 })).status).toBe(409); expect((await an('p1@example.org', { priceSeen: 'x' })).status).toBe(409); expect(await n()).toBe(vorher);
-  await ok(an('p1@example.org', { priceSeen: 15000 }), 201); await ok(an('p2@example.org', {}), 201); // Seite von vor dem Update
+  await ok(an('p1@example.org', { priceSeen: 15000 }), 201); await ok(an('p2@example.org', {}), 201); // Skript ohne Angabe; eine Seite im Browser: geld-stand.test.ts
   // Billiger geworden: auch das erst zeigen. Ohne „Preise & Zahlung“ kostet es nichts, egal was in der Preisliste steht.
   await preis(T, 11900); expect((await an('p3@example.org', { priceSeen: 15000 })).data.amount).toBe(11900);
   await ok(call(C + 'orga/module', { modules: { rechnung: true, zahlung: false } }, T)); await ok(an('p4@example.org', { priceSeen: 0 }), 201); await ok(call(C + 'orga/module', { modules: { rechnung: true, zahlung: true } }, T));
@@ -51,8 +51,9 @@ it('Zahlungen: Doppelklick und veraltetes Fenster buchen nichts', async () => {
   // Altes Fenster: kennt nur den Stand von vorhin
   for (const b of [{ paid: true, paidAmount: 12000 }, { paid: false }, { paid: true, settle: true }]) expect((await tun(id, { ...b, moneySeen: s1 })).status).toBe(409);
   expect(await paid()).toEqual([11900, 0, 0]);
-  // Eine Bemerkung oder ein neuer Betrag dazwischen ändert an der Zahlung nichts: kein falscher Alarm
-  const s2 = (await reg(T, id)).moneySeen; await ok(tun(id, { orgaNote: 'x' })); await ok(tun(id, { amountOverride: 15000 })); expect((await reg(T, id)).open).toBe(3100);
+  // Eine Bemerkung dazwischen ändert nichts: kein falscher Alarm. Ein neuer Betrag schon; wer ihn selbst einträgt, bekommt den neuen Stand gleich zurück
+  const s1b = (await reg(T, id)).moneySeen; await ok(tun(id, { orgaNote: 'x' })); const s2 = (await ok(tun(id, { amountOverride: 15000, moneySeen: s1b }))).moneySeen; expect(s2).toBe((await reg(T, id)).moneySeen);
+  expect((await tun(id, { paid: true, settle: true, openSeen: 3100, moneySeen: s1b })).status).toBe(409); expect((await reg(T, id)).open).toBe(3100);
   // „Nachzahlung erhalten“ gilt für den angezeigten Rest
   expect((await tun(id, { paid: true, settle: true, openSeen: 2000, moneySeen: s2 })).status).toBe(409); await ok(tun(id, { paid: true, settle: true, openSeen: 3100, moneySeen: s2 })); expect(await paid()).toEqual([15000, 0, 0]);
   // Rückzahlung nach dem Stornieren: ebenso

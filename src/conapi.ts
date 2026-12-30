@@ -323,7 +323,7 @@ async function route(req: Request, env: Env, url: URL, con: ConRow, rest: string
   // Abmelden von Einladungen geht immer (Datenschutz).
   if (con.status === 'archived' && rest !== 'einladung/abmelden') {
     if (!(await orgaOf(req, env, con)).admin) throw new ApiError(410, ARCHIVED_MSG, { archived: true });
-    if (req.method === 'POST' && (ARCHIVE_CLOSED.has(rest) || /^orga\/people\/[^/]+\/(?!delete$)/.test(rest))) throw new ApiError(409, 'Diese Con ist archiviert und lässt sich hier nur noch ansehen. Zum Ändern stell sie auf der Startseite unter „⋯“ auf „Wieder aktiv“.');
+    if (req.method === 'POST' && (ARCHIVE_CLOSED.has(rest) || /^orga\/people\/[^/]+\/(?!delete$)/.test(rest))) throw new ApiError(409, 'Das geht nicht mehr, weil diese Con archiviert ist. Anmeldungen, Zahlungen, Rechnungen und Ausgaben kannst du weiter bearbeiten. Für alles andere stell die Con auf der Startseite unter „⋯“ auf „Wieder aktiv“.');
     if (req.method === 'POST' && !isOrgaPath && !rest.startsWith('me') && rest !== 'seen') throw new ApiError(403, 'Diese Con ist archiviert, nur noch zum Ansehen.');
   }
   if (req.method === 'POST' && (MESSAGE.test(rest) || rest === 'push/subscribe')) needMessages(con); // „Private Nachrichten löschen“ nach der Con

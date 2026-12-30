@@ -26,7 +26,7 @@ test('Zweites Fenster mit altem Stand: Zahlung wird nicht überschrieben, die Li
   const p = await open('admin', '/c/' + slug + '/verwaltung#anmeldungen', { allow: [409] }), row = await zeile(p, id);
   await row.getByText('Zahlung mit Betrag erfassen').click(); const amt = row.getByLabel('Insgesamt erhalten'); await expect(amt).toHaveValue(/178,50/);
   await buche(id, { paid: true, paidAmount: 30000 }); await amt.fill('200'); await row.getByRole('button', { name: 'Zahlung speichern' }).click();
-  await expect(p.locator('#toast')).toContainText('Die Zahlung wurde inzwischen geändert'); await shot(p, info, 'alt'); expect((await regs())[0].paidAmount).toBe(30000);
+  await expect(p.locator('#toast')).toContainText('Die Anmeldung oder ihre Zahlung wurde inzwischen geändert'); await shot(p, info, 'alt'); expect((await regs())[0].paidAmount).toBe(30000);
   await expect(row).toContainText('300,00'); await clean(p);
 });
 

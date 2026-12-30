@@ -61,10 +61,12 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 ### Zahlungen und Rechnungen
 
 1. Trag Zahlungen bei der Anmeldung ein, mit Betrag und Tag des Eingangs. Unter **Zahlung mit Betrag erfassen** steht immer die Summe: Kamen erst 80 € und dann 30 €, trägst du 110 € ein, dazu den Tag der 30 €.
-2. Trägst du weniger ein als bisher, kürzt die App die zuletzt eingetragenen Zahlungen. Nutze das nur für Berichtigungen. Geld, das du zurücküberweist, trägst du als Rückzahlung ein. Hat inzwischen jemand anderes gebucht, speichert die App nichts und zeigt den neuen Stand.
-3. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag, Steuer und eine Vorschau.
+2. Trägst du weniger ein als bisher, kürzt die App die zuletzt eingetragenen Zahlungen. Nutze das nur für Berichtigungen. Geld, das du zurücküberweist, trägst du als Rückzahlung ein. Hat sich die Zahlung, der Betrag oder der Status inzwischen geändert, speichert die App nichts und zeigt den neuen Stand.
+3. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag und Steuer, dazu auf Wunsch die Vorschau als PDF. Ändert sich danach etwas, entsteht keine Rechnung, bis du sie noch einmal angesehen hast.
 4. Lass automatische Rechnungen auf deine Freigabe warten. Das ist die empfohlene Einstellung.
 5. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht. Gibt es eine Schlussrechnung, storniere sie vor der Anzahlungsrechnung. Berichtigst du eine Zahlung, die schon auf einer Anzahlungsrechnung steht, storniere diese vor der Schlussrechnung. Ein Storno überweist kein Geld zurück.
+6. War eine Rückzahlung doppelt oder falsch eingetragen, hebt ein Admin sie bei der Anmeldung mit **War falsch eingetragen** auf. Der Betrag zählt dann wieder als eingegangen, an dem Tag, an dem er kam. Der Zahlungsverlauf hält die Berichtigung fest. Hebst du von mehreren Rückzahlungen zuerst eine ältere auf, kann durch Rundung ein Cent Umsatzsteuer das Jahr wechseln.
+7. Auch Zahlungen und Rechnungen einer Con im Entwurf zählen. Zum Ausprobieren nimm die Beispielrechnung.
 
 ### Preise nachträglich ändern
 
@@ -101,7 +103,12 @@ Ein Update behebt den Fehler für die Zukunft. Gespeicherte Angaben, ausgestellt
 
 | Betroffen | Fehler | Was du prüfen solltest |
 | - | - | - |
-| bis 0.98.11 | Ein Doppelklick auf „Rückzahlung vermerken“ konnte eine Teilrückzahlung zweimal buchen. Möglich war das nur, wenn der Betrag höchstens halb so hoch war wie die Überzahlung. | Zwei gleiche Rückzahlungen am selben Tag mit dem Konto vergleichen. War es nur eine, erhöh „Insgesamt erhalten“ um den doppelten Betrag und wähl den Tag der Rückzahlung |
+| bis 0.98.12 | Wurde eine Buchung teurer oder storniert, während die Anmeldeliste noch offen war, vermerkte „Bezahlt“ den neuen Betrag als eingegangen, ohne ihn zu zeigen. | Zahlungen mit dem Konto vergleichen, vor allem bei Anmeldungen, die nach der Zusage geändert wurden |
+| bis 0.98.12 | „Rechnung erstellen“ konnte eine Rechnung über einen anderen Betrag ausstellen als in der Vorschau, wenn sich die Buchung dazwischen geändert hatte. | Einzeln erstellte Rechnungen mit der Anmeldung vergleichen |
+| bis 0.98.12 | Eine Seite, die schon vor dem Update auf 0.98.12 offen war, umging den Schutz vor veralteten Zahlungen und Preisen. | Zahlungen und Anmeldungen vom Tag des Updates |
+| bis 0.98.12 | Buchungsliste und DATEV-Datei ließen sich ohne Hinweis herunterladen, auch wenn Steuerstatus und Rechnungseinstellungen nicht zusammenpassten. | Ob unter „Gewinn & Verlust“ ein Hinweis zum Steuerstatus steht. Dann schon weitergegebene Dateien prüfen |
+| bis 0.98.12 | Diese Liste riet bei doppelten Rückzahlungen, „Insgesamt erhalten“ zu erhöhen. Wer dabei den doppelten Betrag zusätzlich zur ersten Rückzahlung eintrug, hatte danach zu hohe Einnahmen. | Berichtigte doppelte Rückzahlungen mit dem Konto vergleichen |
+| bis 0.98.11 | Ein Doppelklick auf „Rückzahlung vermerken“ konnte eine Teilrückzahlung zweimal buchen. Möglich war das nur, wenn der Betrag höchstens halb so hoch war wie die Überzahlung. | Zwei gleiche Rückzahlungen am selben Tag mit dem Konto vergleichen. War es nur eine, heb die andere bei der Anmeldung mit „War falsch eingetragen“ auf (ab 0.98.13) |
 | bis 0.98.11 | Zwei gleichzeitig offene Fenster: Das ältere konnte eine neuere Zahlung ohne Warnung überschreiben. | Zahlungen mit dem Konto vergleichen, wenn mehrere Admins gleichzeitig Zahlungen eingetragen haben |
 | bis 0.98.11 | Wurde eine Zahlung nach der Anzahlungsrechnung berichtigt, entstand die Schlussrechnung ohne Hinweis. Die Anzahlungsrechnung nannte dann einen anderen Tag oder Betrag. | Zahlungstag und Betrag auf Anzahlungsrechnungen mit der Zahlungsliste vergleichen |
 | bis 0.98.11 | Änderte sich der Preis bei offenem Formular, wurde der neue Betrag gespeichert, ohne dass die Person ihn vorher gesehen hatte. | Anmeldungen aus der Zeit kurz nach einer Preisänderung |

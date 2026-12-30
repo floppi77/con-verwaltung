@@ -1,7 +1,7 @@
 // Vorsilbe der Rechnungsnummer, unvollständige Anfragen, geänderte Preise und unsichtbare Zeichen
 import { expect, it } from 'vitest';
 import { C, DB, call, day, gast } from './hilfen-anmeldung';
-import { start } from './hilfen-steuer';
+import { start, erstellen } from './hilfen-steuer';
 
 let einmal: ReturnType<typeof start> | undefined;
 const boot = () => einmal ??= start(); // eine Instanz für die ganze Datei
@@ -10,7 +10,7 @@ it('Vorsilbe: nur {JJJJ}, auch bei früher gespeicherten Angaben', async () => {
   const { T, neu } = await boot(), iss = (numberPrefix: string) => call(C + 'orga/rechnungen/aussteller', { name: 'Verein', address: 'Weg 1\n12345 Ort', taxNo: '1/2/3', numberPrefix }, T);
   for (const p of ['FB-{NNNN}-', '{jjjj}-', '{{JJJJ}}', 'RE-{', 'RE}-']) { const r = await iss(p); expect(r.status, p).toBe(400); expect(r.data.error).toContain('{JJJJ}'); }
   for (const p of ['RE-{JJJJ}-', '{YYYY}/', 'RE-', '']) expect((await iss(p)).status, p).toBe(200);
-  const id = await neu('a@example.org'), rechnung = () => call(C + 'orga/rechnungen/erstellen', { registrationId: id, ask: true, recipient: { name: 'Anna', address: 'Weg 2' } }, T);
+  const id = await neu('a@example.org'), rechnung = () => erstellen({ registrationId: id, ask: true, recipient: { name: 'Anna', address: 'Weg 2' } }, T);
   expect((await iss('RE-{JJJJ}-')).status).toBe(200);
   const alt = (p: string) => DB().prepare("UPDATE settings SET value = json_set(value, '$.numberPrefix', ?) WHERE key = 'rechnung_aussteller'").bind(p).run();
   await alt('FB-{NNNN}-'); expect((await rechnung()).status).toBe(400); expect(await DB().prepare('SELECT COUNT(*) AS n FROM invoices').first('n')).toBe(0);

@@ -3,12 +3,12 @@ import { env } from 'cloudflare:workers';
 import { expect, it } from 'vitest';
 import { collect, invoicesCsv } from '../src/finanzamt';
 import { C, DB, call } from './hilfen-anmeldung';
-import { Y, alt, start } from './hilfen-steuer';
+import { Y, alt, start, erstellen } from './hilfen-steuer';
 
 it('Zahlungstag und Steuerzeitpunkt auf Anzahlungs-, Schluss- und normaler Rechnung', async () => {
   const { T, neu, tun } = await start(), D = (m: string) => alt + '-' + m; let n = 0;
   const reg = async (...schritte: object[]) => { const id = await neu('p' + ++n + '@example.org'); for (const s of schritte) { const r = await tun(id, s); expect(r.status, JSON.stringify(r.data)).toBe(200); } return id; };
-  const beleg = async (id: string, advance = false) => { const r = await call(C + 'orga/rechnungen/erstellen', { registrationId: id, advance, ask: true, recipient: { name: 'Anna', address: 'Weg 2' } }, T); expect(r.status, JSON.stringify(r.data)).toBe(201);
+  const beleg = async (id: string, advance = false) => { const r = await erstellen({ registrationId: id, advance, ask: true, recipient: { name: 'Anna', address: 'Weg 2' } }, T); expect(r.status, JSON.stringify(r.data)).toBe(201);
     const s = JSON.parse((await DB().prepare('SELECT data FROM invoices WHERE id = ?').bind(r.data.id).first()).data); return { paid: s.paid, punkt: s.taxPoint, nr: s.number }; };
   const zahl = (paidAmount: number, paidOn?: string) => ({ paid: true, paidAmount, ...(paidOn ? { paidOn } : {}) });
 

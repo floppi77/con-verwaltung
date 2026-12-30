@@ -20,5 +20,6 @@ it('Kleinunternehmer mit eingestellter Steuer: keine Rechnung, bis eines von bei
   // Höher als jeder Steuersatz in Europa: Tippfehler
   expect((await mach(pos(99.9999, 900))).status).toBe(400); expect((await cfg({ taxMode: 'rate', taxRate: '99,9999' })).status).toBe(400); expect((await cfg({ taxMode: 'rate', taxRate: '30,01' })).status).toBe(400);
   await cfg({ taxMode: 'rate', taxRate: '19', zeroNote: 'Durchlaufender Posten' });
-  const ok = await mach({ ...pos(0, 900), ask: true }); expect(ok.status, JSON.stringify(ok.data)).toBe(201); expect(ok.data.ask).toBeUndefined(); expect(await anzahl()).toBe(1);
+  const frage = await mach({ ...pos(0, 900), ask: true }); expect(frage.data).toMatchObject({ ask: [], sum: { gross: 11900 } }); expect(await anzahl()).toBe(0); // nichts Auffälliges, aber noch nicht angesehen: Betrag zeigen
+  const ok = await mach({ ...pos(0, 900), ask: true, check: frage.data.check }); expect(ok.status, JSON.stringify(ok.data)).toBe(201); expect(ok.data.ask).toBeUndefined(); expect(await anzahl()).toBe(1);
 }, 60_000);

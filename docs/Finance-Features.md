@@ -61,10 +61,12 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 ### Payments and invoices
 
 1. Enter payments on the registration, with the amount and the day received. **Record a payment amount** always takes the total: if €80 arrived first and then €30, you enter €110 and the day of the €30.
-2. If you enter less than before, the app reduces the payments entered last. Only use this for corrections. Enter money you transfer back as a refund. If someone else has recorded something in the meantime, the app saves nothing and shows the current state.
-3. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount, tax and a preview.
+2. If you enter less than before, the app reduces the payments entered last. Only use this for corrections. Enter money you transfer back as a refund. If the payment, amount or status has changed in the meantime, the app saves nothing and shows the current state.
+3. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount and tax, plus a PDF preview if you like. If anything changes after that, no invoice is created until you have looked at it again.
 4. Let automatic invoices wait for your approval. This is the recommended setting.
 5. If something is wrong, cancel the invoice and issue a new one. It cannot be changed. If there is a final invoice, cancel it before the advance invoice. If you correct a payment that is already on an advance invoice, cancel that invoice before creating the final one. Cancelling an invoice does not transfer any money back.
+6. If a refund was entered twice or by mistake, an admin reverses it on the registration with **Entered by mistake**. The amount then counts as received again, on the day it came in. The payment history records the correction. If you reverse an older one of several refunds first, rounding can move one cent of VAT to another year.
+7. Payments and invoices of a con in draft count too. To try things out, use the sample invoice.
 
 ### Changing prices later
 
@@ -101,7 +103,12 @@ An update fixes the error from then on. It does not change saved details, issued
 
 | Affected | Error | What to check |
 | - | - | - |
-| up to 0.98.11 | Double-clicking “Record refund” could record a partial refund twice. This was only possible if the amount was no more than half of the overpayment. | Compare two identical refunds on the same day with your account. If there was only one, increase “Total received” by the duplicated amount and choose the day of the refund |
+| up to 0.98.12 | If a booking became more expensive or was cancelled while the registration list was still open, “Paid” recorded the new amount as received without showing it. | Compare payments with your account, especially for registrations changed after confirmation |
+| up to 0.98.12 | “Create invoice” could issue an invoice for a different amount than the preview if the booking had changed in between. | Compare invoices created one at a time with the registration |
+| up to 0.98.12 | A page that was already open before the update to 0.98.12 bypassed the protection against outdated payments and prices. | Payments and registrations from the day of the update |
+| up to 0.98.12 | The transaction list and DATEV file could be downloaded without a note even if tax status and invoice settings did not match. | Whether “Profit & loss” shows a note on the tax status. If so, check files you have already passed on |
+| up to 0.98.12 | For duplicate refunds, this list advised increasing “Total received”. Anyone who added the duplicated amount on top of the first refund ended up with too much income. | Compare corrected duplicate refunds with your account |
+| up to 0.98.11 | Double-clicking “Record refund” could record a partial refund twice. This was only possible if the amount was no more than half of the overpayment. | Compare two identical refunds on the same day with your account. If there was only one, reverse the other on the registration with “Entered by mistake” (from 0.98.13) |
 | up to 0.98.11 | With two windows open at once, the older one could overwrite a newer payment without warning. | Compare payments with your account if several admins entered payments at the same time |
 | up to 0.98.11 | If a payment was corrected after the advance invoice, the final invoice was created without a warning. The advance invoice then showed a different day or amount. | Compare day and amount on advance invoices with the payment list |
 | up to 0.98.11 | If the price changed while the form was open, the new amount was saved without the person having seen it first. | Registrations made shortly after a price change |

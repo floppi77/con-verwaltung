@@ -303,6 +303,17 @@ function overBox(r) {
     } }, T('Rückzahlung vermerken'))));
 }
 
+/** Abgeschlossene Rückzahlungen dieser Anmeldung. War eine doppelt oder falsch eingetragen, hebt ein Admin sie auf: Dann stimmen Eingänge, Rückzahlungen und Steuer wieder. */
+function returnedLines(r) {
+  if (!payOn() || !(r.returned || []).length) return null;
+  return el('div', { class: 'vw-sec returned' }, r.returned.map(x => { const day = new Date(x.ms).toLocaleDateString(window.CV?.locale || 'de-DE', { timeZone: list?.timeZone }), what = euroTxt(x.amount);
+    return el('div', { class: 'mail-line' }, el('p', { class: 'help', style: 'margin:0', text: tf('Zurückgezahlt am {*}: {*}', day, what) }),
+      isAdmin ? el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: e => {
+        if (!confirm(tf('Rückzahlung vom {*} über {*} aufheben?', day, what) + '\n\n' + T('Mach das nur, wenn dieses Geld nicht zurückgeflossen ist, zum Beispiel weil die Rückzahlung doppelt eingetragen wurde. Der Betrag zählt dann wieder als eingegangen, an dem Tag, an dem er kam. Der Zahlungsverlauf hält die Berichtigung fest.') + '\n\n' + T('Hast du diese Zeit schon gemeldet, klär das vorher mit deiner Steuerberatung.'))) return;
+        bookMoney(r, { undoRefund: x.at }, T('Rückzahlung aufgehoben.'), e.currentTarget);
+      } }, T('War falsch eingetragen')) : null); }));
+}
+
 /* ---------- Bausteine ---------- */
 /* Lange Erklärungen: erst der erste Satz, „mehr“ zeigt den Rest. Aufgeklappt bleibt aufgeklappt (auch nach dem Neuzeichnen).
    Texte mit Warnungen (Löschen, nicht rückgängig, Einwilligung …) bleiben immer ganz sichtbar. */
@@ -1453,7 +1464,7 @@ const calm = f => (pressed ? afterPress.push(f) : f());
 const paying = new Map();
 async function setPaid(r, on) {
   paying.set(r.id, on); render();
-  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on, moneySeen: r.moneySeen }, on ? tf('Als bezahlt markiert, eingegangen am {*}.', dayTxt(conToday())) : T('Nicht mehr bezahlt.'));
+  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on, moneySeen: r.moneySeen }, on ? tf('Als bezahlt markiert: {*}, eingegangen am {*}.', euroTxt(r.amount), dayTxt(conToday())) : T('Nicht mehr bezahlt.'));
   paying.delete(r.id); if (ok) render(); else await loadList(true).catch(() => {}); // abgelehnt: den Stand des Servers zeigen
 }
 let listNext = null;
@@ -1486,15 +1497,22 @@ const loading = () => listErr
   ? el('div', { class: 'warn', role: 'alert' }, el('p', { style: 'margin:0 0 8px', text: listErr }), el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => loadList(true).catch(() => {}) }, T('Neu laden')))
   : (loadList().catch(() => {}), el('p', { class: 'help', text: T('Lädt …') }));
 let lastAct = Promise.resolve(); // nacheinander speichern: Die zweite Änderung soll die erste schon vorfinden
+/** Eigene Änderung des Betrags: gesehener Stand → neuer Stand. So scheitert ein Klick auf „Bezahlt“ gleich danach nicht an ihr. */
+const ownState = new Map();
 async function act(path, body, ok) {
   try {
-    const call = lastAct.then(() => api(path, body)); lastAct = call.catch(() => {});
+    const newest = b => { if (!b?.moneySeen) return b; let s = b.moneySeen; while (ownState.has(s)) s = ownState.get(s); return { ...b, moneySeen: s }; };
+    const call = lastAct.then(() => api(path, newest(body))); lastAct = call.catch(() => {});
     const r = await call;
+    if (r.moneySeen && body.moneySeen && r.moneySeen !== body.moneySeen) { ownState.delete(r.moneySeen); ownState.set(body.moneySeen, r.moneySeen); }
     const msg = [ok ? (typeof ok === 'function' ? ok(r) : ok) : '', ...(r.warnings || []).map(T)].filter(Boolean).join(' ');
     if (msg) toast(msg, r.warnings && r.warnings.length ? 8000 : 3500);
     await loadList(true);
     return r;
-  } catch (e) { toast(e.message, e.data?.stale ? 9000 : 6000); if (e.data?.stale) await loadList(true).catch(() => {}); return null; }
+  } catch (e) {
+    if (e.data?.confirm) return confirm(e.message) ? act(path, { ...body, [e.data.confirm]: true }, ok) : null; // der Server fragt nach
+    toast(e.message, e.data?.stale || e.data?.reload ? 9000 : 6000); if (e.data?.stale) await loadList(true).catch(() => {}); return null;
+  }
 }
 /**
  * Geld buchen: je Anmeldung nur ein Vorgang gleichzeitig, und kurz danach zählt kein weiterer Klick (Doppelklick auf den gerade neu gezeichneten Knopf).
@@ -1886,10 +1904,10 @@ function regCard(r, sortable) {
         !isAdmin || r.helper || !payOn() ? null : field(T('Betrag'), (() => { const i = el('input', { type: 'text', inputmode: 'decimal', value: r.amountOverride !== null ? euro(r.amountOverride) : '', placeholder: tf('{*} (berechnet)', euro(r.amountCalc)) });
           const w = el('div', { class: 'money' }, i);
           i.addEventListener('change', () => { const c = i.value.trim() === '' ? null : parseEuro(i.value); if (c === undefined || (i.value.trim() && c === null)) { needField(i, T('Betrag bitte wie „35,00“ eingeben.')); return; }
-            act('orga/anmeldung/reg/' + r.id, { amountOverride: c }, c === null ? T('Wieder berechneter Betrag.') : T('Betrag festgesetzt.')); });
+            act('orga/anmeldung/reg/' + r.id, { amountOverride: c, moneySeen: r.moneySeen }, c === null ? T('Wieder berechneter Betrag.') : T('Betrag festgesetzt.')); });
           return w; })(), T('Leer = berechneter Betrag. Für Helfer oben den Haken setzen.')),
         payOn() && r.payWayName && !r.helper ? el('p', { class: 'help', style: 'margin:0' }, T('Zahlungsart:'), ' ', el('b', { translate: 'no', text: T(r.payWayName) })) : null, // i18n-ok: Name vom Server
-        (!r.helper || r.paidMs) && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: paying.has(r.id) ? T('Wird gespeichert …') : r.paidMs ? tf('seit {*}', new Date(r.paidMs).toLocaleDateString(window.CV?.locale || 'de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: list?.timeZone })) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('Verwendungszweck {*}', r.ref) })),
+        (!r.helper || r.paidMs) && payOn() && (r.status === 'confirmed' || r.paidMs) ? el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Bezahlt') }), el('small', { text: paying.has(r.id) ? T('Wird gespeichert …') : r.paidMs ? tf('seit {*}', new Date(r.paidMs).toLocaleDateString(window.CV?.locale || 'de-DE', { weekday: 'short', day: 'numeric', month: 'numeric', year: 'numeric', timeZone: list?.timeZone })) + (r.paidAmount !== null && r.paidAmount !== undefined ? ' · ' + euroTxt(r.paidAmount) : '') : tf('{*} · Verwendungszweck {*}', euroTxt(r.amount), r.ref) })),
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Bezahlt'), checked: paying.get(r.id) ?? !!r.paidMs, disabled: paying.has(r.id) ? true : null, onchange: e => setPaid(r, e.target.checked) })) : null,
         (!r.helper || r.paidMs) && payOn() && r.status === 'confirmed' ? partialPayment(r) : null,
         payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('Noch offen: {*}.', euroTxt(r.open)) }),
@@ -1897,6 +1915,7 @@ function regCard(r, sortable) {
         payOn() && r.status === 'confirmed' && r.over ? overBox(r) : null)),
     r.status === 'waitlist' && payOn() && r.paidMs && !r.refund ? el('div', { class: 'warn', text: tf('Steht auf der Warteliste, hat aber schon {*} bezahlt. Bitte nachrücken lassen oder das Geld zurückzahlen.', euroTxt(r.paidAmount ?? r.amount)) }) : null,
     r.refund ? refundBox(r) : null,
+    returnedLines(r),
     billingLine(r),
     accessBox(r),
     el('div', { class: 'actions' }, statusButtons(r))));

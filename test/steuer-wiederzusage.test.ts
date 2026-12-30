@@ -1,12 +1,12 @@
 // Teilrückzahlung und erneute Zusage: Der abgetrennte Teil behält Steuer und Rechnungsnummer. Dazu der Hinweis auf Zahlungen, zu denen noch keine Rechnung gehört.
 import { expect, it } from 'vitest';
 import { C, call, day } from './hilfen-anmeldung';
-import { Y, alt, satz, start } from './hilfen-steuer';
+import { Y, alt, satz, start, erstellen } from './hilfen-steuer';
 
 it('Ein Wechsel des Status verschiebt keine Steuer zwischen Jahren, Sätzen und Rechnungen', async () => {
   const { T, cfg, neu, tun, euer } = await start(), D = (m: string) => alt + '-' + m, ok = async (id: string, ...schritte: object[]) => { for (const s of schritte) { const r = await tun(id, s); expect(r.status, JSON.stringify(r.data)).toBe(200); } };
   const steuer = async (rate: number, b: object = {}) => { const r = await cfg({ taxMode: 'rate', taxRate: String(rate), ...b }); return r; };
-  const beleg = async (id: string, advance = false) => { const r = await call(C + 'orga/rechnungen/erstellen', { registrationId: id, advance, ask: true, recipient: { name: 'Anna', address: 'Weg 2' } }, T); expect(r.status, JSON.stringify(r.data)).toBe(201); return r.data as { id: string; number: string }; };
+  const beleg = async (id: string, advance = false) => { const r = await erstellen({ registrationId: id, advance, ask: true, recipient: { name: 'Anna', address: 'Weg 2' } }, T); expect(r.status, JSON.stringify(r.data)).toBe(201); return r.data as { id: string; number: string }; };
   /** Beide Jahre: je Satz netto, Steuer, brutto; dazu die Beträge je Rechnungsnummer aus der Buchungsliste. */
   const stand = async () => { const out: any[] = []; for (const y of [alt, Y]) { const e = await euer(y), csv = (await call('admin/euer/buchungsliste?von=' + y + '-01-01&bis=' + y + '-12-31', undefined, T)).data.csv as string; out.push([satz(e), (csv.match(/RE-[\w-]*\d+/g) || []).filter((x, i, a) => a.indexOf(x) === i), e.unbilled]); } return out; };
   const zurueck = { refunded: true, refundAmount: 4000, refundedOn: day(0) }, weg = { status: 'cancelled', notify: false }, da = { status: 'confirmed', notify: false };

@@ -315,6 +315,9 @@ async function eventsCsv(env: Env,r: Report) {
     'SELECT * FROM payment_events WHERE con_id=? ORDER BY seq',r.con.id);
   const last = new Map<string,{paid:number;refunded:number;paid_ms:number|null}>();
   const iso = (ms:number|null) => ms ? new Date(ms).toISOString() : '';
+  // Zu viel Gezahltes ging zurück bzw. diese Rückzahlung war falsch eingetragen und ist aufgehoben
+  const what = (d: { back?: number; undo?: { refunded: number } }) => d.undo ? (r.variant === 'de' ? 'Rückzahlung vom ' + dayOf(x,d.undo.refunded,tz) + ' aufgehoben' : 'Refund of ' + dayOf(x,d.undo.refunded,tz) + ' reversed')
+    : d.back ? (r.variant === 'de' ? 'Zurückgezahlt am ' : 'Refunded on ') + dayOf(x,d.back,tz) : undefined;
   return csv(x,[r.variant==='de' ? ['Nr.','Anmeldung','Referenz','Erfasst (UTC)','Art','Bezahlt am','Erstattet am','Zahlung Änderung','Erstattung Änderung','Bezahlt','Erstattet','Währung','Zahlungsweg','Buchungsreferenz']
     : ['No.','Registration','Reference','Recorded (UTC)','Type','Paid on','Refunded on','Payment change','Refund change','Paid','Refunded','Currency','Payment method','Payment reference'],
     ...rows.map(e=>{
@@ -327,7 +330,7 @@ async function eventsCsv(env: Env,r: Report) {
       const on = (!more && !moved) || less ? null : receivedOf(e.details) ?? (moved || !prev?.paid ? e.paid_ms : e.recorded_ms);
       return [e.seq,e.registration_id,e.ref,iso(e.recorded_ms),r.variant === 'de' ? EVENT_DE[e.source] || e.source : e.source,dayOf(x,on,tz),dayOf(x,e.refund_ms,tz),
         e.source==='opening'?'':money(x,e.paid-(prev?.paid??0)), e.source==='opening'?'':money(x,e.refunded-(prev?.refunded??0)),
-        money(x,e.paid),money(x,e.refunded),e.currency,details.method,details.reference];
+        money(x,e.paid),money(x,e.refunded),e.currency,details.method,details.reference || what(details)];
     })]);
 }
 

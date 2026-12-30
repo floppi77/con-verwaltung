@@ -281,6 +281,15 @@ export async function taxOfPart(env: Env, con: ConRow, regId: string): Promise<(
   const pieces = own.flatMap(f => piecesOf(f, x)), covered = x.billed.has(regId) ? Infinity : x.advanceAt.has(regId) ? x.advance.get(regId)?.to ?? 0 : 0;
   return (from, to) => [{ until: Number.MAX_SAFE_INTEGER, part: true, ...(from < covered ? { doc: x.numbers.get(regId)! } : {}), groups: between(pieces, from, to).map(({ rate, gross, tax }) => ({ rate, gross, tax })) }];
 }
+/** Abgetrennte Rückzahlung aufheben (records: ihre Kennungen): Um wie viel ändert sich je Jahr die Umsatzsteuer der wieder mitgezählten Zahlungen (Cent)? Ein Cent je Zahlung ist Rundung. */
+export async function taxIfBack(env: Env, con: ConRow, regId: string, records: string[]): Promise<[string, number][]> {
+  const { flows, cons, past } = await moneyFlows(env), gone = records.flatMap(id => flows.filter(f => f.kind === 'pay' && f.id === id)) as PayFlow[], mine = flows.filter(f => f.kind !== 'cost' && f.id === regId) as PayFlow[];
+  let sum = mine.reduce((a, f) => a + (f.kind === 'pay' ? f.amount : 0), 0);
+  const back = gone.map(f => ({ ...f, id: regId, live: true, before: sum, after: sum += f.amount })) as PayFlow[], cache = new Map();
+  const was = taxParts(gone, await taxGroups(env, gone, cons, past, { cache })), now = taxParts([...mine, ...back], await taxGroups(env, [...mine, ...back], cons, past, { cache })), years = new Map<string, { diff: number; n: number }>();
+  gone.forEach((f, i) => { const y = f.day.slice(0, 4), v = years.get(y) || { diff: 0, n: 0 }; v.diff += sumTax(now.get(back[i])!) - sumTax(was.get(f)!); v.n++; years.set(y, v); });
+  return [...years].filter(([, v]) => Math.abs(v.diff) > v.n).map(([y, v]) => [y, v.diff] as [string, number]).sort();
+}
 /** Vor dem Löschen von Anmeldungen: Aufteilung der Zahlungen festhalten. Klappt das nicht, wird trotzdem gelöscht (der Betrag steht dann als „offen“ da). */
 export async function rememberSplit(env: Env, con: Pick<ConRow, 'id' | 'slug'>, regId: string | null = null) {
   try {
@@ -351,11 +360,18 @@ export function euerOf(rows: Entry[]): Euer {
   return { income, incomeNet, vatIn, incomeSum: incomeNet + vatIn, costs, costNet, vatPaid, vatOffice, costSum: costNet + vatPaid + vatOffice,
     surplus: incomeNet + vatIn - costNet - vatPaid - vatOffice, open: inc.get('offen')?.gross || 0, untaxed: [...untaxed].sort(), taxed: [...taxed].sort() };
 }
+const clashOf = (status: string, sum: { taxed: string[]; untaxed: string[] }) => (status === 'klein' || status === 'frei') && sum.taxed.length ? { kind: 'tax', cons: sum.taxed } : status === 'regel' && sum.untaxed.length ? { kind: 'none', cons: sum.untaxed } : null;
+/** Dateien für die Buchhaltung tragen den Hinweis nicht in sich: Passen Steuerstatus und Rechnungseinstellungen nicht zusammen, gibt es sie erst nach einer Bestätigung (trotzdem=1). */
+async function exportOk(env: Env, url: URL, rows: Parameters<typeof euerOf>[0]) {
+  if (isDemo(env) || url.searchParams.get('trotzdem') === '1') return;
+  const clash = clashOf((await loadForm(env))?.steuer || '', euerOf(rows));
+  if (clash) throw new ApiError(409, 'Der Steuerstatus unter „Land & Recht“ passt nicht zu den Rechnungseinstellungen dieser Cons: ' + clash.cons.map(n => '„' + n + '“').join(', ') + '. Die Datei enthält die Zahlen aus den Rechnungseinstellungen.', { clash });
+}
 /** Admin: EÜR für einen Zeitraum, alle Cons zusammen. */
 export async function euer(env: Env, url: URL) {
   const { from, to } = spanOf(url), { rows, currency, unbilled } = await entries(env, from, to), sum = euerOf(rows), status = isDemo(env) ? '' : (await loadForm(env))?.steuer || '';
   // Widerspruch zu „Land & Recht“: Gerechnet wird mit den Einstellungen der Con, das muss dabeistehen. Der Steuerstatus gilt für heute, frühere Jahre können zu Recht anders sein.
-  const clash = (status === 'klein' || status === 'frei') && sum.taxed.length ? { kind: 'tax', cons: sum.taxed } : status === 'regel' && sum.untaxed.length ? { kind: 'none', cons: sum.untaxed } : null;
+  const clash = clashOf(status, sum);
   return json({ from, to, currency, unbilled, sample: isDemo(env), count: rows.length, ...sum, clash, datev: await loadDatev(env) });
 }
 
@@ -377,6 +393,7 @@ export function journalCsv(rows: Entry[], currency: string, sample: boolean, lan
 export async function journal(env: Env, url: URL, lang: Lang) {
   const { from, to } = spanOf(url), { rows, currency } = await entries(env, from, to), sample = isDemo(env), de = lang === 'de';
   if (!rows.length) throw new ApiError(404, 'In diesem Zeitraum gibt es keine Zahlungen.');
+  await exportOk(env, url, rows);
   return json({ name: (sample ? (de ? 'MUSTER-' : 'SAMPLE-') : '') + (de ? 'Buchungsliste-' : 'Transactions-') + from + '_' + to + '.csv', csv: journalCsv(rows, currency, sample, lang) }); // i18n-ok: beide Sprachen hier
 }
 
@@ -455,5 +472,6 @@ export async function datevFile(env: Env, url: URL, lang: Lang) {
   if (bankTwice(cfg)) throw new ApiError(409, BANK_TWICE);
   const missing = datevMissing(cfg, rows);
   if (missing.length) throw new ApiError(409, 'Es fehlen noch Angaben: ' + missing.map(m => t(m, lang)).join(', ') + '.');
+  await exportOk(env, url, rows);
   return new Response(cp1252(datevText(rows, cfg, from, to)), { headers: { 'content-type': 'text/csv; charset=windows-1252', 'content-disposition': 'attachment; filename="EXTF_Buchungsstapel_' + from + '_' + to + '.csv"', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' } }); // i18n-ok: HTTP
 }

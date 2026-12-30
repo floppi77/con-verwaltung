@@ -183,7 +183,7 @@ async function change(req: Request, env: Env, con: ConRow, id: string, save: boo
     // Von Hand festgelegt bleibt festgelegt – außer es zahlt niemand (mehr)
     const fixed = help.now || help.was ? null : reg.amount_override;
     const payOn = s.payment !== false, before = payOn ? reg.amount_override ?? reg.amount : 0, after = payOn ? fixed ?? calc : 0;
-    if (save) priceSeen(b.priceSeen, after); // seit der Vorschau geänderte Preise: erst neu ansehen
+    if (save) priceSeen(req, b.priceSeen, after); // seit der Vorschau geänderte Preise: erst neu ansehen
     const ctx: Ctx = { types, selfStay: !s.overnight, pay: payOn, mealsOn: s.meals.offered || old.some(p => p.meals) };
     const changes = (l: Lang) => [...changesOf(old, next, [reg.email, email], ctx, l), ...(wayNew ? [oldWay ? tf('Zahlungsart: {*} → {*}', l, wayName(oldWay, l), wayName(way, l)) : tf('Zahlungsart: {*}', l, wayName(way, l))] : [])];
     if (save && !changes('de').length) fail(400, 'Es wurde nichts geändert.');

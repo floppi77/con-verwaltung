@@ -240,6 +240,7 @@ function archiveDeleteCard() {
       : 'Archivierte Cons bleiben, bis du sie selbst löschst. Eingeschaltet wird jede Con ' + ARCHIVE_MONTHS + ' Monate nach dem Archivieren gelöscht. Finanzunterlagen einschließlich Ausgaben und Belegen bleiben.' }),
     el('div', null, el('button', { class: 'btn btn-sm ' + (on ? 'btn-ghost' : 'btn-soft'), type: 'button', text: on ? 'Ausschalten' : 'Einschalten (nach ' + ARCHIVE_MONTHS + ' Monaten)', onclick: () => set(on ? 0 : ARCHIVE_MONTHS) })));
 }
+const NO_INVOICE = 'Teilnehmende können ihre Rechnung danach nicht mehr über „Meine Anmeldung“ herunterladen. Schick sie ihnen vorher per Mail oder bitte sie, die Rechnung zu sichern.';
 /* Admin: seltene Schritte je Con (Status, Löschen) im Menü „⋯“, Entwürfe zusätzlich mit „Veröffentlichen“ */
 function adminActions(c) {
   const b = (text, fn, cls) => el('button', { class: 'btn btn-sm ' + (cls || 'btn-ghost'), type: 'button', text, onclick: ev => { ev.preventDefault(); ev.stopPropagation(); fn(); } });
@@ -259,10 +260,11 @@ function adminActions(c) {
     setStatus('active', 'Für alle sichtbar.');
   };
   if (c.status === 'draft') out.unshift(b('Veröffentlichen', publish, 'btn-soft'));
-  if (c.status === 'active') { item('Als Entwurf', () => setStatus('draft', 'Nur noch für Admin und Orga sichtbar.')); item('Archivieren', () => {
+  if (c.status === 'active') { item('Als Entwurf', () => { if (c.invoices && !confirm('„' + c.name + '“ zum Entwurf machen? ' + NO_INVOICE)) return; setStatus('draft', 'Nur noch für Admin und Orga sichtbar.'); }); item('Archivieren', () => {
     const now = today(c), running = c.firstDay <= now && now <= c.lastDay;
-    if (now <= c.lastDay && !confirm(running ? '„' + c.name + '“ läuft gerade. Trotzdem archivieren? Teilnehmende und Orga kommen dann nicht mehr auf Pinnwand und Anmeldung.'
-      : '„' + c.name + '“ hat noch nicht stattgefunden. Trotzdem archivieren? Pinnwand und Anmeldung sind dann nur noch für Admins sichtbar.')) return;
+    const early = now > c.lastDay ? '' : running ? '„' + c.name + '“ läuft gerade. Trotzdem archivieren? Teilnehmende und Orga kommen dann nicht mehr auf Pinnwand und Anmeldung.'
+      : '„' + c.name + '“ hat noch nicht stattgefunden. Trotzdem archivieren? Pinnwand und Anmeldung sind dann nur noch für Admins sichtbar.';
+    if ((early || c.invoices) && !confirm([early || '„' + c.name + '“ archivieren?', c.invoices ? NO_INVOICE : ''].filter(Boolean).join('\n\n'))) return;
     setStatus('archived', 'Archiviert, nur noch für Admins sichtbar.');
   }); }
   if (c.status === 'archived') item('Wieder aktiv', () => { if (c.lastDay < today(c) && !confirm('„' + c.name + '“ wieder für alle sichtbar machen? Sie wird dann nicht mehr automatisch archiviert. Das machst du später selbst.')) return; setStatus('active', 'Wieder aktiv und für alle sichtbar.'); });

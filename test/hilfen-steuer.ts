@@ -17,3 +17,8 @@ export async function start() {
   return { T, cfg, neu, tun, euer };
 }
 export const satz = (e: any) => e.income.map((x: any) => [x.rate, x.net, x.tax, x.gross]);
+/** Einzelrechnung wie auf der Seite: erst fragen, und wenn es nichts Auffälliges gibt (ask leer), mit dem Prüfwert der Antwort erstellen. 201 heißt also: keine Warnung. */
+export async function erstellen(b: Record<string, unknown>, T: object) {
+  const r = await call(C + 'orga/rechnungen/erstellen', b, T);
+  return b.ask && r.status === 200 && r.data.ask?.length === 0 ? call(C + 'orga/rechnungen/erstellen', { ...b, check: r.data.check }, T) : r;
+}

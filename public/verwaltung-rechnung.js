@@ -17,7 +17,8 @@ export function rechnungSection(k) {
   let st = null, err = '', busy = false, pick = '', making = false, rec = { name: '', company: '', address: '', vatId: '', reference: '' }, variant = '';
   // Ungespeicherte Eingaben überstehen das Neuzeichnen der Seite: Aussteller, Einstellungen, Zusatzangaben und Positionen der neuen Rechnung
   let issuerDraft = null, cfgDraft = null, extra = {}, items = [], zeroItem = false; // zeroItem: eine eigene Position hatte 0 %, das Feld für den Grund wird gebraucht
-  const fresh = () => { extra = {}; items = []; };
+  let seen = null, recBase = ''; // seen: zuletzt gezeigte Vorschau { sig, check }; recBase: Rechnungsadresse der Anmeldung, aus der das Formular gefüllt ist
+  const fresh = () => { extra = {}; items = []; seen = null; };
   // Stand, mit dem die Eingaben verglichen werden: leere Felder und Zahlen als Text zählen nicht als Änderung
   const flat = d => JSON.stringify(d, (_, v) => v === '' || v === null ? undefined : typeof v === 'number' ? String(v) : v);
   let issuerBase = '', cfgBase = '';
@@ -51,6 +52,7 @@ export function rechnungSection(k) {
         ? await fetch(k.apiBase + 'orga/rechnungen/' + route, { method: 'POST', headers: { ...headers, 'content-type': 'application/json' }, body: JSON.stringify(preview) })
         : await fetch(k.apiBase + 'orga/rechnungen/' + x.id + '/pdf', { headers });
       if (!res.ok) { let d = {}; try { d = await res.json(); } catch { /* leer */ } throw Object.assign(new Error(d.error ? T(d.error) : T('Die Rechnung konnte nicht geladen werden.')), { data: d }); }
+      if (preview && route === 'vorschau') seen = { sig: JSON.stringify(preview), check: res.headers.get('x-cv-check') };
       const blob = await res.blob(), url = URL.createObjectURL(blob);
       if (download || !w) { const a = el('a', { href: url, download: preview ? 'preview.pdf' : (x.variant === 'de' ? 'Rechnung-' : 'Invoice-') /* i18n-ok: Dateiname */ + x.number + '.pdf' }); document.body.append(a); a.click(); a.remove(); }
       else w.location.href = url;
@@ -58,6 +60,7 @@ export function rechnungSection(k) {
       return true;
     } catch (e) { if (w) w.close(); toast(e.message, 6000); letters(e); return false; }
   }
+  const prefill = c => { recBase = JSON.stringify(c.billing || null); rec = c.billing ? { name: c.billing.name, company: c.billing.company, address: c.billing.address, vatId: c.billing.vatId, reference: c.billing.reference } : { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
   async function run(fn) {
     if (busy) return;
     busy = true;
@@ -66,7 +69,11 @@ export function rechnungSection(k) {
       await load();
     } catch (e) {
       // Bei Eingabefehlern Positionen und Datumsfelder zur Korrektur behalten.
-      toast(e.message, 6000); letters(e);
+      toast(e.message, e.data?.changed ? 9000 : 6000); letters(e);
+      if (e.data?.changed) { // neuer Betrag, neue Zahlung oder neue Anschrift: den jetzigen Stand zeigen, die Vorschau gilt nicht mehr
+        seen = null; await load(); const c = st?.candidates.find(x => x.id === pick);
+        if (c && JSON.stringify(c.billing || null) !== recBase) { prefill(c); k.render(); }
+      }
     } finally { busy = false; }
   }
   /** Schriftzeichen, die das PDF nicht kennt: genau dieses Feld markieren. */
@@ -292,7 +299,7 @@ export function rechnungSection(k) {
   }
   /** Kästchen „Gleich per Mail mit PDF schicken“. */
   const mailCheck = (checked, onchange) => [el('label', { class: 'checks rf-mail' }, el('input', { type: 'checkbox', id: 'inv-mail', checked: checked && st.mailReady ? true : null, disabled: st.mailReady ? null : true, onchange: e => onchange(e.target.checked) }), el('span', null, T('Gleich per Mail mit PDF schicken'))), st.mailReady ? null : noMail()];
-  const AFTER = () => help(T('Teilnehmende finden die Rechnung sofort unter „Meine Anmeldung“. Eine Mail bekommen sie nur, wenn du sie verschickst oder das Kästchen gesetzt ist.'));
+  const AFTER = () => help(T('Teilnehmende finden die Rechnung sofort unter „Meine Anmeldung“. Eine Mail bekommen sie nur, wenn du sie verschickst oder das Kästchen gesetzt ist. Der Abruf endet, sobald die Con archiviert ist, eine Woche nach ihrem Ende.'));
 
   /* ----- Mehrere Rechnungen: nacheinander über dieselben Wege wie einzeln ----- */
   async function runBulk(list, mail) {
@@ -363,7 +370,6 @@ export function rechnungSection(k) {
     const head = el('div', { class: 'card-h' }, el('h3', { text: T('Neue Rechnung') }), el('button', { class: 'btn btn-ghost btn-sm', type: 'button', onclick: () => { making = false; pick = ''; fresh(); k.render(); } }, T('Abbrechen')));
     if (!cands.length) return el('div', { class: 'card vw-sec' }, head, whyNone());
     if (!cands.some(c => c.id === pick)) { pick = ''; }
-    const prefill = c => { rec = c.billing ? { name: c.billing.name, company: c.billing.company, address: c.billing.address, vatId: c.billing.vatId, reference: c.billing.reference } : { name: c.name, company: '', address: '', vatId: '', reference: '' }; };
     const sel = el('select', { onchange: e => { pick = e.target.value; fresh(); const c = cands.find(x => x.id === pick); if (c) prefill(c); k.render(); } },
       el('option', { value: '' }, T('– Anmeldung wählen –')), ...cands.map(c => el('option', { value: c.id, selected: c.id === pick ? true : null }, c.ref + ' · ' + (c.name || c.email) + ' · ' + money(c.amount, 'de') + (c.billing ? ' · ' + T('mit Rechnungsadresse') + (c.billing.name && c.billing.name !== c.name ? ' (' + c.billing.name + ')' : '') : ''))));
     const rows = el('div', { class: 'vw-sec' });
@@ -405,11 +411,13 @@ export function rechnungSection(k) {
       el('div', { class: 'actions' },
         el('button', { class: 'btn btn-soft', type: 'button', disabled: busy, onclick: () => pdf(null, false, payload()) }, T('Rechnungsvorschau (PDF)')),
         el('button', { class: 'btn btn-primary', type: 'button', disabled: busy, onclick: () => run(async () => {
-        let r = await api('orga/rechnungen/erstellen', { ...payload(), ask: true });
-        if (r.ask) { // nur für diese Rechnung wichtig, deshalb vorher fragen
+        const p = payload(), known = seen?.sig === JSON.stringify(p) ? seen.check : undefined; // nur die Vorschau mit genau diesen Eingaben zählt
+        let r = await api('orga/rechnungen/erstellen', { ...p, ask: true, check: known });
+        if (r.ask) { // nur für diese Rechnung wichtig oder noch nicht in der Vorschau angesehen: vorher fragen
           zeroItem = zeroItem || items.some(i => /^0+([.,]0+)?$/.test(String(i.rate).trim()));
-          if (!confirm(r.ask.map(T).join('\n\n') + '\n\n' + T('Trotzdem erstellen? Danach lässt sich die Rechnung nur noch stornieren.'))) throw new Error(T('Es wurde keine Rechnung erstellt.'));
-          r = await api('orga/rechnungen/erstellen', payload());
+          const sum = known ? [] : [r.sum.tax ? tf('Rechnung an {*} über {*}, darin {*} Steuer.', r.sum.to, money(r.sum.gross, variant), money(r.sum.tax, variant)) : tf('Rechnung an {*} über {*}.', r.sum.to, money(r.sum.gross, variant))];
+          if (!confirm([...sum, ...r.ask.map(T), r.ask.length ? T('Trotzdem erstellen? Danach lässt sich die Rechnung nur noch stornieren.') : T('So erstellen? Danach lässt sich die Rechnung nur noch stornieren.')].join('\n\n'))) throw new Error(T('Es wurde keine Rechnung erstellt.'));
+          r = await api('orga/rechnungen/erstellen', { ...p, check: r.check });
         }
         let text = tf('Rechnung {*} erstellt.', r.number), long = (r.warnings || []).length > 0;
         if (sendNow && st.mailReady) {
@@ -463,6 +471,7 @@ export function rechnungSection(k) {
       making || bulk ? null : el('div', { class: 'actions' }, el('button', { class: 'btn btn-primary', type: 'button', id: 'inv-new', onclick: () => { making = true; k.render(); } }, ico('plus'), ' ', T('Neue Rechnung')),
         el('button', { class: 'btn btn-soft', type: 'button', id: 'inv-many', onclick: () => openBulk(false) }, T('Mehrere erstellen')))),
       off ? el('div', { class: 'warn', role: 'status', id: 'inv-off' }, el('b', { text: off === 1 ? T('Eine Rechnung passt nicht mehr zur Anmeldung.') : tf('{*} Rechnungen passen nicht mehr zur Anmeldung.', off) }), ' ', T('Storniere sie unter „Mehr“. Kostet die Anmeldung noch etwas, stell danach eine neue aus.')) : null,
+      st.draft ? el('div', { class: 'warn', role: 'note', id: 'inv-draft', text: T('Diese Con ist noch ein Entwurf. Rechnungen und Zahlungen zählen trotzdem: Sie verbrauchen Rechnungsnummern und stehen in Gewinn & Verlust. Zum Ausprobieren nimm die Beispielrechnung.') }) : null,
       rows.length && !st.mailReady ? el('div', { id: 'inv-nomail' }, noMail()) : null,
       rows.length ? el('ul', { class: 'invs' }, rows.map(invoiceRow)) : help(T('Noch keine Rechnung ausgestellt.')));
   }

@@ -103,8 +103,9 @@ export function guvSection(k) {
     const { guvDruck, themeColors } = await import('./verwaltung-druck.js');
     guvDruck(w, { ...guvPrintData(g, money, { date: day }), head: k.instanceName() || T('Con-Verwaltung'), sub: title, by: st.view === 'euer' ? '' : single() ? T('Alle Zahlungen dieser Con, egal in welchem Jahr.') : st.by === 'con' ? T('Alle Zahlungen der Cons, die in diesem Zeitraum beginnen.') : T('Jede Zahlung zählt an dem Tag, an dem sie geflossen ist.'), logo: '', demo: data.sample, date: day(iso(new Date())), c: await themeColors('', k.theme && k.theme()) });
   }
+  const moneyTxt = n => (n / 100).toLocaleString(window.CV?.moneyLocale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
   function view() {
-    const [a, b] = span(), money = n => (n / 100).toLocaleString(window.CV?.moneyLocale || 'de-DE', { style: 'currency', currency: (data && data.currency) || window.CV.currency });
+    const [a, b] = span(), money = moneyTxt;
     if (!data || data.q !== query()) load();
     const ready = data && data.q === query(), isEuer = st.view === 'euer', cons = ready && !isEuer ? data.cons : [], byCategory = {};
     for (const c of cons) for (const [key, n] of Object.entries(c.byCategory)) byCategory[key] = (byCategory[key] || 0) + n;
@@ -139,8 +140,11 @@ export function guvSection(k) {
   }
   const taxHints = money => { const [clash, open, none, trips, bare, final] = taxTexts(money); return [clash ? el('div', { class: 'warn', id: 'eu-widerspruch', role: 'note', text: clash }) : null, open ? el('div', { class: 'warn', text: open }) : null, none ? el('p', { class: 'help', text: none }) : null, trips ? el('p', { class: 'help', text: trips }) : null, bare ? el('p', { class: 'help', id: 'eu-ohne', text: bare }) : null, final ? el('p', { class: 'help', id: 'eu-schluss', text: final }) : null].filter(Boolean); };
   const save = (blob, name) => { const a = el('a', { href: URL.createObjectURL(blob), download: name }); document.body.append(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); };
+  /** Passen Steuerstatus und Rechnungseinstellungen nicht zusammen, vor dem Herunterladen fragen: In der Datei steht der Hinweis nicht. null: abgebrochen. */
+  const clashOk = () => { if (!data.clash) return ''; return confirm(taxTexts(moneyTxt)[0] + '\n\n' + T('In der Datei steht dieser Hinweis nicht. Trotzdem herunterladen?')) ? '&trotzdem=1' : null; }; // i18n-ok: Adresse
   async function journal(b) {
-    b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range()); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
+    const sure = clashOk(); if (sure === null) return;
+    b.disabled = true; try { const r = await rootApi('admin/euer/buchungsliste' + range() + sure); save(new Blob([r.csv], { type: 'text/csv' }), r.name); } catch (e) { toast(e.message, 6000); } finally { b.disabled = false; }
   }
   let datev = null; // Entwurf der DATEV-Angaben
   /** Steht das Bankkonto auch bei Einnahmen oder Ausgaben, das Feld dort markieren (der Server prüft es auch). */
@@ -148,10 +152,11 @@ export function guvSection(k) {
   async function saveDatev() { const r = await rootApi('admin/euer/datev', datev); data.datev = r.datev; datev = null; }
   async function datevFile(b) {
     if (bankTwice()) return;
+    const sure = clashOk(); if (sure === null) return;
     b.disabled = true;
     try {
       if (datev) await saveDatev();
-      const r = await fetch('/api/admin/euer/datev' + range(), { headers: { authorization: 'Bearer ' + k.token() /* i18n-ok: HTTP */ } });
+      const r = await fetch('/api/admin/euer/datev' + range() + sure, { headers: { authorization: 'Bearer ' + k.token() /* i18n-ok: HTTP */ } });
       if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || T('Das hat nicht geklappt. Bitte noch einmal versuchen.'));
       const [a, z] = span(); save(await r.blob(), 'EXTF_Buchungsstapel_' + a + '_' + z + '.csv');
     } catch (e) { toast(e.message, 8000); } finally { b.disabled = false; }

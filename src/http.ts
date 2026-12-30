@@ -39,6 +39,14 @@ export const errorResponse = (e: unknown, lang: Lang = 'de', req?: Request): Res
 };
 
 /** Inhalt einer Anfrage, höchstens max Bytes. Bricht beim Überschreiten sofort ab: Ohne Längenangabe landete sonst erst alles im Arbeitsspeicher. */
+/**
+ * Angaben zum gezeigten Stand (Preis, Zahlung, Prüfung einer Rechnung) schickt jede Seite mit. Fehlen sie bei einer Anfrage aus dem Browser (nur der setzt Origin),
+ * war die Seite schon vor dem Update offen und zeigt womöglich einen alten Stand: nichts speichern, neu laden lassen.
+ */
+export function needSeen(req: Request, seen: unknown) {
+  if (seen === undefined && req.headers.get('origin')) throw new ApiError(409, 'Diese Seite war schon vor dem letzten Update offen. Es wurde nichts gespeichert. Bitte lade sie neu und versuch es dann noch einmal.', { reload: true });
+}
+
 export async function readBytes(req: Request, max: number, tooBig = 'Die Anfrage ist zu groß.'): Promise<Uint8Array> {
   if (Number(req.headers.get('content-length')) > max) throw new ApiError(413, tooBig);
   if (!req.body) return new Uint8Array();

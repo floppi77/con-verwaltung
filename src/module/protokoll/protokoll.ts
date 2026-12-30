@@ -126,6 +126,8 @@ const regFields = (b: B) => [
   b.orgaNote !== undefined ? 'Orga-Bemerkung geändert' : '',
   b.billing !== undefined ? 'Rechnungsadresse geändert' : '', // ohne die Anschrift selbst
   b.refunded !== undefined ? 'Zurückgezahlt: ' + yn(b.refunded) + (b.refunded && typeof b.refundAmount === 'number' ? ' (' + euro(b.refundAmount) + ')' : '') : '',
+  b.overRefund !== undefined ? 'Zu viel Gezahltes zurückgezahlt' + (typeof b.overRefund === 'number' ? ': ' + euro(b.overRefund) : '') : '',
+  b.undoRefund !== undefined ? 'Vermerkte Rückzahlung aufgehoben' : '',
 ].filter(Boolean).join('\n');
 
 const CON_RULES: Rule[] = [

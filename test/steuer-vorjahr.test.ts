@@ -1,11 +1,11 @@
 // Eine Rechnung oder Anzahlungsrechnung kann die Steuer schon gebuchter Zahlungen ändern, auch im Vorjahr: Die App sagt es vorher und nennt Jahr und Betrag.
 import { expect, it } from 'vitest';
 import { C, DB, call } from './hilfen-anmeldung';
-import { Y, alt, satz, start } from './hilfen-steuer';
+import { Y, alt, satz, start, erstellen } from './hilfen-steuer';
 
 it('Festgehaltene Steuer und spätere Rechnung: Nachfrage mit Jahr und Betrag, die Rechnung gilt, auch nach dem Storno', async () => {
   const { T, cfg, neu, tun, euer } = await start(), a = await neu('a@example.org'), b = await neu('b@example.org'), c = await neu('c@example.org'), d = await neu('d@example.org');
-  const empf = { recipient: { name: 'Anna', address: 'Weg 2' } }, mach = (id: string, extra = {}) => call(C + 'orga/rechnungen/erstellen', { registrationId: id, ...empf, ask: true, ...extra }, T), weg = async (id: string) => expect((await call(C + 'orga/rechnungen/' + id + '/stornieren', {}, T)).status).toBe(201);
+  const empf = { recipient: { name: 'Anna', address: 'Weg 2' } }, mach = (id: string, extra = {}) => erstellen({ registrationId: id, ...empf, ask: true, ...extra }, T), weg = async (id: string) => expect((await call(C + 'orga/rechnungen/' + id + '/stornieren', {}, T)).status).toBe(201);
   const zahl = async (id: string, cent: number, tag: string) => { const r = await tun(id, { paid: true, paidAmount: cent, paidOn: tag }); expect(r.status, JSON.stringify(r.data)).toBe(200); };
   await zahl(a, 11900, alt + '-11-30'); await zahl(b, 4000, alt + '-11-30');
   // Jede unbekannte Antwort zählt wie keine: nichts wird gespeichert, keine Zahlung neu berechnet

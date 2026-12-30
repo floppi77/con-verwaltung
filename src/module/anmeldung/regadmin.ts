@@ -4,7 +4,7 @@ import { trashStmt } from '../../papierkorb';
 import { hideNames, noAllergy } from '../../../public/allergiegruppen.js';
 import { currency } from '../../currency';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
-import { staleInvoices } from '../rechnung/rechnung';
+import { staleInvoices, yearSums } from '../rechnung/rechnung';
 import { plain } from '../../richtext';
 import { keepPaymentsStmt } from '../../zahlungen';
 import { guarded } from '../../folge';
@@ -15,7 +15,7 @@ import { KITCHEN_MEALS, type KMeal, countMode, mealsOfStay } from '../essen/zaeh
 import { accountsOfCon, failedAccess, kickAccess, revokeAccessStmts } from '../konten/accounts';
 import { deleteCookStmt } from '../selbstversorger/cooking';
 import { mailCfg as mailReady } from '../../mail';
-import { ApiError, json, readBody } from '../../http';
+import { ApiError, json, needSeen, readBody } from '../../http';
 import { type ConRow, bump, range, requireDecider, requireOrga, settingsOf, DECIDE_ADMIN_MSG, PRICE_ADMIN_MSG, reauthLive } from '../../con';
 import { line, multiline, nameKey } from '../../rules';
 import { randomToken, sha256Hex } from '../../crypto';
@@ -32,7 +32,7 @@ import { note } from '../protokoll/protokoll';
 import { paidSoFar, receivedMs } from './zahlung';
 import { type EventRow, firstDay, paymentParts } from '../../geldfluss';
 import { zonedParts } from '../../tz';
-import { rememberSplit, taxHold, taxOfPart, taxSplitOf } from '../../euer';
+import { rememberSplit, taxHold, taxIfBack, taxOfPart, taxSplitOf } from '../../euer';
 import { dateLocale } from '../../land';
 
 /**
@@ -70,6 +70,10 @@ export async function regList(req: Request, env: Env, con: ConRow) {
   const boardName = new Map(d.board.map(b => [b.id, b.name + (b.nickname ? ' (' + b.nickname + ')' : '')]));
   const byReg = new Map<string, Per[]>();
   for (const p of d.pers) { if (!byReg.has(p.registration_id)) byReg.set(p.registration_id, []); byReg.get(p.registration_id)!.push(p); }
+  // Abgeschlossene Rückzahlungen, deren Anmeldung es noch gibt (zu viel Gezahltes, frühere Stornierung): was zusammen gebucht wurde, ist eine
+  const returned = new Map<string, { at: number; amount: number; ms: number }[]>();
+  for (const x of (await env.DB.prepare('SELECT registration_id AS id, created_ms AS at, SUM(amount) AS amount, MAX(refund_ms) AS ms FROM payment_records WHERE con_id = ? AND registration_id IS NOT NULL AND refund_ms IS NOT NULL AND refund_amount = amount GROUP BY registration_id, created_ms ORDER BY created_ms')
+    .bind(con.id).all<{ id: string; at: number; amount: number; ms: number }>()).results) returned.set(x.id, [...(returned.get(x.id) || []), { at: x.at, amount: x.amount, ms: x.ms }]);
   const unpriced = who.admin ? await unpricedOf(env, con, s, d.regs, id => byReg.get(id) || []) : new Map<string, { total: number }>();
   const person = (p: Per) => ({
     id: p.id, firstName: p.first_name, lastName: p.last_name, nickname: p.nickname, email: p.email, stay: p.stay, days: JSON.parse(p.days || '[]'),
@@ -88,7 +92,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
     waitKey: r.wait_sort ?? r.created_ms, // Platz auf der Warteliste: nach Anmeldezeitpunkt, außer ein Admin hat umsortiert
     payWay: byReg.get(r.id)?.[0]?.pay_way || '', payWayName: wayName(byReg.get(r.id)?.[0]?.pay_way || '', 'de'), note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
-    paidMs: r.paid_ms, paidAmount: r.paid_amount, moneySeen: moneyState(r),
+    paidMs: r.paid_ms, paidAmount: r.paid_amount, moneySeen: moneyState(r), returned: returned.get(r.id) || [],
     // bezahlt und seitdem teurer bzw. billiger geworden
     open: r.paid_ms ? openAmount(r) : 0, over: r.paid_ms && r.paid_amount !== null ? Math.max(0, r.paid_amount - (r.amount_override ?? r.amount)) : 0, inviteOk: !!r.invite_ok, helper: !!r.helper, waived: r.waived || 0, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
     accessMs: r.access_sent_ms && r.access_sent_ms > 1 ? r.access_sent_ms : null, accessLegacy: r.access_sent_ms === 1,
@@ -267,8 +271,32 @@ function notBefore(con: ConRow, sent: number, parts: { ms: number; amount: numbe
   if (amount && there < amount) fail(400, 'Bitte prüf den Tag bei „Überwiesen am“: Bis zum ' + show(back) + ' waren erst ' + euro(there) + ' eingegangen.');
 }
 
-/** Stand von Zahlung und Rückzahlung als Text. Die Liste schickt ihn beim Buchen zurück: Passt er nicht mehr, hat jemand anderes (oder ein Doppelklick) schon gebucht. */
-const moneyState = (r: Pick<Reg, 'paid_ms' | 'paid_amount' | 'refund_ms' | 'refund_amount'>) => [r.paid_ms, r.paid_amount, r.refund_ms, r.refund_amount].map(x => x ?? '').join('|');
+/** Abgetrennte Rückzahlung (takeBack) wieder aufheben: Das Geld zählt wieder zur Anmeldung, jeder Teil an seinem Tag. Der Verlauf hält fest, was hier stand; er ist unveränderlich. */
+async function undoRefund(env: Env, con: ConRow, reg: Reg, at: unknown, taxOk: boolean, before: number, first: number | null) {
+  const { results } = await env.DB.prepare('SELECT id, amount, paid_ms, refund_ms, created_ms FROM payment_records WHERE con_id = ? AND registration_id = ? AND created_ms = ? AND refund_ms IS NOT NULL AND refund_amount = amount ORDER BY rowid DESC') // takeBack nimmt von der letzten Zahlung an rückwärts: umgekehrt stehen sie wieder in der alten Reihenfolge, kein Cent Steuer verrutscht
+    .bind(con.id, reg.id, Number(at)).all<{ id: string; amount: number; paid_ms: number; refund_ms: number; created_ms: number }>();
+  if (!results.length) fail(409, STALE, { stale: true });
+  const ids = JSON.stringify(results.map(x => x.id)), years = taxOk ? [] : await taxIfBack(env, con, reg.id, results.map(x => x.id));
+  if (years.length) fail(409, 'Dadurch ändert sich die Umsatzsteuer, die auf dieser Zahlung lag (' + yearSums(years) + '), weil die Steuer der Con seither anders eingestellt ist. Hast du diese Zeit schon gemeldet, klär das vorher mit deiner Steuerberatung. Trotzdem berichtigen?', { confirm: 'taxOk' });
+  const stmts: D1PreparedStatement[] = []; let paid = before, ms = first;
+  for (const x of results) {
+    paid += x.amount; ms = ms === null ? x.paid_ms : Math.min(ms, x.paid_ms);
+    stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(JSON.stringify({ received: x.paid_ms, undo: { amount: x.amount, refunded: x.refund_ms, recorded: x.created_ms } }), reg.id),
+      env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(ms, paid, reg.id));
+  }
+  stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = NULL, updated_ms = ? WHERE id = ?').bind(Date.now(), reg.id));
+  for (const t of ['payment_records', 'payment_tax', 'payment_tax_fixed']) stmts.push(env.DB.prepare('DELETE FROM ' + t + ' WHERE id IN (SELECT value FROM json_each(?))').bind(ids));
+  return { stmts, paid, ms: ms!, parts: results.map(x => ({ ms: x.paid_ms, amount: x.amount })) };
+}
+
+/**
+ * Stand von Zahlung, Rückzahlung, Betrag und Status als Text. Die Liste schickt ihn beim Buchen zurück: Passt er nicht mehr, hat jemand anderes (oder ein Doppelklick)
+ * schon gebucht, oder die Buchung ist inzwischen teurer, billiger oder storniert. Dann entscheidet die Orga erst mit dem neuen Stand vor Augen.
+ */
+const STALE = 'Die Anmeldung oder ihre Zahlung wurde inzwischen geändert. Es wurde nichts gespeichert, die Liste zeigt jetzt den neuen Stand. Bitte prüf ihn und trag deine Änderung bei Bedarf noch einmal ein.';
+const moneyState = (r: Pick<Reg, 'paid_ms' | 'paid_amount' | 'refund_ms' | 'refund_amount' | 'amount' | 'amount_override' | 'status'>) => [r.paid_ms, r.paid_amount, r.refund_ms, r.refund_amount, r.amount_override ?? r.amount, r.status].map(x => x ?? '').join('|');
+
+const OTHER_MONEY = 'Die Rechnung {*} nennt andere Zahlungen, als jetzt vermerkt sind. Bitte prüf sie, storniere sie bei Bedarf und stell sie neu aus.';
 
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
 export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
@@ -277,9 +305,11 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   const { reg, warnings } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regRow(env, con, id), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
     // Stand der Zahlung nach den schon geprüften Schritten dieses Aufrufs: Ein Aufruf kann mehreres auf einmal ändern (Status, Betrag, Zahlung, Rückzahlung)
-    if (b.paid !== undefined || b.refunded !== undefined || b.overRefund !== undefined) {
-      if ((b.moneySeen !== undefined && b.moneySeen !== moneyState(reg)) || (b.settle === true && b.openSeen !== undefined && b.openSeen !== openAmount(reg)))
-        fail(409, 'Die Zahlung wurde inzwischen geändert. Es wurde nichts gespeichert, die Liste zeigt jetzt den neuen Stand. Bitte prüf ihn und trag deine Änderung bei Bedarf noch einmal ein.', { stale: true });
+    const books = b.paid !== undefined || b.refunded !== undefined || b.overRefund !== undefined || b.undoRefund !== undefined;
+    if (books) needSeen(req, b.moneySeen);
+    if (books || b.amountOverride !== undefined) {
+      if ((b.moneySeen !== undefined && b.moneySeen !== null && b.moneySeen !== moneyState(reg)) || (b.settle === true && b.openSeen !== undefined && b.openSeen !== openAmount(reg)))
+        fail(409, STALE, { stale: true });
     }
     const cur = { amount: reg.amount, amount_override: reg.amount_override, paid_ms: reg.paid_ms, paid_amount: reg.paid_amount, refund_ms: reg.refund_ms, refund_amount: reg.refund_amount };
     // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
@@ -363,7 +393,7 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       // Rechnungen, die schon Zahlungen nennen: Passen Betrag und Tage nach dieser Buchung noch?
       const events = [...await eventsOf(env, reg.id), { registration_id: reg.id, paid: b.paid ? next : 0, paid_ms: paidMs, recorded_ms: now, details }];
       for (const no of await staleInvoices(env, con, reg.id, paidMs ? paymentParts(next, paidMs, events) : []))
-        warnings.push(tf('Die Rechnung {*} nennt andere Zahlungen, als jetzt vermerkt sind. Bitte prüf sie, storniere sie bei Bedarf und stell sie neu aus.', lang, no));
+        warnings.push(tf(OTHER_MONEY, lang, no));
       cur.paid_ms = paidMs; cur.paid_amount = b.paid ? next : null;
       if (!b.paid) stmts.push(env.DB.prepare('DELETE FROM bank_bookings WHERE registration_id = ?').bind(reg.id)); // Zeilen aus dem Kontoauszug sind wieder frei
     }
@@ -377,8 +407,20 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       const parts = paymentParts(paid, cur.paid_ms!, await eventsOf(env, reg.id));
       for (let rest = back, i = parts.length - 1; rest > 0; rest -= parts[i--].amount) notBefore(con, sent, [parts[i]], 0);
       stmts.push(...await takeBack(env, con, reg, back, parts, sent, now));
-      stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, updated_ms = ? WHERE id = ?').bind(firstDay(parts, paid - back), paid - back || null, now, reg.id));
+      stmts.push(env.DB.prepare('UPDATE registrations SET booking_details = ? WHERE id = ?').bind(JSON.stringify({ back: sent }), reg.id), // der Verlauf sagt, warum es weniger wird
+        env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ?, updated_ms = ? WHERE id = ?').bind(firstDay(parts, paid - back), paid - back || null, now, reg.id),
+        env.DB.prepare('UPDATE registrations SET booking_details = NULL WHERE id = ?').bind(reg.id));
       cur.paid_ms = firstDay(parts, paid - back); cur.paid_amount = paid - back || null;
+    }
+    // Rückzahlung war doppelt oder falsch eingetragen: aufheben statt mit einem erfundenen Eingang ausgleichen
+    if (b.undoRefund !== undefined) {
+      if (!who.admin) fail(403, 'Eine vermerkte Rückzahlung berichtigen nur Admins.');
+      if (b.status !== undefined || b.paid !== undefined || b.refunded !== undefined || b.overRefund !== undefined) fail(400, 'Bitte berichtige die Rückzahlung einzeln.');
+      if (cur.refund_ms) fail(409, 'Hier ist noch eine andere Rückzahlung vermerkt. Bitte nimm zuerst bei „Zurückgezahlt“ den Haken weg.');
+      const old = paidSoFar(cur), parts = cur.paid_ms ? paymentParts(old, cur.paid_ms, await eventsOf(env, reg.id)) : [];
+      const u = await undoRefund(env, con, reg, b.undoRefund, b.taxOk === true, old, cur.paid_ms);
+      stmts.push(...u.stmts); cur.paid_ms = u.ms; cur.paid_amount = u.paid;
+      for (const no of await staleInvoices(env, con, reg.id, [...parts, ...u.parts])) warnings.push(tf(OTHER_MONEY, lang, no));
     }
     // Rückzahlung nach Stornierung vermerken (überweisen muss die Orga selbst)
     if (b.refunded !== undefined) {
@@ -414,7 +456,8 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   // automatische Rechnung (je Con einstellbar): nach Zusage bzw. Zahlungseingang – nur mit Rechnungsadresse, im Hintergrund
   if (b.status === 'confirmed' && reg.status !== 'confirmed') await fireAuto(env, con, reg.id, 'confirm', new URL(req.url).origin);
   if (b.paid === true && (!reg.paid_ms || openAmount(reg) > 0)) await fireAuto(env, con, reg.id, 'paid', new URL(req.url).origin);
-  return json({ ok: true, warnings, mailed });
+  // Eigene Änderung des Betrags: neuer Stand, damit ein Klick auf „Bezahlt“ gleich danach nicht an ihr scheitert
+  return json({ ok: true, warnings, mailed, ...(b.amountOverride !== undefined ? { moneySeen: moneyState(await regRow(env, con, reg.id)) } : {}) });
 }
 
 /** Spam oder Testeintrag löschen: liegt noch 30 Tage im Papierkorb. */
