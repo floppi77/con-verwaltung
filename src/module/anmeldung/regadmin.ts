@@ -4,6 +4,7 @@ import { trashStmt } from '../../papierkorb';
 import { hideNames, noAllergy } from '../../../public/allergiegruppen.js';
 import { currency } from '../../currency';
 import { billingOf, cleanBilling, fireAuto } from '../rechnung/billing';
+import { staleInvoices } from '../rechnung/rechnung';
 import { plain } from '../../richtext';
 import { keepPaymentsStmt } from '../../zahlungen';
 import { guarded } from '../../folge';
@@ -87,7 +88,7 @@ export async function regList(req: Request, env: Env, con: ConRow) {
     id: r.id, ref: refOf(s.refPrefix, r.ref_no), refNo: r.ref_no, email: r.email, status: r.status, statusMs: r.status_ms, createdMs: r.created_ms, updatedMs: r.updated_ms,
     waitKey: r.wait_sort ?? r.created_ms, // Platz auf der Warteliste: nach Anmeldezeitpunkt, außer ein Admin hat umsortiert
     payWay: byReg.get(r.id)?.[0]?.pay_way || '', payWayName: wayName(byReg.get(r.id)?.[0]?.pay_way || '', 'de'), note: r.note, orgaNote: r.orga_note, amount: r.amount_override ?? r.amount, amountCalc: r.amount, amountOverride: r.amount_override,
-    paidMs: r.paid_ms, paidAmount: r.paid_amount,
+    paidMs: r.paid_ms, paidAmount: r.paid_amount, moneySeen: moneyState(r),
     // bezahlt und seitdem teurer bzw. billiger geworden
     open: r.paid_ms ? openAmount(r) : 0, over: r.paid_ms && r.paid_amount !== null ? Math.max(0, r.paid_amount - (r.amount_override ?? r.amount)) : 0, inviteOk: !!r.invite_ok, helper: !!r.helper, waived: r.waived || 0, invited: !!r.invite_id, persons: (byReg.get(r.id) || []).map(person),
     accessMs: r.access_sent_ms && r.access_sent_ms > 1 ? r.access_sent_ms : null, accessLegacy: r.access_sent_ms === 1,
@@ -266,6 +267,9 @@ function notBefore(con: ConRow, sent: number, parts: { ms: number; amount: numbe
   if (amount && there < amount) fail(400, 'Bitte prüf den Tag bei „Überwiesen am“: Bis zum ' + show(back) + ' waren erst ' + euro(there) + ' eingegangen.');
 }
 
+/** Stand von Zahlung und Rückzahlung als Text. Die Liste schickt ihn beim Buchen zurück: Passt er nicht mehr, hat jemand anderes (oder ein Doppelklick) schon gebucht. */
+const moneyState = (r: Pick<Reg, 'paid_ms' | 'paid_amount' | 'refund_ms' | 'refund_amount'>) => [r.paid_ms, r.paid_amount, r.refund_ms, r.refund_amount].map(x => x ?? '').join('|');
+
 /** Orga ändert eine Anmeldung: Status, bezahlt, Betrag, Bemerkung. Nachrücken nur hier – nie automatisch. */
 export async function regUpdate(req: Request, env: Env, con: ConRow, id: string) {
   const who = await requireOrga(req, env, con), lang = await langOf(req, env);
@@ -273,6 +277,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
   const { reg, warnings } = await guarded(env, con.id, BUSY, async guard => {
     const reg = await regRow(env, con, id), now = Date.now(), stmts: D1PreparedStatement[] = [], warnings: string[] = [];
     // Stand der Zahlung nach den schon geprüften Schritten dieses Aufrufs: Ein Aufruf kann mehreres auf einmal ändern (Status, Betrag, Zahlung, Rückzahlung)
+    if (b.paid !== undefined || b.refunded !== undefined || b.overRefund !== undefined) {
+      if ((b.moneySeen !== undefined && b.moneySeen !== moneyState(reg)) || (b.settle === true && b.openSeen !== undefined && b.openSeen !== openAmount(reg)))
+        fail(409, 'Die Zahlung wurde inzwischen geändert. Es wurde nichts gespeichert, die Liste zeigt jetzt den neuen Stand. Bitte prüf ihn und trag deine Änderung bei Bedarf noch einmal ein.', { stale: true });
+    }
     const cur = { amount: reg.amount, amount_override: reg.amount_override, paid_ms: reg.paid_ms, paid_amount: reg.paid_amount, refund_ms: reg.refund_ms, refund_amount: reg.refund_amount };
     // Zusage, Warteliste, Ghosten entscheiden nur Admins; Stornieren darf die Orga
     if (b.status !== undefined && b.status !== reg.status && b.status !== 'cancelled' && !who.admin) fail(403, DECIDE_ADMIN_MSG);
@@ -352,6 +360,10 @@ export async function regUpdate(req: Request, env: Env, con: ConRow, id: string)
       const less = b.paid && cur.paid_ms && next < sofar ? firstDay(paymentParts(sofar, cur.paid_ms, await eventsOf(env, reg.id)), next) : null;
       const paidMs = !b.paid ? null : !cur.paid_ms ? received ?? now : less ?? (received === null ? cur.paid_ms : amt === null || amt === sofar ? received : Math.min(cur.paid_ms, received));
       stmts.push(env.DB.prepare('UPDATE registrations SET paid_ms = ?, paid_amount = ? WHERE id = ?').bind(paidMs, b.paid ? next : null, reg.id));
+      // Rechnungen, die schon Zahlungen nennen: Passen Betrag und Tage nach dieser Buchung noch?
+      const events = [...await eventsOf(env, reg.id), { registration_id: reg.id, paid: b.paid ? next : 0, paid_ms: paidMs, recorded_ms: now, details }];
+      for (const no of await staleInvoices(env, con, reg.id, paidMs ? paymentParts(next, paidMs, events) : []))
+        warnings.push(tf('Die Rechnung {*} nennt andere Zahlungen, als jetzt vermerkt sind. Bitte prüf sie, storniere sie bei Bedarf und stell sie neu aus.', lang, no));
       cur.paid_ms = paidMs; cur.paid_amount = b.paid ? next : null;
       if (!b.paid) stmts.push(env.DB.prepare('DELETE FROM bank_bookings WHERE registration_id = ?').bind(reg.id)); // Zeilen aus dem Kontoauszug sind wieder frei
     }

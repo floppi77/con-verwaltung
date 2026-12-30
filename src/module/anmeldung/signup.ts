@@ -39,6 +39,13 @@ import { dateLocale } from '../../land';
  */
 const fail = (status: number, msg: string, data?: Record<string, unknown>): never => { throw new ApiError(status, msg, data); };
 export const MAX_PERSONS = 6;
+/**
+ * seen: Gesamtpreis (Cent), den die Seite zuletzt gezeigt hat. Hat ein Admin die Preise geändert, während das Formular offen war, wird nichts gespeichert:
+ * Verbindlich ist nur ein Betrag, den die Person vor dem Absenden gesehen hat. Seiten von vor dem Update schicken keinen Betrag mit.
+ */
+export function priceSeen(seen: unknown, now: number) {
+  if (seen !== undefined && seen !== null && Number(seen) !== now) fail(409, 'Der Preis hat sich gerade geändert. Es wurde nichts gespeichert. Bitte prüf den neuen Betrag und speichere dann noch einmal.', { priceChanged: true, amount: now });
+}
 
 /* ---------- Zustand der Anmeldung ---------- */
 type RegState = 'disabled' | 'before' | 'open' | 'closed';
@@ -599,6 +606,7 @@ export async function signup(req: Request, env: Env, con: ConRow) {
     // Gilt nur mit dem Einladungslink dieser Con, nur für eine Anmeldung.
     f.persons.forEach((p, i) => { p.helper = i === 0 && !!invite?.helper; });
     const { total: amount, waived } = costOf(s, types, f.persons), helper = allHelpers(f.persons);
+    priceSeen(body.priceSeen, s.payment === false ? 0 : amount);
     await savedOrThrow(() => env.DB.batch([
       ...guard,
       env.DB.prepare(`INSERT INTO registrations (id, con_id, ref_no, email, token_hash, status, note, amount, invite_ok, consent_ms, created_ms, updated_ms, status_ms, helper, waived, invite_id, billing)
@@ -697,6 +705,7 @@ export async function updateRegistration(req: Request, env: Env, con: ConRow) {
     // Gleiche Buchung, nur Name oder Ähnliches berichtigt: Der vereinbarte Betrag bleibt, auch wenn sich die Preise inzwischen geändert haben
     const booked = old.map(toIn), same = bookKey(booked) === bookKey(f.persons) && booked.every((p, i) => !!p.helper === !!f.persons[i].helper);
     const { total: amount, waived } = same ? { total: reg.amount, waived: reg.waived || 0 } : costOf(s, types, f.persons), helper = allHelpers(f.persons) ? 1 : 0, now = Date.now();
+    priceSeen(body.priceSeen, s.payment === false ? 0 : helper || reg.helper ? amount : reg.amount_override ?? amount);
     // Entfernte Begleitpersonen: ihr Pinnwand-Zugang zu dieser Con endet (Konto bleibt)
     const keptIds = new Set(f.persons.map(p => p.id).filter(Boolean));
     const gone = old.filter(o => !keptIds.has(o.id) && o.person_id).map(o => o.person_id!);

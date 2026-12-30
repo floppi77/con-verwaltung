@@ -115,7 +115,7 @@ details.more summary{cursor:pointer;font-weight:600;min-height:40px;display:flex
 .reg-bar{position:sticky;bottom:0;z-index:3;display:flex;align-items:center;justify-content:space-between;gap:8px 14px;flex-wrap:wrap;margin:0 -16px;padding:10px 16px max(10px,env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--border)}
 .reg-sum{min-width:0;font-size:14px;color:var(--muted);line-height:1.25}.reg-sum b{font-size:19px;color:var(--text);font-variant-numeric:tabular-nums}.reg-sum small{display:block;font-size:12.5px}
 .reg-btns{display:flex;gap:8px;margin-left:auto}
-@media (max-width:420px){.reg-btns .btn{padding:0 12px}.reg-btns .reg-go{white-space:normal;line-height:1.2}}
+@media (max-width:420px){.reg-btns{flex-wrap:wrap;justify-content:flex-end;min-width:0}.reg-btns .btn{padding:0 10px;font-size:14.5px}.reg-btns .reg-go{white-space:normal;line-height:1.2}}
 @media (max-width:600px){ /* Kopf in einer Zeile: Name, Pinnwand, Sprache, Darstellung */
   .reg .vw-top{flex-wrap:nowrap}.reg .vw-back{flex-basis:0}.reg .vw-logo{width:36px;height:36px}
   .reg .vw-title small{white-space:normal;line-height:1.25}

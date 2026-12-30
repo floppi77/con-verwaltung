@@ -37,11 +37,11 @@ export async function demoInvoices(env: Env, con: ConRow) {
 
   // Nur die Schnappschüsse variieren. Die Einstellungen der Demo bleiben beim deutschen Standard.
   const english = { ...cfg, taxMode: 'rate' as const, nightRate: undefined, dayRate: undefined, split: undefined, intro: 'SAMPLE – fictional registration. Please do not pay.', outro: '' };
-  const draft = (i: number, config: InvoiceCfg, options: { items?: unknown; advance?: boolean; prior?: Snapshot } = {}, seller = issuer) => {
+  const draft = (i: number, config: InvoiceCfg, options: { items?: unknown; advance?: boolean; prior?: Snapshot; parts?: { ms: number; amount: number }[] } = {}, seller = issuer) => {
     const g = results[i];
-    const { prior, ...input } = options;
+    const { prior, parts, ...input } = options;
     return invoiceDraft(con, { registrationId: g.id, recipient: RECIPIENTS[i], ...input }, {
-      reg: { ...g, refund_ms: null }, amount: g.amount, ref: refText(settings, g.ref_no), persons: [], exact: false,
+      reg: { ...g, refund_ms: null }, amount: g.amount, ref: refText(settings, g.ref_no), persons: [], exact: false, ...(parts ? { parts } : {}),
     }, config, seller, prior ?? null, true);
   };
   const regular = await issueDraft(env, con, draft(0, { ...cfg, basis: 'small' }));
@@ -60,9 +60,10 @@ export async function demoInvoices(env: Env, con: ConRow) {
     env.DB.prepare('UPDATE invoices SET sent_ms = ?, sent_to = ? WHERE id = ?').bind(now, results[0].email, regular.id),
     env.DB.prepare('UPDATE invoices SET sent_ms = ?, sent_to = ? WHERE id = ?').bind(now, g.email, advance.id),
   ]);
-  g.paid_ms = now;
+  // Anzahlung und Rest behalten jeder seinen Tag, wie bei einer echten Anmeldung
+  const parts = [{ ms: g.paid_ms, amount: first.snap.gross }, { ms: now, amount: g.amount - first.snap.gross }];
   g.paid_amount = g.amount;
-  const final = draft(1, mixed, { items, prior: { ...first.snap, number: advance.number } });
+  const final = draft(1, mixed, { items, parts, prior: { ...first.snap, number: advance.number } });
   await issueDraft(env, con, final);
 
   const seller = { ...issuer, footer: 'SAMPLE – fictional data, please do not pay', bank: '', iban: '', bic: '' };

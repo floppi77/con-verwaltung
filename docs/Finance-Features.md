@@ -1,6 +1,6 @@
 # Finance features: scope, limits and known errors
 
-[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.11, 30 December 2026
+[Deutsche Fassung](Finanzfunktionen.md) · As of version 0.98.12, 30 December 2026
 
 Con-Verwaltung is event software with supporting finance features. It calculates with the details you enter.
 
@@ -61,10 +61,10 @@ The rules of each country are listed with sources under [Land & Recht](Rechtsrae
 ### Payments and invoices
 
 1. Enter payments on the registration, with the amount and the day received. **Record a payment amount** always takes the total: if €80 arrived first and then €30, you enter €110 and the day of the €30.
-2. If you enter less than before, the app reduces the payments entered last. Only use this for corrections. Enter money you transfer back as a refund.
+2. If you enter less than before, the app reduces the payments entered last. Only use this for corrections. Enter money you transfer back as a refund. If someone else has recorded something in the meantime, the app saves nothing and shows the current state.
 3. Create invoices one at a time or with **Create several**. Before creating them you see recipient, amount, tax and a preview.
 4. Let automatic invoices wait for your approval. This is the recommended setting.
-5. If something is wrong, cancel the invoice and issue a new one. It cannot be changed. If there is a final invoice, cancel it before the advance invoice. Cancelling an invoice does not transfer any money back.
+5. If something is wrong, cancel the invoice and issue a new one. It cannot be changed. If there is a final invoice, cancel it before the advance invoice. If you correct a payment that is already on an advance invoice, cancel that invoice before creating the final one. Cancelling an invoice does not transfer any money back.
 
 ### Changing prices later
 
@@ -101,6 +101,11 @@ An update fixes the error from then on. It does not change saved details, issued
 
 | Affected | Error | What to check |
 | - | - | - |
+| up to 0.98.11 | Double-clicking “Record refund” could record a partial refund twice. This was only possible if the amount was no more than half of the overpayment. | Compare two identical refunds on the same day with your account. If there was only one, increase “Total received” by the duplicated amount and choose the day of the refund |
+| up to 0.98.11 | With two windows open at once, the older one could overwrite a newer payment without warning. | Compare payments with your account if several admins entered payments at the same time |
+| up to 0.98.11 | If a payment was corrected after the advance invoice, the final invoice was created without a warning. The advance invoice then showed a different day or amount. | Compare day and amount on advance invoices with the payment list |
+| up to 0.98.11 | If the price changed while the form was open, the new amount was saved without the person having seen it first. | Registrations made shortly after a price change |
+| up to 0.98.11 | The same receipt could be entered twice if the text contained certain invisible characters. | Expenses with the same receipt number |
 | up to 0.98.10 | When an overpayment was returned, or a registration was confirmed again after a partial refund, the refunded part appeared as “deleted” in the payment list and under “Payment records”. Deleting it there changed the income and tax of the years concerned. | Whether you deleted anything under “Payment records” while the con still existed. If so, compare income and VAT of those years with your account. The update does not restore deleted records |
 | up to 0.98.10 | The invoice number prefix accepted unknown placeholders such as {NNNN} and printed them unchanged in the number. | The prefix under the invoice issuer |
 | up to 0.98.9 | Invoices could state a wrong payment day and tax point after a payment was corrected or an overpayment was returned. With several instalments, the invoice only gave the day of the last one. The payment list and the report were correct. | Payment day on invoices for registrations with instalments or corrected payments, especially on advance invoices |

@@ -36,12 +36,12 @@ export function editBooking(k, r) {
   async function save(withMail) {
     clearTimeout(timer); busy = true; enable(false);
     try {
-      const x = await api('orga/anmeldung/reg/' + r.id + '/buchung', body());
+      const x = await api('orga/anmeldung/reg/' + r.id + '/buchung', { ...body(), priceSeen: last?.after });
       busy = false; saved = true; d.close();
       toast([withMail ? T('Gespeichert. Bitte prüf den Hinweis und schick ihn ab.') : T('Gespeichert. Es ging keine Mail raus.'), ...(x.warnings || [])].join(' '), x.warnings.length ? 9000 : 5000);
       await k.reload();
       if (withMail) k.openMail(r.id, x.email, x.mail);
-    } catch (e) { busy = false; toast(e.message, 8000); if (last) enable(last.changes.length > 0); }
+    } catch (e) { busy = false; toast(e.message, 8000); if (e.data?.priceChanged) preview(); else if (last) enable(last.changes.length > 0); }
   }
 
   /** Nächte bzw. Tage als Häkchen – mit Belegung (nur bestätigte Anmeldungen zählen) */

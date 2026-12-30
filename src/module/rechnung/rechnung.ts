@@ -1,4 +1,5 @@
 import { type EventRow, paymentParts } from '../../geldfluss';
+import { modulesOf } from '../../modulkatalog';
 import { addedTotals, totals, taxOptions, invoiceDate, manualLines, deductAdvance, optionalRate, type TaxOptions } from './tax';
 import { currency, money } from '../../currency';
 /**
@@ -391,6 +392,29 @@ function paidOf(list: { ms: number; amount: number }[], tz: string, skip = 0): S
   const parts = [...days].map(([date, amount]) => ({ date, amount })).sort((a, b) => a.date.localeCompare(b.date));
   return parts.length ? { date: parts.at(-1)!.date, amount: parts.reduce((a, p) => a + p.amount, 0), ...(parts.length > 1 ? { parts } : {}) } : null;
 }
+/** Kam die Version nach dieser? Ohne Angabe (Rechnungen vor 0.98.6): nein. */
+const since = (app: string | undefined, v: string) => !!app && app.localeCompare(v, 'en', { numeric: true }) >= 0;
+/**
+ * Nennt der Beleg noch die Zahlungen, die jetzt vermerkt sind (Beträge und Tage)? skip: Cent, die auf der Anzahlungsrechnung davor stehen. Spätere Zahlungen stören nicht.
+ * Wer eine Zahlung nach der Rechnung berichtigt, hat sonst zwei verschiedene Angaben zum selben Geld.
+ */
+function sameMoney(snap: Pick<Snapshot, 'paid' | 'app'>, list: { ms: number; amount: number }[], tz: string, skip = 0) {
+  if (!snap.paid) return true;
+  let left = skip + snap.paid.amount; const head: typeof list = [];
+  for (const p of list) { const n = Math.min(left, p.amount); left -= n; if (n) head.push({ ms: p.ms, amount: n }); }
+  const now = paidOf(head, tz, skip), days = (x: NonNullable<Snapshot['paid']>) => JSON.stringify(x.parts ?? [{ date: x.date, amount: x.amount }]);
+  if (!now || left > 0) return false;
+  if (now.parts && !snap.paid.parts && !since(snap.app, '0.98.10')) return true; // ältere Rechnungen nennen bei Raten nur einen Tag
+  return days(now) === days(snap.paid);
+}
+/** Gültige Rechnungen einer Anmeldung, die andere Zahlungen nennen als `list` (Nummern) – für den Hinweis beim Berichtigen einer Zahlung. */
+export async function staleInvoices(env: Env, con: ConRow, regId: string, list: { ms: number; amount: number }[]): Promise<string[]> {
+  if (!modulesOf(con).rechnung) return [];
+  const rows = (await env.DB.prepare("SELECT number, advance_for, data FROM invoices WHERE COALESCE(registration_id, advance_for) = ? AND kind = 'invoice' AND cancelled_by IS NULL ORDER BY seq").bind(regId)
+    .all<{ number: string; advance_for: string | null; data: string }>()).results.map(x => ({ ...x, snap: JSON.parse(x.data) as Snapshot }));
+  const before = rows.find(x => x.advance_for)?.snap.gross ?? 0;
+  return rows.filter(x => !sameMoney(x.snap, list, con.time_zone, x.advance_for ? 0 : before)).map(x => x.number);
+}
 /**
  * Alle Lesezugriffe für Vorschau, Prüfliste und Ausstellung. Keine Nummernvergabe und keine Archivierung. Für viele Anmeldungen gemeinsam, damit
  * die Prüfliste wenige Abfragen braucht; eine einzelne Rechnung geht denselben Weg, Prüfung und Rechnung rechnen also immer gleich.
@@ -537,6 +561,8 @@ export function invoiceDraft(con: ConRow, o: InvoiceInput, d: InvoiceData, cfg: 
   } else if (prior) {
     if (!paid || paid.amount < prior.gross || d.reg.refund_ms || prior.currency !== currency())
       throw new ApiError(409,'Die Anzahlung passt nicht mehr. Bitte zuerst die Anzahlung stornieren.');
+    if (!sameMoney(prior, received, con.time_zone))
+      throw new ApiError(409, 'Die Anzahlungsrechnung ' + prior.number + ' nennt andere Zahlungen, als jetzt vermerkt sind. Bitte storniere sie zuerst. Danach kannst du neu abrechnen.');
     deductAdvance(lines,prior,de); cover -= prior.margin?.cover || 0;
     for (const a of prior.groups!) {
       const g = groups.find(x => x.rate === a.rate)!;

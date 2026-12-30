@@ -2,6 +2,24 @@
 
 Neue Versionen übernehmen: siehe [docs/Update.md](docs/Update.md). · [English version](CHANGELOG.en.md)
 
+## 0.98.12 – 30. Dezember 2026
+
+### Neu
+
+- Ändert sich der Preis, während jemand das Anmeldeformular offen hat, zeigt die App erst den neuen Betrag. Gespeichert wird nur, was die Person gesehen hat.
+- Passt eine Rechnung nach einer berichtigten Zahlung nicht mehr, sagt die App es beim Speichern.
+
+### Behoben
+
+- Ein Doppelklick auf „Rückzahlung vermerken“ bucht nicht mehr zweimal.
+- Ein Fenster mit altem Stand überschreibt keine neuere Zahlung mehr. Die Liste lädt dann neu.
+- Nennt eine Anzahlungsrechnung andere Zahlungen als vermerkt, entsteht keine Schlussrechnung, bis sie storniert ist.
+- Doppelte Belege erkennt die App auch bei weiteren unsichtbaren Zeichen, etwa aus kopiertem Text.
+- Hat die Orga einen Betrag festgelegt, steht er beim Ändern der Anmeldung auch im Formular.
+- „Anmeldung ändern“ ragt auf schmalen Handys rechts nicht mehr über den Rand.
+
+<br>
+
 ## 0.98.11 – 30. Dezember 2026
 
 ### Neu

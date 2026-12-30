@@ -14,6 +14,8 @@ it('Demo zurücksetzen: Tische mit Schwierigkeit und Regelerklärung, Suchende, 
   const con = await DB().prepare("SELECT id, settings FROM cons WHERE slug = 'demo'").first();
   const st = JSON.parse(con.settings);
   expect(st.tableFields).toMatchObject({ spot: true, level: true, explains: true, explainer: true });
+  // Rechnungen: Fehler beim Anlegen stehen sonst nur im Protokoll. Anzahlung und Schlussrechnung gehören dazu
+  for (const phase of ['advance', 'final']) expect(await n("SELECT COUNT(*) AS n FROM invoices WHERE con_id = ? AND json_extract(data, '$.phase') = ?", con.id, phase), phase).toBeGreaterThan(0);
   // Essensplan mit Beginn und Ende
   expect(st.mealTimeMode).toBe('span');
   for (const t of Object.values(st.essen).flatMap(d => Object.values(d as Record<string, string>))) expect(t).toMatch(/^\d\d:\d\d–\d\d:\d\d$/);

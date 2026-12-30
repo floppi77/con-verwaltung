@@ -232,7 +232,7 @@ function bookingFields() {
 const conToday = () => new Date().toLocaleDateString('sv-SE', { timeZone: list?.timeZone }); // i18n-ok: Datumsform für das Feld
 const dayTxt = d => new Date(d + 'T12:00:00Z').toLocaleDateString(window.CV?.locale || 'de-DE', { timeZone: 'UTC' }); // i18n-ok: Datumsform
 function partialPayment(r) {
-  const sofar = r.paidMs ? r.paidAmount ?? r.amount : 0, stored = r.paidMs ? paidDay(r) : '', booking = bookingFields(), amount = el('input', { type: 'text', inputmode: 'decimal', value: sofar ? euro(sofar) : '' });
+  const sofar = r.paidMs ? r.paidAmount ?? r.amount : 0, stored = r.paidMs ? paidDay(r) : '', details = bookingFields(), amount = el('input', { type: 'text', inputmode: 'decimal', value: sofar ? euro(sofar) : '' });
   const today = conToday(), on = el('input', { type: 'date', value: stored || today, max: today, min: '2020-01-01' });
   const day = field(T('Eingegangen am'), on, sofar ? T('Tag des neuen Eingangs laut Kontoauszug. Bleibt der Betrag gleich, berichtigst du hier den Tag. Er zählt für Gewinn & Verlust.') : T('Tag laut Kontoauszug. Er zählt für Gewinn & Verlust.'));
   const less = el('p', { class: 'warn', hidden: true, role: 'note', text: tf('Weniger als bisher eingetragen ({*}): Die App kürzt die zuletzt eingetragenen Zahlungen, die Tage der übrigen bleiben. Nutze das nur für Berichtigungen, nicht für zurücküberwiesenes Geld.', euroTxt(sofar)) });
@@ -242,29 +242,29 @@ function partialPayment(r) {
   amount.addEventListener('input', sync);
   return el('details', null, el('summary', null, T('Zahlung mit Betrag erfassen')),
     field(T('Insgesamt erhalten') + ' (' + window.CV.currency + ')', amount, T('Bei Nachzahlungen den neuen Gesamtbetrag eintragen: Nach 80 und weiteren 30 trägst du 110 ein. Auch Teilzahlungen gelten als Zahlung für den Zugang.')),
-    less, day, booking.fields,
-    el('button', { type: 'button', class: 'btn btn-soft btn-sm', onclick: () => {
-      const paidAmount = parseEuro(amount.value);
+    less, day, details.fields,
+    el('button', { type: 'button', class: 'btn btn-soft btn-sm', onclick: e => {
+      const go = e.currentTarget, paidAmount = parseEuro(amount.value);
       if (!paidAmount) return needField(amount, T('Betrag bitte wie „35,00“ eingeben.'));
       const send = paidAmount > sofar || (paidAmount === sofar && on.value !== stored);
       if (paidAmount >= sofar && !on.value) return needField(on, T('Bitte den Tag eintragen, an dem das Geld geflossen ist.')); // ein geleertes Feld heißt nicht „heute“
       // Ein Tippfehler im Jahr verschiebt die Zahlung in ein anderes Steuerjahr: nachfragen, wenn der Tag in einem früheren Jahr und vor der Anmeldung liegt
       const since = new Date(r.createdMs).toLocaleDateString('sv-SE', { timeZone: list?.timeZone }); // i18n-ok: Datumsform
       if (send && on.value < since && on.value.slice(0, 4) < today.slice(0, 4) && !confirm(tf('Der Zahlungstag {*} liegt vor der Anmeldung vom {*}. Die Zahlung zählt dann im Jahr {*}. Stimmt das?', dayTxt(on.value), dayTxt(since), on.value.slice(0, 4)))) return on.focus();
-      act('orga/anmeldung/reg/' + r.id, { paid: true, paidAmount, ...(send ? { paidOn: on.value } : {}), ...booking.values() },
-        send ? tf('Gespeichert: insgesamt {*}, eingegangen am {*}.', euroTxt(paidAmount), dayTxt(on.value)) : T('Zahlung gespeichert.'));
+      bookMoney(r, { paid: true, paidAmount, ...(send ? { paidOn: on.value } : {}), ...details.values() },
+        send ? tf('Gespeichert: insgesamt {*}, eingegangen am {*}.', euroTxt(paidAmount), dayTxt(on.value)) : T('Zahlung gespeichert.'), go);
     } }, T('Zahlung speichern')));
 }
 /** Frühester Tag für „Überwiesen am“: der erste Zahlungseingang (der Server prüft das noch einmal). */
 const paidDay = r => r.paidMs ? new Date(r.paidMs).toLocaleDateString('sv-SE', { timeZone: list?.timeZone }) : '2020-01-01'; // i18n-ok: Datumsform für das Feld
 function refundBox(r) {
-  const booking = bookingFields();
+  const details = bookingFields();
   const f = r.refund, done = f.state === 'done', today = conToday(), on = el('input', { type: 'date', value: today, max: today, min: paidDay(r) });
   const amt = el('input', { type: 'text', inputmode: 'decimal', value: f.amount !== null ? euro(f.amount) : '', placeholder: tf('{*} (alles)', euro(f.paid)), 'aria-label': T('Zurückgezahlter Betrag') });
   return el('div', { class: 'card vw-sec', style: 'margin:0' },
     el('b', { text: tf('Rückzahlung · gezahlt {*}', euroTxt(f.paid)) }),
     help(done ? tf('Zurückgezahlt am {*}.', whenTxt(f.ms) + (f.amount !== null ? ': ' + euroTxt(f.amount) : '')) : REFUND_TXT[f.state]),
-    done ? null : booking.fields,
+    done ? null : details.fields,
     done ? null : field(T('Zurückgezahlter Betrag'), amt, T('Leer = alles. Auch ein Teilbetrag geht.'), 'optional'),
     done ? null : field(T('Überwiesen am'), on, T('Tag laut Kontoauszug. Er zählt für Gewinn & Verlust.')),
     el('label', { class: 'switch' }, el('span', null, el('b', { text: T('Zurückgezahlt') }), el('small', { text: done ? T('Haken weg = wieder offen') : T('Anhaken, sobald überwiesen') })),
@@ -273,7 +273,7 @@ function refundBox(r) {
         if (e.target.checked && v && (c === null || c === undefined)) { e.target.checked = false; needField(amt, T('Betrag bitte wie „35,00“ eingeben.')); return; }
         if (e.target.checked && c === 0) { e.target.checked = false; needField(amt, T('Eine Rückzahlung über 0 gibt es nicht. Behältst du den Beitrag, lass den Haken bei „Zurückgezahlt“ weg.')); return; }
         if (e.target.checked && !on.value) { e.target.checked = false; needField(on, T('Bitte den Tag eintragen, an dem das Geld geflossen ist.')); return; }
-        act('orga/anmeldung/reg/' + r.id, e.target.checked ? { refunded: true, refundAmount: c, refundedOn: on.value, ...booking.values() } : { refunded: false },
+        bookMoney(r, e.target.checked ? { refunded: true, refundAmount: c, refundedOn: on.value, ...details.values() } : { refunded: false },
           e.target.checked ? T('Rückzahlung vermerkt.') : T('Rückzahlung wieder offen.')).then(ok => { if (!ok) e.target.checked = done; }); } })));
 }
 
@@ -296,10 +296,10 @@ function overBox(r) {
   const amt = el('input', { type: 'text', inputmode: 'decimal', value: euro(r.over) });
   return el('div', { class: 'warn vw-sec' }, el('p', { style: 'margin:0', text: tf('{*} zu viel gezahlt. Sobald du das Geld zurücküberwiesen hast, vermerke es hier.', euroTxt(r.over)) }),
     el('div', { class: 'cols' }, field(T('Zurückgezahlter Betrag'), amt), field(T('Überwiesen am'), on)),
-    el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => {
-      const c = parseEuro(amt.value); if (!c || c > r.over) { needField(amt, tf('Bitte einen Betrag bis {*} eingeben.', euroTxt(r.over))); return; }
+    el('div', { class: 'actions' }, el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: e => {
+      const go = e.currentTarget, c = parseEuro(amt.value); if (!c || c > r.over) { needField(amt, tf('Bitte einen Betrag bis {*} eingeben.', euroTxt(r.over))); return; }
       if (!on.value) { needField(on, T('Bitte den Tag eintragen, an dem das Geld geflossen ist.')); return; }
-      act('orga/anmeldung/reg/' + r.id, { overRefund: c, refundedOn: on.value }, T('Rückzahlung vermerkt.'));
+      bookMoney(r, { overRefund: c, refundedOn: on.value }, T('Rückzahlung vermerkt.'), go);
     } }, T('Rückzahlung vermerken'))));
 }
 
@@ -1453,7 +1453,7 @@ const calm = f => (pressed ? afterPress.push(f) : f());
 const paying = new Map();
 async function setPaid(r, on) {
   paying.set(r.id, on); render();
-  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on }, on ? tf('Als bezahlt markiert, eingegangen am {*}.', dayTxt(conToday())) : T('Nicht mehr bezahlt.'));
+  const ok = await act('orga/anmeldung/reg/' + r.id, { paid: on, moneySeen: r.moneySeen }, on ? tf('Als bezahlt markiert, eingegangen am {*}.', dayTxt(conToday())) : T('Nicht mehr bezahlt.'));
   paying.delete(r.id); if (ok) render(); else await loadList(true).catch(() => {}); // abgelehnt: den Stand des Servers zeigen
 }
 let listNext = null;
@@ -1494,7 +1494,18 @@ async function act(path, body, ok) {
     if (msg) toast(msg, r.warnings && r.warnings.length ? 8000 : 3500);
     await loadList(true);
     return r;
-  } catch (e) { toast(e.message, 6000); return null; }
+  } catch (e) { toast(e.message, e.data?.stale ? 9000 : 6000); if (e.data?.stale) await loadList(true).catch(() => {}); return null; }
+}
+/**
+ * Geld buchen: je Anmeldung nur ein Vorgang gleichzeitig, und kurz danach zählt kein weiterer Klick (Doppelklick auf den gerade neu gezeichneten Knopf).
+ * moneySeen: Stand, den die Liste zeigt. Hat inzwischen jemand anderes gebucht, lehnt der Server ab und die Liste lädt neu.
+ */
+const booking = new Set();
+async function bookMoney(r, body, ok, button) {
+  if (booking.has(r.id)) return null;
+  booking.add(r.id); if (button) button.disabled = true;
+  try { return await act('orga/anmeldung/reg/' + r.id, { ...body, moneySeen: r.moneySeen }, ok); }
+  finally { if (button) button.disabled = false; setTimeout(() => booking.delete(r.id), 700); }
 }
 
 /** Anmeldungen über 0, für deren Teilnahmeart inzwischen ein Preis eingetragen ist: nachrechnen oder bewusst bei 0 lassen (nur Admins). */
@@ -1882,7 +1893,7 @@ function regCard(r, sortable) {
           el('input', { type: 'checkbox', role: 'switch', 'aria-label': T('Bezahlt'), checked: paying.get(r.id) ?? !!r.paidMs, disabled: paying.has(r.id) ? true : null, onchange: e => setPaid(r, e.target.checked) })) : null,
         (!r.helper || r.paidMs) && payOn() && r.status === 'confirmed' ? partialPayment(r) : null,
         payOn() && r.status === 'confirmed' && r.paidMs && r.open ? el('div', { class: 'warn' }, el('p', { style: 'margin:0 0 8px', text: tf('Noch offen: {*}.', euroTxt(r.open)) }),
-          el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: () => act('orga/anmeldung/reg/' + r.id, { paid: true, settle: true }, tf('Nachzahlung vermerkt, eingegangen am {*}.', dayTxt(conToday()))) }, T('Nachzahlung erhalten'))) : null,
+          el('button', { class: 'btn btn-soft btn-sm', type: 'button', onclick: e => bookMoney(r, { paid: true, settle: true, openSeen: r.open }, tf('Nachzahlung vermerkt, eingegangen am {*}.', dayTxt(conToday())), e.currentTarget) }, T('Nachzahlung erhalten'))) : null,
         payOn() && r.status === 'confirmed' && r.over ? overBox(r) : null)),
     r.status === 'waitlist' && payOn() && r.paidMs && !r.refund ? el('div', { class: 'warn', text: tf('Steht auf der Warteliste, hat aber schon {*} bezahlt. Bitte nachrücken lassen oder das Geld zurückzahlen.', euroTxt(r.paidAmount ?? r.amount)) }) : null,
     r.refund ? refundBox(r) : null,

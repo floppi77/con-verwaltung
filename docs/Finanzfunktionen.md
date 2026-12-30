@@ -1,6 +1,6 @@
 # Finanzfunktionen: Umfang, Grenzen und bekannte Fehler
 
-[English version](Finance-Features.md) · Stand: Version 0.98.11, 30. Dezember 2026
+[English version](Finance-Features.md) · Stand: Version 0.98.12, 30. Dezember 2026
 
 Die Con-Verwaltung ist eine Veranstaltungssoftware mit unterstützenden Finanzfunktionen. Sie rechnet mit den Angaben, die du einträgst.
 
@@ -61,10 +61,10 @@ Die Vorgaben der einzelnen Länder stehen mit Quellen unter [Land & Recht](Recht
 ### Zahlungen und Rechnungen
 
 1. Trag Zahlungen bei der Anmeldung ein, mit Betrag und Tag des Eingangs. Unter **Zahlung mit Betrag erfassen** steht immer die Summe: Kamen erst 80 € und dann 30 €, trägst du 110 € ein, dazu den Tag der 30 €.
-2. Trägst du weniger ein als bisher, kürzt die App die zuletzt eingetragenen Zahlungen. Nutze das nur für Berichtigungen. Geld, das du zurücküberweist, trägst du als Rückzahlung ein.
+2. Trägst du weniger ein als bisher, kürzt die App die zuletzt eingetragenen Zahlungen. Nutze das nur für Berichtigungen. Geld, das du zurücküberweist, trägst du als Rückzahlung ein. Hat inzwischen jemand anderes gebucht, speichert die App nichts und zeigt den neuen Stand.
 3. Erstell Rechnungen einzeln oder mit **Mehrere erstellen**. Vor dem Erstellen siehst du Empfänger, Betrag, Steuer und eine Vorschau.
 4. Lass automatische Rechnungen auf deine Freigabe warten. Das ist die empfohlene Einstellung.
-5. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht. Gibt es eine Schlussrechnung, storniere sie vor der Anzahlungsrechnung. Ein Storno überweist kein Geld zurück.
+5. Stimmt etwas nicht, storniere die Rechnung und stell sie neu aus. Ändern lässt sie sich nicht. Gibt es eine Schlussrechnung, storniere sie vor der Anzahlungsrechnung. Berichtigst du eine Zahlung, die schon auf einer Anzahlungsrechnung steht, storniere diese vor der Schlussrechnung. Ein Storno überweist kein Geld zurück.
 
 ### Preise nachträglich ändern
 
@@ -101,6 +101,11 @@ Ein Update behebt den Fehler für die Zukunft. Gespeicherte Angaben, ausgestellt
 
 | Betroffen | Fehler | Was du prüfen solltest |
 | - | - | - |
+| bis 0.98.11 | Ein Doppelklick auf „Rückzahlung vermerken“ konnte eine Teilrückzahlung zweimal buchen. Möglich war das nur, wenn der Betrag höchstens halb so hoch war wie die Überzahlung. | Zwei gleiche Rückzahlungen am selben Tag mit dem Konto vergleichen. War es nur eine, erhöh „Insgesamt erhalten“ um den doppelten Betrag und wähl den Tag der Rückzahlung |
+| bis 0.98.11 | Zwei gleichzeitig offene Fenster: Das ältere konnte eine neuere Zahlung ohne Warnung überschreiben. | Zahlungen mit dem Konto vergleichen, wenn mehrere Admins gleichzeitig Zahlungen eingetragen haben |
+| bis 0.98.11 | Wurde eine Zahlung nach der Anzahlungsrechnung berichtigt, entstand die Schlussrechnung ohne Hinweis. Die Anzahlungsrechnung nannte dann einen anderen Tag oder Betrag. | Zahlungstag und Betrag auf Anzahlungsrechnungen mit der Zahlungsliste vergleichen |
+| bis 0.98.11 | Änderte sich der Preis bei offenem Formular, wurde der neue Betrag gespeichert, ohne dass die Person ihn vorher gesehen hatte. | Anmeldungen aus der Zeit kurz nach einer Preisänderung |
+| bis 0.98.11 | Derselbe Beleg ließ sich doppelt erfassen, wenn der Text bestimmte unsichtbare Zeichen enthielt. | Ausgaben mit gleicher Belegnummer |
 | bis 0.98.10 | Wurde zu viel gezahltes Geld zurückgegeben oder eine Anmeldung nach einer Teilrückzahlung wieder zugesagt, stand der zurückgezahlte Teil als „gelöscht“ in der Zahlungsliste und unter „Zahlungsunterlagen“. Wer ihn dort löschte, änderte Einnahmen und Steuer der betroffenen Jahre. | Ob du unter „Zahlungsunterlagen“ etwas gelöscht hast, während die Con noch bestand. Dann Einnahmen und Umsatzsteuer dieser Jahre mit dem Konto vergleichen. Gelöschtes stellt das Update nicht wieder her |
 | bis 0.98.10 | Die Vorsilbe der Rechnungsnummer nahm unbekannte Platzhalter wie {NNNN} an und druckte sie unverändert in die Nummer. | Die Vorsilbe beim Rechnungsaussteller |
 | bis 0.98.9 | Rechnungen konnten einen falschen Zahlungstag und Steuerzeitpunkt nennen, wenn eine Zahlung berichtigt oder zu viel gezahltes Geld zurückgegeben wurde. Bei mehreren Raten stand nur der Tag der letzten auf der Rechnung. Zahlungsliste und Auswertung waren richtig. | Zahlungstag auf Rechnungen zu Anmeldungen mit Raten oder berichtigten Zahlungen, vor allem auf Anzahlungsrechnungen |

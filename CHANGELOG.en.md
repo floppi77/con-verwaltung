@@ -2,6 +2,24 @@
 
 Installing new versions: see [docs/Update.md](docs/Update.md) (German). · [Deutsche Fassung](CHANGELOG.md)
 
+## 0.98.12 – 30 December 2026
+
+### New
+
+- If the price changes while someone has the registration form open, the app shows the new amount first. It only saves what the person has seen.
+- If an invoice no longer matches after a payment is corrected, the app says so when you save.
+
+### Fixed
+
+- Double-clicking “Record refund” no longer records it twice.
+- A window showing old data no longer overwrites a newer payment. The list reloads instead.
+- If an advance invoice lists different payments from those on record, no final invoice is created until it is cancelled.
+- The app also spots duplicate receipts containing other invisible characters, for example from copied text.
+- If the organisers have set an amount, the form now shows it when you change the registration.
+- The form for changing a registration no longer runs past the right edge on narrow phones.
+
+<br>
+
 ## 0.98.11 – 30 December 2026
 
 ### New

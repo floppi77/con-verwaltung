@@ -8747,5 +8747,12 @@
 "Nachzahlung vermerkt, eingegangen am {*}.": "Additional payment recorded, received on {1}.",
 "Vorsilbe der Rechnungsnummer: In geschweiften Klammern geht nur {JJJJ} für das Jahr. Bitte ändere sie beim Rechnungsaussteller, zum Beispiel in RE-{JJJJ}-.": "Invoice number prefix: in curly brackets, only {JJJJ} for the year is allowed. Please change it under the invoice issuer, for example to INV-{JJJJ}-.",
 "Diese Steuerart gibt es nicht.": "This type of tax does not exist.",
-"In geschweiften Klammern geht nur {JJJJ} für das Jahr, zum Beispiel RE-{JJJJ}-.": "In curly brackets, only {JJJJ} for the year is allowed, for example INV-{JJJJ}-."
+"In geschweiften Klammern geht nur {JJJJ} für das Jahr, zum Beispiel RE-{JJJJ}-.": "In curly brackets, only {JJJJ} for the year is allowed, for example INV-{JJJJ}-.",
+"Betrag nach den jetzigen Preisen": "Amount at current prices",
+"Der Preis hat sich geändert, während du das Formular ausgefüllt hast.": "The price changed while you were filling in the form.",
+"Bisher {*}, jetzt {*}. Es wurde noch nichts gespeichert. Bitte prüf die Übersicht und sende erst danach ab.": "Previously {1}, now {2}. Nothing has been saved yet. Please check the summary before you submit.",
+"Die Zahlung wurde inzwischen geändert. Es wurde nichts gespeichert, die Liste zeigt jetzt den neuen Stand. Bitte prüf ihn und trag deine Änderung bei Bedarf noch einmal ein.": "The payment has been changed in the meantime. Nothing was saved, and the list now shows the current state. Please check it and enter your change again if it is still needed.",
+"Die Rechnung {*} nennt andere Zahlungen, als jetzt vermerkt sind. Bitte prüf sie, storniere sie bei Bedarf und stell sie neu aus.": "Invoice {1} lists different payments from those now on record. Please check it and, if necessary, cancel and reissue it.",
+"Der Preis hat sich gerade geändert. Es wurde nichts gespeichert. Bitte prüf den neuen Betrag und speichere dann noch einmal.": "The price has just changed. Nothing was saved. Please check the new amount and then save again.",
+"Die Anzahlungsrechnung {*} nennt andere Zahlungen, als jetzt vermerkt sind. Bitte storniere sie zuerst. Danach kannst du neu abrechnen.": "Advance invoice {1} lists different payments from those now on record. Please cancel it first. You can then invoice again."
 }

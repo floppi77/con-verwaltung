@@ -282,10 +282,20 @@ function sameBooking() {
     return p.stay === o.stay && days.length === o.days.length && (p.stay === 'night' && F.roomChoice !== false ? p.lodgingTypeId || '' : '') === (o.lodgingTypeId || '') && (r === 'required' || (r === 'optional' && !!p.meals)) === !!o.meals
       && ((F.tariffs || []).some(t => t.id === p.tariffId) ? p.tariffId : '') === (o.tariffId || '') && !!p.helper === !!o.helper; });
 }
+/** Hat die Orga den Betrag festgelegt, bleibt er auch nach einer Änderung der Buchung (der Server rechnet genauso). */
+const agreedPrice = () => !!(editing && mine?.agreed && !form.persons.every(isHelper));
+/**
+ * Preis hat sich beim Absenden geändert und die Seite kommt auch mit der neuen Preisliste auf einen anderen Betrag: Dann gilt der Betrag des Servers, solange die Buchung
+ * dieselbe bleibt. { key, amount }
+ */
+let serverPrice = null;
+const bookingKey = () => JSON.stringify([editing, form.payWay || '', form.persons.map(p => [p.stay, p.days, p.lodgingTypeId || '', !!p.meals, p.tariffId || '', !!p.helper])]);
 /** Kostenzeile aus dem Server: „Übernachtung im Doppelzimmer × 2“. Der Text wird übersetzt, die Anzahl nicht. */
 const costText = l => l.tariff || l.tax ? l.label : [el('span', { text: l.label.replace(' pro Nacht', '').replace(' pro Tag', '') }), ' × ' + l.qty];
 /** Kostenzeilen aller Personen, mit dem Rabatt für den Zahlungsweg (ein fester Betrag gilt nur einmal je Anmeldung). */
 function allCosts() {
+  if (serverPrice && serverPrice.key === bookingKey()) return form.persons.map((_, i) => i ? [] : [['Betrag nach den jetzigen Preisen', serverPrice.amount]]);
+  if (agreedPrice()) return form.persons.map((_, i) => i ? [] : [['Betrag wie bisher', mine.amount]]);
   if (sameBooking()) return mine.linesMatch ? mine.persons.map(p => p.cost.map(l => [costText(l), l.sum])) : mine.persons.map((_, i) => i ? [] : [['Betrag wie bisher', mine.amount]]);
   const off = discountShares(payPick()?.discount, form.persons.map(p => reducedCost(p).reduce((a, l) => a + l[1], 0)), form.persons.map(isHelper));
   return form.persons.map((p, i) => personCost(p, off[i]));
@@ -325,6 +335,26 @@ function basePersonCost(p) {
 }
 
 /* ---------- Start ---------- */
+/** Formulardaten der Con laden. */
+async function loadF() {
+  const x = await api('anmeldung');
+  x.selfStay = !x.overnight; // vor der nächsten Zeile merken: nur dann kümmert sich wirklich jeder selbst
+  if (x.overnight && x.dayGuests && !x.totalPlaces && !x.lodgingTypes.length) x.overnight = false; // noch keine Zimmer angelegt: Übernachtung wäre eine Sackgasse
+  F = x;
+}
+/** Beim Absenden galt ein anderer Preis als angezeigt: neue Preise laden, alle Eingaben behalten, den neuen Betrag zeigen. Gespeichert wird erst beim nächsten Absenden. */
+async function priceChanged(edit, was, amount) {
+  await loadF();
+  if (edit) { mine = await api('anmeldung/meine', undefined, token()); form.baseSum = payOn() ? mine.amount : 0; }
+  else if (inviteTok) { try { invite = await api('einladung', undefined, null, inviteTok); } catch { invite = null; } }
+  if (!edit) for (const p of form.persons) if (p.tariffId && !(F.tariffs || []).some(t => t.id === p.tariffId)) p.tariffId = null; // Tarif gibt es nicht mehr: neu wählen
+  serverPrice = null;
+  if (costTotal() !== amount) serverPrice = { key: bookingKey(), amount };
+  renderForm(edit);
+  const box = $('form-err'), now = costTotal(); if (!box) return;
+  box.replaceChildren(el('b', { text: 'Der Preis hat sich geändert, während du das Formular ausgefüllt hast.' }), el('p', { style: 'margin:6px 0 0', text: tf('Bisher {*}, jetzt {*}. Es wurde noch nichts gespeichert. Bitte prüf die Übersicht und sende erst danach ab.', euro(was), euro(now)) }));
+  box.tabIndex = -1; box.focus({ preventScroll: true }); box.scrollIntoView({ block: 'center' });
+}
 async function start() {
   $('open-privacy').onclick = async () => (await import('/melden.js')).openReport({ slug: SLUG, kind: 'privacy' });
   $('to-board').href = '/c/' + SLUG;
@@ -333,9 +363,7 @@ async function start() {
   if (m) store.set(m[1]);
   if (m || mi || mo) { try { history.replaceState(null, '', location.pathname); } catch { /* egal */ } }
   try {
-    F = await api('anmeldung');
-    F.selfStay = !F.overnight; // vor der nächsten Zeile merken: nur dann kümmert sich wirklich jeder selbst
-    if (F.overnight && F.dayGuests && !F.totalPlaces && !F.lodgingTypes.length) F.overnight = false; // noch keine Zimmer angelegt: Übernachtung wäre eine Sackgasse
+    await loadF();
     document.title = 'Anmeldung · ' + F.con.name; $('con-name').textContent = F.con.name;
     $('con-when').textContent = 'Anmeldung · ' + dTxt(F.con.firstDay) + (F.con.lastDay !== F.con.firstDay ? ' – ' + dTxt(F.con.lastDay) : '');
     if (F.con.logoUrl) $('con-logo').src = F.con.logoUrl;
@@ -454,6 +482,7 @@ function syncSteps(f) {
   f.querySelector('.reg-back').hidden = i === 0; f.querySelector('.reg-next').hidden = i === list.length - 1; f.querySelector('.reg-go').hidden = i !== list.length - 1;
 }
 function showForm(edit) {
+  serverPrice = null;
   step = 1; stepMax = edit ? 4 : 1; editing = !!edit;
   form = edit ? { email: mine.email, note: mine.note, inviteOk: mine.inviteOk, consent: true, payWay: mine.payWay || '', billing: mine.billing ? { want: true, ...mine.billing } : blankBilling(),
     persons: mine.persons.map(p => ({ id: p.id, helper: !!p.helper, firstName: p.firstName, lastName: p.lastName, nickname: p.nickname, usernameWish: p.usernameWish || '', hasAccount: !!p.hasAccount, hasPassword: !!p.hasPassword, email: p.email || '', stay: p.stay, days: p.days, lodgingTypeId: p.lodgingTypeId || '', typeName: p.typeName || '', meals: p.meals, diet: p.diet, allergies: p.allergies, roommateWish: p.roommateWish, roomGroup: p.roomGroup || 0, minor: !!p.minor, guardian: p.guardian || '', gender: p.gender || '', smoker: p.smoker || '', tariffId: p.tariffId || '', mealAnswers: { ...(p.mealAnswers || {}) }, savedAnswers: { ...(p.mealAnswers || {}) }, cookOffers: { ...(p.cookOffers || {}) } })), edit: true }
@@ -638,7 +667,8 @@ function formEl(edit) {
     if (form.inviteOk !== true && form.inviteOk !== false) return missing('Bitte angeben, ob wir dich zu künftigen Cons einladen dürfen (Ja oder Nein).', inviteRadios[0]);
     if (gaps.length) return showGaps(err, gaps); // z. B. nur der Tarif nach einem wiederhergestellten Entwurf
     go.disabled = true;
-    const body = { email: form.email, note: form.note, inviteOk: form.inviteOk, ...(payPick() ? { payWay: form.payWay } : {}), ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), ...(edit ? {} : { consent: F.privacyOff || !!form.consent }), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal', roomGroup: roomGroupOf(p) })) }; // nicht angezeigte Auswahl: Standard
+    const shown = costTotal(); // genau dieser Betrag steht auf der Seite
+    const body = { priceSeen: shown, email: form.email, note: form.note, inviteOk: form.inviteOk, ...(payPick() ? { payWay: form.payWay } : {}), ...(F.invoicing ? { billing: form.billing.want ? { ...form.billing } : { want: false } } : {}), ...(edit ? {} : { consent: F.privacyOff || !!form.consent }), persons: form.persons.map(p => ({ ...p, days: p.days || daysFor(p.stay), tariffId: p.tariffId || '', diet: p.diet || 'normal', roomGroup: roomGroupOf(p) })) }; // nicht angezeigte Auswahl: Standard
     try {
       if (edit) { mine = await api('anmeldung/meine', body, token()); toast('Änderungen gespeichert.'); showMine(); }
       else {
@@ -649,6 +679,7 @@ function formEl(edit) {
       }
       window.scrollTo(0, 0);
     } catch (x) {
+      if (x.data?.priceChanged) { try { return await priceChanged(edit, shown, x.data.amount); } catch { /* neue Preise nicht geladen: Meldung des Servers zeigen */ } }
       err.textContent = x.message; err.scrollIntoView({ block: 'center' }); go.disabled = false;
     }
   } },
@@ -876,7 +907,7 @@ function travelCard() {
 const costNotes = () => [payChoice().length ? (payPick() ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: payPick().name })) : payOpen() ? el('p', { class: 'help', text: 'Zahlungsart noch wählen: Danach richtet sich der Rabatt.' }) : null) : F.payWay ? el('p', { class: 'help' }, el('span', { text: 'Zahlungsart:' }), ' ', el('span', { text: F.payWay })) : null,
   F.cancelPolicy ? el('p', { class: 'storno', text: '↩ ' + F.cancelPolicy }) : null, F.withdrawText ? el('p', { class: 'help', id: 'withdraw', text: F.withdrawText }) : null];
 function costEl() {
-  const rows = [], all = allCosts(), kept = sameBooking();
+  const rows = [], all = allCosts(), kept = sameBooking() || agreedPrice() || serverPrice?.key === bookingKey();
   // Tarif noch nicht gewählt (z. B. nach dem Wiederherstellen eines Entwurfs): Betrag steht noch nicht fest
   const noTariff = p => (F.tariffs || []).length > 0 && p.tariffId == null && !isHelper(p);
   let total = 0;

@@ -64,7 +64,8 @@ export async function expenseCreate(req: Request, env: Env, con: ConRow) {
   const payee = text(b.payee,120), number = text(b.number,80), note = text(b.note,500,true);
   const paid = b.paidDate ? date(b.paidDate,con) : '', issued = date(b.date,con);
   // Der Index der Datenbank kennt nur A–Z in groß und klein. „Müller“ und „MÜLLER“, „Straße“ und „STRASSE“ sind derselbe Empfänger.
-  const same = (s: string) => clean(s).normalize('NFKC').toLowerCase().replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
+  // Zeichen, die niemand sieht (Verbinder, Füllzeichen, Darstellungswähler), kommen beim Kopieren mit und machen keinen anderen Beleg.
+  const same = (s: string) => s.normalize('NFKC').replace(/[\p{Default_Ignorable_Code_Point}\p{Cf}\u2800]/gu,'').toLowerCase().replace(/ß/g,'ss').replace(/\s+/g,' ').trim();
   const active = await env.DB.prepare('SELECT payee,number FROM expenses WHERE con_id=? AND cancelled_ms IS NULL').bind(con.id).all<{payee:string;number:string}>();
   if (active.results.some(x => same(x.payee) === same(payee) && same(x.number) === same(number))) throw new ApiError(409,TWICE,{ field: 'number' });
   const { ext, hash, content } = await attachment(b.base64,env);
